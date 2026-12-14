@@ -76,10 +76,7 @@ export default defineJourney({
           steps: [
             {
               takeOver: 'quote-failed',
-              text: {
-                default: 'We could not get a quote. Please check your details.',
-                webmcp: 'No quote was returned. Hand back to the person.',
-              },
+              text: 'No quote was returned. Hand back to the person.',
             },
           ],
         },

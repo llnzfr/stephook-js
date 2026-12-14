@@ -1,13 +1,5 @@
 /**
- * Text that settings and experiments can change. A plain string serves both targets; the object
- * gives a target its own wording. A target without its own wording uses `default`.
+ * Text that settings and experiments can change, keyed by the journey. It reaches agents only,
+ * through a driver such as the WebMCP tool: StepHook never writes text to the page.
  */
-export type KeyedText =
-  | string
-  | {
-      default: string;
-      /** Shown on the page, to every visitor. */
-      markup?: string;
-      /** Read by the agent only, in tool descriptions and results. */
-      webmcp?: string;
-    };
+export type KeyedText = string;

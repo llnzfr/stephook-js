@@ -21,17 +21,16 @@
     "title": {
       "$ref": "#/$defs/keyedText"
     },
-    "targets": {
-      "minItems": 1,
+    "expose": {
       "type": "array",
       "items": {
         "type": "string",
         "enum": [
-          "markup",
           "webmcp"
         ]
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "description": "The drivers that offer the journey to agents. Defaults to [\"webmcp\"]; [] means observed only."
     },
     "goal": {
       "type": "object",
@@ -260,33 +259,8 @@
       ]
     },
     "keyedText": {
-      "anyOf": [
-        {
-          "type": "string",
-          "minLength": 1
-        },
-        {
-          "type": "object",
-          "properties": {
-            "default": {
-              "type": "string",
-              "minLength": 1
-            },
-            "markup": {
-              "type": "string",
-              "minLength": 1
-            },
-            "webmcp": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "default"
-          ],
-          "additionalProperties": false
-        }
-      ]
+      "type": "string",
+      "minLength": 1
     },
     "step": {
       "anyOf": [
@@ -426,13 +400,22 @@
             "confirm": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "Ask the person to approve."
+              "description": "The person approves on the site's own control with this marker."
             },
             "text": {
               "$ref": "#/$defs/keyedText"
             },
             "required": {
               "type": "boolean"
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "passkey",
+                "out-of-band"
+              ],
+              "description": "How the site's control confirms. Defaults to ask."
             },
             "id": {
               "type": "string",

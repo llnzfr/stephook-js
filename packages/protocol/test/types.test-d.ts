@@ -21,6 +21,15 @@ defineJourney({
 
 defineJourney({
   ...base,
+  expose: [],
+  steps: [
+    { click: 'a' },
+    { confirm: 'approve', text: 'The person approves.', level: 'passkey', required: false },
+  ],
+});
+
+defineJourney({
+  ...base,
   steps: [
     { click: 'a' },
     { read: 'total' },
@@ -38,8 +47,16 @@ defineJourney({ ...base, steps: [{ click: 'a', waitFor: 'b' }] });
 defineJourney({ ...base, steps: [{ click: 'a', schema: {} }] });
 // @ts-expect-error `fill` needs a schema
 defineJourney({ ...base, steps: [{ fill: 'a' }] });
-// @ts-expect-error keyed text needs a default
-defineJourney({ ...base, steps: [{ takeOver: 'a', text: { webmcp: 'x' } }] });
+// @ts-expect-error keyed text is a plain string, with no per-target wording
+defineJourney({ ...base, steps: [{ takeOver: 'a', text: { default: 'x', webmcp: 'y' } }] });
+// @ts-expect-error there are no targets
+defineJourney({ ...base, targets: ['webmcp'], steps: [{ click: 'a' }] });
+// @ts-expect-error `markup` is not a driver
+defineJourney({ ...base, expose: ['markup'], steps: [{ click: 'a' }] });
+// @ts-expect-error not a confirm level
+defineJourney({ ...base, steps: [{ click: 'a' }, { confirm: 'b', text: 'x', level: 'sms' }] });
+// @ts-expect-error `level` belongs to `confirm`
+defineJourney({ ...base, steps: [{ click: 'a', level: 'ask' }] });
 // @ts-expect-error there is no code step
 defineJourney({ ...base, steps: [{ run: 'loadQuote' }] });
 // @ts-expect-error nor a function anywhere in a step
