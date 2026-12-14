@@ -2,6 +2,10 @@
 
 The open-source packages for StepHook. Nothing is released yet.
 
+| Package                                   | What it is                                            |
+| ----------------------------------------- | ----------------------------------------------------- |
+| [`@stephook/protocol`](packages/protocol) | The journey format: types, JSON Schema and validator. |
+
 ## Working here
 
 Needs Node 26 (see `.nvmrc`) and pnpm.

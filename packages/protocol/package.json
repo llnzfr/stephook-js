@@ -1,0 +1,51 @@
+{
+  "name": "@stephook/protocol",
+  "version": "0.0.0",
+  "description": "The StepHook journey format: types, JSON Schema and validator.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stephook/stephook-js.git",
+    "directory": "packages/protocol"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./validate": {
+      "types": "./dist/validate.d.ts",
+      "default": "./dist/validate.js"
+    },
+    "./journey.v0.json": "./schema/journey.v0.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "schema"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc && tsc -p test/augment",
+    "test": "vitest run",
+    "schema:build": "tsdown && node scripts/build-schema.mjs",
+    "intents:record": "RECORD_INTENTS=1 vitest run intent"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "rolldown": "1.5.0",
+    "tsdown": "^0.23.10",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  }
+}

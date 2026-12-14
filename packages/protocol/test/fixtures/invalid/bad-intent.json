@@ -1,0 +1,18 @@
+{
+  "id": "invalid",
+  "intent": "get.quote",
+  "description": "A journey",
+  "goal": {
+    "start": {
+      "marker": "a"
+    },
+    "done": {
+      "marker": "b"
+    }
+  },
+  "steps": [
+    {
+      "click": "go"
+    }
+  ]
+}
