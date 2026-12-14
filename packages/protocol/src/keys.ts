@@ -22,7 +22,7 @@ export function listKeys(journey: Journey): TextKey[] {
       keys.push({ key: `${prefix}.text`, default: step.text });
     } else if (step.fill !== undefined || step.choose !== undefined) {
       keys.push(
-        { key: `${prefix}.label`, default: step.schema.title },
+        { key: `${prefix}.title`, default: step.schema.title },
         { key: `${prefix}.description`, default: step.schema.description },
       );
     } else if (step.read !== undefined) {
