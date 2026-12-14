@@ -1,0 +1,40 @@
+# Contributing
+
+The project is at an early stage and nothing is released yet. Please open an issue before you start
+on a larger change.
+
+## Sign off your commits
+
+Every commit needs a `Signed-off-by` line. It certifies the
+[Developer Certificate of Origin](https://developercertificate.org): that you wrote the change, or
+otherwise have the right to submit it under this project's license.
+
+```sh
+git commit -s
+```
+
+To sign off commits you have already made:
+
+```sh
+git rebase --signoff main
+```
+
+A check on each pull request fails if a commit is not signed off by its author or committer.
+
+## Before you open a pull request
+
+```sh
+pnpm install
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm build
+pnpm test
+```
+
+A change to a published package also needs a changeset (`pnpm changeset`).
+
+## Conduct and security
+
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities as described
+in the [security policy](SECURITY.md), not in a public issue.

@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+  - examples/*
+
+# Versions every workspace shares. Use "catalog:" in package.json.
+catalog:
+  typescript: ~6.0.3
+
+# Also holds dependencies' own TypeScript peers to the same version.
+overrides:
+  typescript: 'catalog:'
