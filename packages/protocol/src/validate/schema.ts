@@ -5,7 +5,15 @@ import type { StepKind } from '../journey';
 export const SCHEMA_ID = 'https://stephook.com/schemas/journey/v0.json';
 
 // A registry of our own: Zod's global one is shared with whoever else uses the same Zod.
-export const registry = z.registry<{ id?: string; description?: string; uniqueItems?: boolean }>();
+export const registry = z.registry<{
+  id?: string;
+  description?: string;
+  uniqueItems?: boolean;
+  $ref?: string;
+}>();
+
+/** An argument's schema is itself JSON Schema, and the published schema checks it as one. */
+export const META_SCHEMA = 'https://json-schema.org/draft/2020-12/schema';
 
 function described<T extends z.ZodType>(schema: T, description: string): T {
   registry.add(schema, { description });
@@ -15,7 +23,6 @@ function described<T extends z.ZodType>(schema: T, description: string): T {
 /** Markers, keys and step ids. No dots, so text keys stay unambiguous. */
 export const NAME = /^[a-z][a-z0-9-]*$/;
 export const JOURNEY_ID = /^[a-z][a-z0-9-]{1,62}$/;
-export const HANDLER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 const name = (description: string) => described(z.string().regex(NAME), description);
 const words = z.string().min(1);
@@ -33,6 +40,7 @@ const argument = z.looseObject({
   title: z.string().optional(),
   description: z.string().optional(),
 });
+registry.add(argument, { $ref: META_SCHEMA });
 
 const marked = z.strictObject({ marker: name('The value of a data-agent attribute.') });
 
@@ -80,10 +88,6 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
         z.array(z.strictObject({ when: marked, steps: z.array(step) })).min(1),
         'Run the steps of the first marker to appear.',
       ),
-      ...base,
-    }),
-    run: z.strictObject({
-      run: described(z.string().regex(HANDLER), 'A handler the app registers.'),
       ...base,
     }),
   } satisfies Record<StepKind, z.ZodType>;

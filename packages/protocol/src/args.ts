@@ -17,7 +17,7 @@ function* argSteps(
   for (const step of steps) {
     yield [step, inBranch];
     if (step.branch !== undefined) {
-      for (const each of (step as BranchStep<JsonSchema, string>).branch) {
+      for (const each of (step as BranchStep<JsonSchema>).branch) {
         yield* argSteps(each.steps, true);
       }
     }

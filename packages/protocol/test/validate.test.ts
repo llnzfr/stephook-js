@@ -22,7 +22,13 @@ describe('validateJourney', () => {
     ['duplicate-id', '$.steps[1]', /Two steps have the id "next"/],
     ['only-confirm', '$.steps', /at least one step an agent performs/],
     ['step-after-take-over', '$.steps[1]', /must be the last step/],
-    ['bad-run-name', '$.steps[0].run', /valid identifier/],
+    // There is no code step: a tool can do only what the page does.
+    [
+      'run-step',
+      '$.steps[0]',
+      /Unknown step kind: use one of fill, choose, click, waitFor, confirm, takeOver, branch\./,
+    ],
+    ['bad-argument-schema', '$.steps[0].schema.type', /Not valid JSON Schema/],
     ['bad-intent', '$.intent', /"get.quote" is not an intent/],
     ['selector-marker', '$.steps[0].branch[0].steps[0].click', /lowercase letters/],
   ])('rejects %s', (name, path, message) => {
@@ -84,39 +90,17 @@ describe('validateJourney', () => {
     expect(errorsOf(journey(over))).toEqual([{ path, message: expect.stringMatching(message) }]);
   });
 
-  it('rejects a function whose handler name another `run` step uses', () => {
-    const steps = (second: object) =>
-      errorsOf(
-        defineJourney({
-          ...getQuote,
-          steps: [{ run: () => 1, id: 'load-quote' }, second as never],
-        }),
-      );
-    const clash = {
-      path: '$.steps[1]',
-      message: expect.stringMatching(/handler "loadQuote" \(the first is at \$\.steps\[0\]\)/),
-    };
-    expect(steps({ run: 'loadQuote' })).toEqual([clash]);
-    expect(steps({ run: () => 2, id: 'load--quote' })).toEqual([clash]);
-  });
-
-  it('lets steps share a handler the app registers', () => {
-    expect(
-      errorsOf(journey({ steps: [{ run: 'refresh' }, { run: 'refresh', id: 'again' }] })),
-    ).toEqual([]);
-  });
-
   it('rejects something that is not an object', () => {
     expect(validateJourney(null).ok).toBe(false);
   });
 
-  it('returns the stored form of a journey written with a library schema and a function', () => {
+  it('returns the stored form of a journey written with a library schema', () => {
     const result = validateJourney(
       defineJourney({
         ...getQuote,
         steps: [
           { fill: 'quote-zip', schema: z.string().describe('ZIP code') },
-          { run: () => undefined, id: 'load-quote' },
+          { click: 'quote-start' },
         ],
       }),
     );
@@ -125,7 +109,7 @@ describe('validateJourney', () => {
       journey: {
         steps: [
           { fill: 'quote-zip', schema: { type: 'string', description: 'ZIP code' } },
-          { id: 'load-quote', run: 'loadQuote' },
+          { click: 'quote-start' },
         ],
       },
     });

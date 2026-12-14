@@ -3,7 +3,7 @@ import { defineJourney } from '../../../src';
 
 export default defineJourney({
   id: 'buy-policy',
-  intent: 'pay.order',
+  intent: 'create.order',
   description: 'Buy the car insurance policy on this page',
   title: 'Buy the policy',
   goal: { start: { marker: 'checkout-form' }, done: { marker: 'policy-number' } },

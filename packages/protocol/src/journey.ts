@@ -53,9 +53,6 @@ export interface StandardSchema {
 
 export type SchemaInput = JsonSchema | StandardSchema;
 
-/** The code behind a `run` step. */
-export type RunHandler = (args: Readonly<Record<string, unknown>>) => unknown;
-
 export type Target = 'markup' | 'webmcp';
 
 export const stepKinds = [
@@ -66,7 +63,6 @@ export const stepKinds = [
   'confirm',
   'takeOver',
   'branch',
-  'run',
 ] as const;
 
 export type StepKind = (typeof stepKinds)[number];
@@ -77,7 +73,7 @@ type Only<Field extends string> = {
 };
 
 interface StepBase {
-  /** Names the step's state. Defaults to its marker, key or handler. Unique in the journey. */
+  /** Names the step's state. Defaults to its marker or key. Unique in the journey. */
   id?: string;
   /** Milliseconds. */
   timeout?: number;
@@ -127,43 +123,33 @@ export type TakeOverStep = StepBase &
     text: KeyedText;
   };
 
-export interface BranchCase<S = SchemaInput, R = string | RunHandler> {
+export interface BranchCase<S = SchemaInput> {
   when: { marker: Marker };
-  steps: readonly StepOf<S, R>[];
+  steps: readonly StepOf<S>[];
 }
 
-export type BranchStep<S = SchemaInput, R = string | RunHandler> = StepBase &
+export type BranchStep<S = SchemaInput> = StepBase &
   Only<'branch'> & {
     /** Wait for the first `when` marker to appear and run its steps. List order wins a tie. */
-    branch: readonly BranchCase<S, R>[];
+    branch: readonly BranchCase<S>[];
   };
 
 /**
- * The only code step, run by the `webmcp` target alone. A handler name, or in TypeScript a
- * function, which then needs an `id`.
+ * There is no code step. Every step acts on the page's own markup, so an agent can do nothing
+ * through a tool that a person couldn't do through the page.
  */
-export type RunStep<R = string | RunHandler> = Omit<StepBase, 'id'> &
-  Only<'run'> &
-  (
-    | { run: Extract<R, string>; id?: string }
-    | ([Extract<R, RunHandler>] extends [never]
-        ? never
-        : { run: Extract<R, RunHandler>; id: string })
-  );
-
-export type StepOf<S, R> =
+export type StepOf<S> =
   | FillStep<S>
   | ChooseStep<S>
   | ClickStep
   | WaitForStep
   | ConfirmStep
   | TakeOverStep
-  | BranchStep<S, R>
-  | RunStep<R>;
+  | BranchStep<S>;
 
-export type Step = StepOf<SchemaInput, string | RunHandler>;
+export type Step = StepOf<SchemaInput>;
 /** A step as it is stored: plain JSON. */
-export type StepData = StepOf<JsonSchema, string>;
+export type StepData = StepOf<JsonSchema>;
 
 /** A test on a field of a response body. `{ path }` alone means the field exists. */
 export type ResponseMatch =
@@ -184,7 +170,7 @@ export interface Goal {
   done: { marker: Marker; response?: never } | { response: ResponseGoal; marker?: never };
 }
 
-export interface JourneyOf<S, R> {
+export interface JourneyOf<S> {
   /** Lets an editor validate a JSON file against the published schema. */
   $schema?: string;
   /** Kebab-case. Never changes: settings and results are keyed on it. */
@@ -198,14 +184,14 @@ export interface JourneyOf<S, R> {
   /** Defaults to both. */
   targets?: readonly Target[];
   goal: Goal;
-  steps: readonly StepOf<S, R>[];
+  steps: readonly StepOf<S>[];
 }
 
 /** A journey as written in TypeScript. */
-export type Journey = JourneyOf<SchemaInput, string | RunHandler>;
+export type Journey = JourneyOf<SchemaInput>;
 
 /** A journey as it is stored: plain JSON. */
-export type JourneyData = JourneyOf<JsonSchema, string>;
+export type JourneyData = JourneyOf<JsonSchema>;
 
 /** Returns the journey unchanged, typed so an editor completes it. */
 export function defineJourney(journey: Journey): Journey {

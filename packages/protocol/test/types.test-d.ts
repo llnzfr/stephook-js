@@ -16,8 +16,6 @@ defineJourney({
   steps: [
     { fill: 'a', schema: z.string() },
     { fill: 'b', schema: { type: 'integer', minimum: 1 }, optional: true },
-    { run: 'loadQuote' },
-    { run: (args) => args.a, id: 'inline' },
   ],
 });
 
@@ -31,15 +29,14 @@ defineJourney({ ...base, steps: [{ click: 'a', schema: {} }] });
 defineJourney({ ...base, steps: [{ fill: 'a' }] });
 // @ts-expect-error keyed text needs a default
 defineJourney({ ...base, steps: [{ takeOver: 'a', text: { webmcp: 'x' } }] });
-// @ts-expect-error a function needs an id
-defineJourney({ ...base, steps: [{ run: () => 1 }] });
+// @ts-expect-error there is no code step
+defineJourney({ ...base, steps: [{ run: 'loadQuote' }] });
+// @ts-expect-error nor a function anywhere in a step
+defineJourney({ ...base, steps: [{ click: 'a', run: () => 1 }] });
 // @ts-expect-error not an intent
 defineJourney({ ...base, intent: 'get.quote', steps: [{ click: 'a' }] });
 // @ts-expect-error not a field of a journey
 defineJourney({ ...base, extra: true, steps: [{ click: 'a' }] });
-// @ts-expect-error a stored journey has no functions
-const stored: JourneyData = { ...base, steps: [{ run: () => 1, id: 'a' }] };
-void stored;
 
 // The hand-written types and the Zod schema describe the same journey.
 type Parsed = import('zod').infer<typeof journeySchema>;

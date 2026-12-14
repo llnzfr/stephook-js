@@ -30,18 +30,10 @@ function toJsonSchema(schema: SchemaInput): JsonSchema {
   return data;
 }
 
-/** `load-quote` becomes `loadQuote`: the handler name of an inline `run` function. */
-const handlerName = (id: string) =>
-  id.replace(/-+([a-z0-9])/g, (_, next: string) => next.toUpperCase()).replaceAll('-', '');
-
 /** One step in its stored form. The steps inside a branch are left as they are. */
 export function toStepData(step: Step): Step {
   if (step.fill !== undefined || step.choose !== undefined) {
     return { ...step, schema: toJsonSchema(step.schema) };
-  }
-  if (step.run !== undefined && typeof step.run === 'function') {
-    if (step.id === undefined) throw new Error('Give a `run` step with a function an `id`.');
-    return { ...step, run: handlerName(step.id) };
   }
   return step;
 }
@@ -57,8 +49,7 @@ function toData(step: Step): StepData {
 }
 
 /**
- * The plain JSON form of a journey written in TypeScript: library schemas become JSON Schema
- * and inline functions become handler names.
+ * The plain JSON form of a journey written in TypeScript: library schemas become JSON Schema.
  */
 export function toJourneyData(journey: Journey): JourneyData {
   return { ...journey, steps: journey.steps.map(toData) };

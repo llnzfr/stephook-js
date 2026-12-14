@@ -26,29 +26,28 @@ export default defineJourney({
 
 ## Steps
 
-| Step       | What it does                                                   |
-| ---------- | -------------------------------------------------------------- |
-| `fill`     | Type a value into the marked field. Needs a `schema`.          |
-| `choose`   | Pick from a list, select or radio group. Needs a `schema`.     |
-| `click`    | Click the marked element.                                      |
-| `waitFor`  | Wait until the marked element is visible.                      |
-| `confirm`  | Ask the person to approve. Needs `text`.                       |
-| `takeOver` | Hand control to the person. Ends the run. Needs `text`.        |
-| `branch`   | Run the steps of the first `when` marker to appear.            |
-| `run`      | Call a handler the app registers. Only WebMCP agents run this. |
+| Step       | What it does                                               |
+| ---------- | ---------------------------------------------------------- |
+| `fill`     | Type a value into the marked field. Needs a `schema`.      |
+| `choose`   | Pick from a list, select or radio group. Needs a `schema`. |
+| `click`    | Click the marked element.                                  |
+| `waitFor`  | Wait until the marked element is visible.                  |
+| `confirm`  | Ask the person to approve. Needs `text`.                   |
+| `takeOver` | Hand control to the person. Ends the run. Needs `text`.    |
+| `branch`   | Run the steps of the first `when` marker to appear.        |
 
-Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker, key or
-handler name, and to `branch-<first marker>` for a branch. It must be unique in the journey.
+Every step acts on the page's own markup. There is no code step: a WebMCP tool built from a
+journey can do only what a person can do on the page.
 
-A `run` step written as a function is stored under its id in camel case (`load-quote` becomes
-`loadQuote`). That name must not be used by another `run` step.
+Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker or key,
+and to `branch-<first marker>` for a branch. It must be unique in the journey.
 
 ## Arguments
 
 `collectArgs(journey)` gathers every `fill` and `choose` into one JSON Schema object, keyed by step
 id. A step is required unless it is `optional` or sits inside a `branch`: the run may take another
-case, so the agent cannot be asked for it up front. `validateJourney` checks each argument's
-`schema` against the JSON Schema 2020-12 meta-schema.
+case, so the agent cannot be asked for it up front. Each argument's `schema` must itself be valid
+JSON Schema 2020-12; both `validateJourney` and the published schema check it.
 
 ## Entry points
 

@@ -22,10 +22,14 @@ describe('journey.v0.json', () => {
   });
 
   // Duplicate ids, "only confirm" and a step after takeOver are beyond JSON Schema.
-  it.each(['unknown-kind', 'mixed-kinds', 'bad-run-name', 'bad-intent', 'selector-marker'])(
-    'rejects %s',
-    (name) => {
-      expect(validate(invalid(name))).toBe(false);
-    },
-  );
+  it.each([
+    'unknown-kind',
+    'mixed-kinds',
+    'run-step',
+    'bad-argument-schema',
+    'bad-intent',
+    'selector-marker',
+  ])('rejects %s', (name) => {
+    expect(validate(invalid(name))).toBe(false);
+  });
 });

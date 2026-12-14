@@ -54,7 +54,6 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
   }
   if (field === 'match') return say('Use { path, exists? } or { path, equals }.');
   if (issue.code === 'invalid_format') {
-    if (field === 'run') return say('A handler name must be a valid identifier.');
     return say(
       base === '$' && field === 'id'
         ? 'Use 2 to 63 lowercase letters, numbers and hyphens, starting with a letter.'
@@ -136,7 +135,6 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
         step: step as unknown as StepData,
         path,
         isLast: index === list.length - 1,
-        inline: typeof input.run === 'function',
       });
     }
     if (kind !== 'branch' || !Array.isArray(step.branch)) return step;

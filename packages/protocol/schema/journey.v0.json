@@ -308,7 +308,8 @@
                   "type": "string"
                 }
               },
-              "additionalProperties": {}
+              "additionalProperties": {},
+              "$ref": "https://json-schema.org/draft/2020-12/schema"
             },
             "optional": {
               "type": "boolean"
@@ -348,7 +349,8 @@
                   "type": "string"
                 }
               },
-              "additionalProperties": {}
+              "additionalProperties": {},
+              "$ref": "https://json-schema.org/draft/2020-12/schema"
             },
             "optional": {
               "type": "boolean"
@@ -528,30 +530,6 @@
           },
           "required": [
             "branch"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "run": {
-              "type": "string",
-              "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$",
-              "description": "A handler the app registers."
-            },
-            "id": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "Names the step."
-            },
-            "timeout": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": [
-            "run"
           ],
           "additionalProperties": false
         }
