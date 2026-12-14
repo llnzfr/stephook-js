@@ -122,8 +122,8 @@ function allIntents(): Intent[] {
   return [...named, ...fallbacks];
 }
 
-/** Every valid intent. */
-export const intents: readonly Intent[] = allIntents();
+/** Every valid intent. Pure, so a page that never reads the list doesn't ship the table. */
+export const intents: readonly Intent[] = /* @__PURE__ */ allIntents();
 
 export interface IntentParts {
   verb: IntentVerb;

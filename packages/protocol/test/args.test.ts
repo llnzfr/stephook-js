@@ -45,7 +45,7 @@ describe('collectArgs', () => {
     });
   });
 
-  it('includes steps inside nested branches and leaves optional ones out of `required`', () => {
+  it('includes steps inside nested branches but never requires them', () => {
     const args = collectArgs(
       defineJourney({
         ...getQuote,
@@ -68,10 +68,12 @@ describe('collectArgs', () => {
               },
             ],
           },
+          { fill: 'after', schema: {} },
+          { fill: 'maybe', schema: {}, optional: true },
         ],
       }),
     );
-    expect(Object.keys(args.properties)).toEqual(['deep', 'picked']);
-    expect(args.required).toEqual(['picked']);
+    expect(Object.keys(args.properties)).toEqual(['deep', 'picked', 'after', 'maybe']);
+    expect(args.required).toEqual(['after']);
   });
 });

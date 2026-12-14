@@ -12,6 +12,8 @@ export interface LocatedStep {
   step: StepData;
   path: string;
   isLast: boolean;
+  /** A `run` step written with a function, whose handler name comes from its id. */
+  inline?: boolean;
 }
 
 const AGENT_STEPS = ['fill', 'choose', 'click', 'waitFor', 'run'] as const;
@@ -19,7 +21,19 @@ const AGENT_STEPS = ['fill', 'choose', 'click', 'waitFor', 'run'] as const;
 export function checkRules(steps: LocatedStep[]): ValidationError[] {
   const errors: ValidationError[] = [];
   const seen = new Map<string, string>();
-  for (const { step, path, isLast } of steps) {
+  // Steps may share a handler the app registers, but a function owns its name.
+  const handlers = new Map<string, { path: string; inline: boolean }>();
+  for (const { step, path, isLast, inline = false } of steps) {
+    if (step.run !== undefined) {
+      const earlier = handlers.get(step.run);
+      if (earlier === undefined) handlers.set(step.run, { path, inline });
+      else if (inline || earlier.inline) {
+        errors.push({
+          path,
+          message: `Two \`run\` steps use the handler "${step.run}" (the first is at ${earlier.path}), and one is a function. Give the function's step another \`id\`.`,
+        });
+      }
+    }
     const id = stepId(step);
     const first = seen.get(id);
     if (first === undefined) seen.set(id, path);

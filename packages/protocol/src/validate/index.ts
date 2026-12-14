@@ -1,3 +1,4 @@
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { z } from 'zod';
 import { toStepData } from '../data';
 import { stepKinds, type JourneyData, type Step, type StepData } from '../journey';
@@ -45,7 +46,10 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
   if (field === 'intent') {
     return say(`"${String(value)}" is not an intent. Use a value such as check.quote.`);
   }
-  if (field === 'description' || field === 'title' || field === 'text') {
+  // Keyed text: a journey's description and title, and a step's text. An argument's schema has
+  // a plain `description` and `title`, which fall through to Zod's message.
+  const journeyText = base === '$' && issue.path.length === 1;
+  if ((journeyText && (field === 'description' || field === 'title')) || field === 'text') {
     return say('Use text, or { default, markup?, webmcp? } with a `default`.');
   }
   if (field === 'match') return say('Use { path, exists? } or { path, equals }.');
@@ -66,6 +70,33 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
 function check(schema: z.ZodType, value: unknown, base: string): ValidationError[] {
   const result = schema.safeParse(value);
   return result.success ? [] : result.error.issues.map((issue) => explain(issue, value, base));
+}
+
+let metaSchema: Ajv2020 | undefined;
+
+/**
+ * Checks an argument's schema against the JSON Schema 2020-12 meta-schema: it becomes the
+ * agent's input schema. One error per keyword: the meta-schema's `anyOf` repeats itself.
+ */
+function checkArgument(schema: unknown, base: string): ValidationError[] {
+  metaSchema ??= new Ajv2020({ allErrors: true });
+  if (metaSchema.validateSchema(schema as object)) return [];
+  const errors = new Map<string, ValidationError>();
+  for (const { instancePath, message } of metaSchema.errors ?? []) {
+    const path = at(
+      base,
+      instancePath
+        .split('/')
+        .slice(1)
+        .map((key) =>
+          /^\d+$/.test(key) ? Number(key) : key.replace(/~1/g, '/').replace(/~0/g, '~'),
+        ),
+    );
+    if (!errors.has(path)) {
+      errors.set(path, { path, message: `Not valid JSON Schema: ${message ?? 'invalid'}.` });
+    }
+  }
+  return [...errors.values()];
 }
 
 interface Walk {
@@ -96,12 +127,16 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
     }
 
     const issues = check(shallow[kind], step, path);
+    if (issues.length === 0 && (kind === 'fill' || kind === 'choose')) {
+      issues.push(...checkArgument(step.schema, `${path}.schema`));
+    }
     out.errors.push(...issues);
     if (issues.length === 0) {
       out.steps.push({
         step: step as unknown as StepData,
         path,
         isLast: index === list.length - 1,
+        inline: typeof input.run === 'function',
       });
     }
     if (kind !== 'branch' || !Array.isArray(step.branch)) return step;

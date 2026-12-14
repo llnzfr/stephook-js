@@ -40,6 +40,16 @@ export default defineJourney({
 Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker, key or
 handler name, and to `branch-<first marker>` for a branch. It must be unique in the journey.
 
+A `run` step written as a function is stored under its id in camel case (`load-quote` becomes
+`loadQuote`). That name must not be used by another `run` step.
+
+## Arguments
+
+`collectArgs(journey)` gathers every `fill` and `choose` into one JSON Schema object, keyed by step
+id. A step is required unless it is `optional` or sits inside a `branch`: the run may take another
+case, so the agent cannot be asked for it up front. `validateJourney` checks each argument's
+`schema` against the JSON Schema 2020-12 meta-schema.
+
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `listKeys` and

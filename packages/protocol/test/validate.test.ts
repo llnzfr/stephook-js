@@ -61,6 +61,51 @@ describe('validateJourney', () => {
     });
   });
 
+  it.each<[string, object, string, RegExp]>([
+    [
+      'an argument schema with a bad type',
+      { steps: [{ fill: 'a', schema: { type: 'strin' } }] },
+      '$.steps[0].schema.type',
+      /Not valid JSON Schema/,
+    ],
+    [
+      'an argument schema with a bad keyword value',
+      { steps: [{ choose: 'a', schema: { type: 'string', enum: 'x' } }] },
+      '$.steps[0].schema.enum',
+      /Not valid JSON Schema: must be array/,
+    ],
+    [
+      'an argument description that is not text',
+      { steps: [{ fill: 'a', schema: { description: 5 } }] },
+      '$.steps[0].schema.description',
+      /expected string/,
+    ],
+  ])('rejects %s', (_, over, path, message) => {
+    expect(errorsOf(journey(over))).toEqual([{ path, message: expect.stringMatching(message) }]);
+  });
+
+  it('rejects a function whose handler name another `run` step uses', () => {
+    const steps = (second: object) =>
+      errorsOf(
+        defineJourney({
+          ...getQuote,
+          steps: [{ run: () => 1, id: 'load-quote' }, second as never],
+        }),
+      );
+    const clash = {
+      path: '$.steps[1]',
+      message: expect.stringMatching(/handler "loadQuote" \(the first is at \$\.steps\[0\]\)/),
+    };
+    expect(steps({ run: 'loadQuote' })).toEqual([clash]);
+    expect(steps({ run: () => 2, id: 'load--quote' })).toEqual([clash]);
+  });
+
+  it('lets steps share a handler the app registers', () => {
+    expect(
+      errorsOf(journey({ steps: [{ run: 'refresh' }, { run: 'refresh', id: 'again' }] })),
+    ).toEqual([]);
+  });
+
   it('rejects something that is not an object', () => {
     expect(validateJourney(null).ok).toBe(false);
   });
