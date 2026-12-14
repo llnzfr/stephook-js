@@ -1,0 +1,25 @@
+{
+  "id": "invalid",
+  "intent": "check.quote",
+  "description": "A journey",
+  "goal": {
+    "start": {
+      "marker": "a"
+    },
+    "done": {
+      "marker": "b"
+    }
+  },
+  "steps": [
+    {
+      "click": "go"
+    },
+    {
+      "takeOver": "card",
+      "text": "Pay"
+    },
+    {
+      "click": "done"
+    }
+  ]
+}

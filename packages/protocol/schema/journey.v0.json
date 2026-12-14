@@ -1,0 +1,561 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stephook.com/schemas/journey/v0.json",
+  "title": "StepHook journey",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$",
+      "description": "Never changes once published."
+    },
+    "intent": {
+      "$ref": "#/$defs/intent"
+    },
+    "description": {
+      "$ref": "#/$defs/keyedText"
+    },
+    "title": {
+      "$ref": "#/$defs/keyedText"
+    },
+    "targets": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "markup",
+          "webmcp"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "goal": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "object",
+          "properties": {
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "The value of a data-agent attribute."
+            }
+          },
+          "required": [
+            "marker"
+          ],
+          "additionalProperties": false
+        },
+        "done": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "marker": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$",
+                  "description": "The value of a data-agent attribute."
+                }
+              },
+              "required": [
+                "marker"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "response": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "PATCH",
+                        "DELETE"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 100,
+                      "maximum": 599
+                    },
+                    "match": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "exists": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "path"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "equals": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "equals"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "report": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "response"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "start",
+        "done"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "intent",
+    "description",
+    "goal",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "search.product",
+        "view.product",
+        "check.product",
+        "view.cart",
+        "add.cart",
+        "remove.cart",
+        "change.cart",
+        "view.list",
+        "add.list",
+        "remove.list",
+        "view.order",
+        "check.order",
+        "create.order",
+        "change.order",
+        "cancel.order",
+        "pay.order",
+        "check.return",
+        "create.return",
+        "cancel.return",
+        "search.reservation",
+        "view.reservation",
+        "check.reservation",
+        "create.reservation",
+        "change.reservation",
+        "cancel.reservation",
+        "search.appointment",
+        "view.appointment",
+        "check.appointment",
+        "create.appointment",
+        "change.appointment",
+        "cancel.appointment",
+        "view.account",
+        "create.account",
+        "change.account",
+        "cancel.account",
+        "sign_in.account",
+        "view.subscription",
+        "view.subscription.software",
+        "view.subscription.consumable",
+        "create.subscription",
+        "create.subscription.software",
+        "create.subscription.consumable",
+        "change.subscription",
+        "change.subscription.software",
+        "change.subscription.consumable",
+        "cancel.subscription",
+        "cancel.subscription.software",
+        "cancel.subscription.consumable",
+        "check.quote",
+        "request.quote",
+        "check.enquiry",
+        "request.enquiry",
+        "check.application",
+        "create.application",
+        "change.application",
+        "cancel.application",
+        "search.content",
+        "view.content",
+        "search.location",
+        "view.location",
+        "search.record",
+        "view.record",
+        "create.record",
+        "change.record",
+        "cancel.record",
+        "search.other",
+        "view.other",
+        "check.other",
+        "add.other",
+        "remove.other",
+        "create.other",
+        "change.other",
+        "cancel.other",
+        "request.other",
+        "pay.other",
+        "sign_in.other"
+      ]
+    },
+    "keyedText": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "string",
+              "minLength": 1
+            },
+            "markup": {
+              "type": "string",
+              "minLength": 1
+            },
+            "webmcp": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "default"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "step": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Type into the marked field."
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "fill",
+            "schema"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "choose": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Pick from the marked list."
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "choose",
+            "schema"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "click": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Click the marked element."
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "click"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "waitFor": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Wait for the marked element."
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "waitFor"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "confirm": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Ask the person to approve."
+            },
+            "text": {
+              "$ref": "#/$defs/keyedText"
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "confirm",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "takeOver": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Hand control to the person. Ends the run."
+            },
+            "text": {
+              "$ref": "#/$defs/keyedText"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "takeOver",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "type": "object",
+                    "properties": {
+                      "marker": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$",
+                        "description": "The value of a data-agent attribute."
+                      }
+                    },
+                    "required": [
+                      "marker"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/step"
+                    }
+                  }
+                },
+                "required": [
+                  "when",
+                  "steps"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Run the steps of the first marker to appear."
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "branch"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "run": {
+              "type": "string",
+              "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$",
+              "description": "A handler the app registers."
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "Names the step."
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "run"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

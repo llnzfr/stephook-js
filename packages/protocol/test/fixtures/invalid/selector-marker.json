@@ -1,0 +1,29 @@
+{
+  "id": "invalid",
+  "intent": "check.quote",
+  "description": "A journey",
+  "goal": {
+    "start": {
+      "marker": "a"
+    },
+    "done": {
+      "marker": "b"
+    }
+  },
+  "steps": [
+    {
+      "branch": [
+        {
+          "when": {
+            "marker": "a"
+          },
+          "steps": [
+            {
+              "click": "#go"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

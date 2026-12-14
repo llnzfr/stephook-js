@@ -5,3 +5,5 @@ dist/
 LICENSE
 # Kept as published by its authors.
 CODE_OF_CONDUCT.md
+packages/protocol/schema/
+packages/protocol/test/fixtures/invalid/
