@@ -11,8 +11,8 @@ stephook.on('event', (event) => console.log(event.type, event));
 stephook.init({ siteKey: 'sk_live_abc123', journeys: [getQuote] });
 ```
 
-The observer and the WebMCP driver are not built yet, so a journey is registered, and settings apply
-to it, but nothing follows it or offers it to agents.
+The observer follows each journey. The WebMCP driver is not built yet, so nothing offers a journey to
+agents as a tool.
 
 - **`init(options)`** starts the SDK. Only the first call counts. Options: `journeys`, `siteKey`,
   `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
@@ -21,7 +21,7 @@ to it, but nothing follows it or offers it to agents.
   removes it. Ids are unique: the first journey with an id stays.
 - **`on(type, handler)`** subscribes to one type of event, or to all of them with `event`, and
   returns a function that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
-- **Events** so far: `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
+- **Events** so far: `run_started`, `step` and `run_ended` (below), `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
   with a `reason`, when a settings file fails a check.
 - **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors and warnings.
 
@@ -48,6 +48,53 @@ On a server, `init` does nothing.
 - **Never breaks the page.** Each call into a part or a handler is caught and reported as an
   `sdk_error` event, once per error, and once per handler that throws. The event's `error` is
   whatever was thrown: check it before you send it anywhere.
+
+## The observer
+
+`src/observer` turns what happens on elements marked with `data-agent` into step events, the same for
+a person, a browsing agent or a driver. It only listens: it never writes to the page. It is its own
+chunk, loaded with the first journey, and a driver is attached only once it is listening.
+
+- **A run starts** with the first input on the goal's start marker or the first step. A journey
+  whose first step needs nobody to act, such as a `waitFor`, starts when the start marker appears.
+- **A `fill` or `choose`** is done when its field has an answer: on `change`, or when a field that was
+  typed in is left. Fields may be filled in any order. One left as the page preset it counts once a
+  later step is done, and so does an optional one that is left out.
+- **A `click`** is done once the page moves on from it: the element goes, the address changes or the
+  next step can be used. **`waitFor`, `read` and `branch`** are done when their marker is visible. A
+  `read` takes the value only while an agent's call waits for it.
+- **A `confirm`** is the person's answer on the site's own control: a click on a marked button or a tick
+  in a marked checkbox. In a marked dialog, mark its buttons too, as `<marker>-approve` and
+  `<marker>-decline`. A `cancel` event, such as Escape in a `<dialog>`, declines. An action a driver
+  makes is never an answer.
+- **The goal** is a marker that appears, or a response to one of the page's own requests. `fetch` and
+  `XMLHttpRequest` are wrapped only while a journey with a response goal is attached, and the body
+  stays on the page. A goal waits up to 2 seconds for steps that only read the page.
+
+It reports these step errors:
+
+| Error          | When                                                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rejected`     | A field has `aria-invalid` and a visible message linked by `aria-errormessage` or `aria-describedby`. The run stays at the field, or at the click that sent the form. |
+| `not_found`    | The marker never showed, for 10 seconds.                                                                                                                              |
+| `not_operable` | The element was disabled, hidden or covered, for 10 seconds.                                                                                                          |
+| `unexpected`   | The element was there, then went, and so did the rest of the journey's markers.                                                                                       |
+| `timeout`      | What a `waitFor` or `branch` waits for never showed.                                                                                                                  |
+
+A shorter step `timeout` shortens the 10 seconds. The timeout of a `fill`, `choose` or `click` counts
+only while the page isn't ready for it, so a person can take their time. After 5 minutes with no
+input the run is `abandoned`.
+
+| Event         | Fields                                                                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_started` | `runId`, `journeyVersion`                                                                                                                                  |
+| `step`        | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), `trusted` (the browser's `isTrusted`) and, when a driver acted, `actor` |
+| `run_ended`   | those two, `outcome`, and where they apply `step`, `errorKind`, `marker` and `handedOver`                                                                  |
+
+No event holds a value, a response body or the site's message.
+
+Not yet: a run ends as `abandoned` when the page unloads, so a journey can't cross full page loads.
+Markers inside a shadow root or an iframe are not found.
 
 ## The statechart interpreter
 

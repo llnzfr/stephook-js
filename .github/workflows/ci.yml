@@ -30,6 +30,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm build
+      # The observer's tests run in a real browser.
+      - run: pnpm --filter @stephook/sdk exec playwright install --with-deps --only-shell chromium
       - run: pnpm test
 
   # Every commit in a pull request is signed off (see CONTRIBUTING.md).

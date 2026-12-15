@@ -1,0 +1,494 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { close, launch, open } from './browser';
+
+beforeAll(launch, 60_000);
+afterAll(close);
+
+type Journey = Parameters<typeof open>[1];
+const text = { type: 'string', description: 'A value' } as const;
+const journey = (steps: unknown[], goal: unknown = { marker: 'result' }): Journey =>
+  ({
+    id: 'get-quote',
+    intent: 'check.quote',
+    description: 'Get a quote',
+    goal: { start: { marker: 'form' }, done: goal },
+    steps,
+  }) as Journey;
+
+/** A form that checks its ZIP when it is sent, then shows the price. */
+const shop = `
+  <form data-agent="form" novalidate>
+    <label>ZIP <input data-agent="zip" aria-describedby="zip-error"></label>
+    <p id="zip-error"></p>
+    <label>Make <select data-agent="make"><option value=""><option>Ford<option>Honda</select></label>
+    <fieldset data-agent="plan"><legend>Plan</legend>
+      <label><input type="radio" name="plan" value="basic" checked>Basic</label>
+      <label><input type="radio" name="plan" value="full">Full</label>
+    </fieldset>
+    <button data-agent="send">Send</button>
+  </form>
+  <script>
+    const $ = (marker) => document.querySelector('[data-agent=' + marker + ']');
+    $('form').onsubmit = (event) => {
+      event.preventDefault();
+      const ok = /^\\d{5}$/.test($('zip').value);
+      $('zip').toggleAttribute('aria-invalid', !ok);
+      if (!ok) $('zip').setAttribute('aria-invalid', 'true');
+      document.getElementById('zip-error').textContent = ok ? '' : 'Enter a 5-digit ZIP code.';
+      if (!ok) return;
+      $('form').remove();
+      setTimeout(() => {
+        document.body.insertAdjacentHTML('beforeend', '<p>Price: <b data-agent="price">$82</b></p>');
+        setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<p data-agent="result">Done</p>'), 50);
+      }, 50);
+    };
+  </script>`;
+const quote = journey([
+  { fill: 'zip', schema: text },
+  { choose: 'make', schema: text },
+  { choose: 'plan', schema: text },
+  { click: 'send' },
+  { read: 'price' },
+]);
+const all = ['zip done', 'make done', 'plan done', 'send done', 'price done', '= succeeded'];
+
+describe('a person', () => {
+  it('completes a journey, and the page is never written to', async () => {
+    const { page, story, until, events } = await open(shop, quote);
+    await page.evaluate(() => {
+      const changed: string[] = ((window as never as { changed: string[] }).changed = []);
+      new MutationObserver((records) =>
+        changed.push(...records.map(({ type, target }) => `${type} ${target.nodeName}`)),
+      ).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.getByLabel('ZIP').fill('94110');
+    await page.getByLabel('Make').selectOption('Ford');
+    await page.getByLabel('Full').check();
+    expect(await page.evaluate(() => (window as never as { changed: string[] }).changed)).toEqual(
+      [],
+    );
+    await page.getByText('Send').click();
+    await until('run_ended');
+    expect(await story()).toEqual(all);
+    const steps = (await events()).filter(({ type }) => type === 'step');
+    expect(steps[0]).toEqual({ type: 'step', step: 'zip', status: 'done', trusted: true });
+    expect(steps.every((step) => !('actor' in step))).toBe(true);
+  });
+
+  it('may fill fields in any order, and leave a preset one as it is', async () => {
+    const { page, story, until } = await open(shop, quote);
+    await page.getByLabel('Make').selectOption('Ford');
+    await page.getByLabel('ZIP').fill('94110');
+    await page.getByText('Send').click();
+    await until('run_ended');
+    expect(await story()).toEqual(all);
+  });
+
+  it('starts no run by looking, and one by acting', async () => {
+    const { page, events } = await open(shop, quote);
+    await page.waitForTimeout(200);
+    expect(await events()).toEqual([]);
+    await page.getByLabel('ZIP').fill('9');
+    expect((await events()).map(({ type }) => type)).toEqual(['run_started']);
+  });
+
+  it('may take minutes over a step', async () => {
+    const { page, story, run } = await open(
+      shop,
+      journey([
+        { fill: 'zip', schema: text },
+        { choose: 'make', schema: text, timeout: 2000 },
+        { click: 'send' },
+      ]),
+      { clock: true },
+    );
+    await page.getByLabel('ZIP').fill('94110');
+    await page.keyboard.press('Tab');
+    await page.clock.runFor(240_000);
+    expect((await run())?.value).toBe('make');
+    await page.clock.runFor(120_000);
+    expect(await story()).toEqual(['zip done', '= abandoned']);
+  });
+
+  it('abandons the run by leaving', async () => {
+    const { page, story } = await open(shop, quote);
+    await page.getByLabel('ZIP').fill('94110');
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    expect(await story()).toEqual(['= abandoned']);
+  });
+});
+
+describe('a driver', () => {
+  const fill = `
+    const zip = document.querySelector('[data-agent=zip]');
+    zip.value = '94110';
+    zip.dispatchEvent(new Event('input', { bubbles: true }));
+    zip.dispatchEvent(new Event('change', { bubbles: true }));`;
+
+  it('is named on the steps it performs, which are counted once', async () => {
+    const { page, act, until, run } = await open(
+      shop,
+      journey([{ fill: 'zip', schema: text }, { click: 'send' }, { read: 'price' }]),
+    );
+    await page.evaluate(
+      () => void (window as never as { driver: { startCall(): void } }).driver.startCall(),
+    );
+    await act(fill);
+    await expect.poll(async () => (await run())?.value).toBe('send');
+    await act(`document.querySelector('[data-agent=send]').click()`);
+    const ended = await until('run_ended');
+    expect(ended.filter(({ type }) => type !== 'step')).toMatchObject([
+      { type: 'run_started' },
+      { type: 'run_ended', outcome: 'succeeded' },
+    ]);
+    expect(ended.filter(({ type }) => type === 'step')).toEqual([
+      { type: 'step', step: 'zip', status: 'done', trusted: false, actor: 'webmcp' },
+      { type: 'step', step: 'send', status: 'done', trusted: false, actor: 'webmcp' },
+      { type: 'step', step: 'price', status: 'done' },
+    ]);
+    // The value is for the agent, and is in no event.
+    expect((await run())?.context.results).toEqual({ price: '$82' });
+    expect(JSON.stringify(ended)).not.toContain('82');
+  });
+
+  it('can leave an optional step out by doing the next one', async () => {
+    const { act, story, until } = await open(
+      shop,
+      journey([
+        { fill: 'zip', schema: text },
+        { choose: 'make', schema: text, optional: true },
+        { click: 'send' },
+      ]),
+    );
+    await act(fill);
+    await act(`document.querySelector('[data-agent=send]').click()`);
+    await until('run_ended');
+    expect(await story()).toEqual(['zip done', 'make skipped', 'send done', '= succeeded']);
+  });
+
+  it('gets no value read without a call', async () => {
+    const { act, until, run } = await open(
+      shop,
+      journey([{ fill: 'zip', schema: text }, { click: 'send' }, { read: 'price' }]),
+    );
+    await act(fill);
+    await act(`document.querySelector('[data-agent=send]').click()`);
+    await until('run_ended');
+    expect((await run())?.context.results).toEqual({});
+  });
+});
+
+describe('an input the site refuses', () => {
+  it('when it is sent keeps the run at the click, with the message, until it is corrected', async () => {
+    const { page, story, run, until, events } = await open(shop, quote);
+    await page.getByLabel('ZIP').fill('941');
+    await page.getByLabel('Make').selectOption('Ford');
+    await expect.poll(story).toContain('make done');
+    await page.getByText('Send').click();
+    await expect
+      .poll(async () => (await run())?.context.rejected)
+      .toEqual({
+        message: 'Enter a 5-digit ZIP code.',
+      });
+    expect((await run())?.value).toBe('send');
+    await page.getByLabel('ZIP').fill('94110');
+    await page.getByText('Send').click();
+    await until('run_ended');
+    expect(await story()).toEqual([...all.slice(0, 3), 'send rejected', ...all.slice(3)]);
+    expect(await events()).toContainEqual({
+      type: 'step',
+      step: 'send',
+      status: 'rejected',
+      errorKind: 'rejected',
+      trusted: true,
+    });
+    expect(JSON.stringify(await events())).not.toContain('5-digit');
+  });
+
+  /** A field that checks itself, and may take a while to accept. */
+  const live = `
+    <form data-agent="form"><input data-agent="email" aria-errormessage="wrong"><p id="wrong">Not an email.</p>
+    <button type="button" data-agent="next">Next</button></form>
+    <script>
+      const field = document.querySelector('input');
+      const mark = (wrong) => wrong ? field.setAttribute('aria-invalid', 'true') : field.removeAttribute('aria-invalid');
+      field.onchange = () => setTimeout(() => mark(!field.value.includes('@')), field.value.includes('@') ? 200 : 0);
+    </script>`;
+  const email = journey([{ fill: 'email', schema: text }, { click: 'next' }]);
+
+  it('at once keeps the run at the field, and the message going completes it', async () => {
+    const { page, story, run } = await open(live, email);
+    await page.locator('input').fill('james');
+    await page.locator('input').blur();
+    await expect
+      .poll(async () => (await run())?.context.rejected)
+      .toEqual({ message: 'Not an email.' });
+    expect((await run())?.value).toBe('email');
+    await page.evaluate(() => document.querySelector('input')!.removeAttribute('aria-invalid'));
+    await expect.poll(async () => (await run())?.value).toBe('next');
+    expect(await story()).toEqual(['email rejected', 'email done']);
+  });
+
+  it('is not seen without a linked message', async () => {
+    const { page, run } = await open(live.replace('aria-errormessage="wrong"', ''), email);
+    await page.locator('input').fill('james');
+    await page.locator('input').blur();
+    await expect.poll(async () => (await run())?.value).toBe('next');
+  });
+});
+
+describe('a step that can not go on', () => {
+  const start = `<form data-agent="form"><input data-agent="first"></form>`;
+  const steps = [
+    { fill: 'first', schema: text },
+    { fill: 'second', schema: text },
+  ];
+
+  /** Does the first step with `second` on the page, then waits. */
+  async function stuck(second: string, then?: string, more: unknown[] = []) {
+    const { page, events, run } = await open(start + second, journey([...steps, ...more]), {
+      clock: true,
+    });
+    await page.locator('[data-agent=first]').fill('a');
+    await page.locator('[data-agent=first]').blur();
+    await page.clock.runFor(100);
+    expect((await run())?.value).toBe('second');
+    if (then) await page.evaluate(then);
+    await page.clock.runFor(9000);
+    expect((await run())?.value).toBe('second');
+    await page.clock.runFor(2000);
+    return (await events()).at(-1);
+  }
+  const failed = (errorKind: string) => ({
+    type: 'run_ended',
+    outcome: 'failed',
+    step: 'second',
+    marker: 'second',
+    errorKind,
+  });
+
+  it.each([
+    ['not_found', 'a marker that is not there', ''],
+    ['not_operable', 'a disabled field', '<input data-agent="second" disabled>'],
+    ['not_operable', 'a hidden field', '<input data-agent="second" style="display:none">'],
+    [
+      'not_operable',
+      'a covered field',
+      '<input data-agent="second"><div style="position:fixed;inset:0;background:white"></div>',
+    ],
+  ])('is %s for %s', async (kind, _, html) => {
+    // The cover is put there after the first step, which it would cover too.
+    const covers = html.includes('inset');
+    const field = covers ? html.slice(0, html.indexOf('<div')) : html;
+    const cover = `document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(html.slice(field.length))})`;
+    expect(await stuck(field, covers ? cover : undefined)).toEqual(failed(kind));
+  });
+
+  it('is unexpected when the page goes somewhere else', async () => {
+    const elsewhere = `document.body.innerHTML = '<h1>Help</h1>'`;
+    expect(await stuck('<input data-agent="second">', elsewhere)).toEqual(failed('unexpected'));
+  });
+
+  it('is still going when the person is back at an earlier part of the journey', async () => {
+    const { page, run } = await open(`${start}<input data-agent="second">`, journey(steps), {
+      clock: true,
+    });
+    await page.locator('[data-agent=first]').fill('a');
+    await page.locator('[data-agent=first]').blur();
+    await page.clock.runFor(600);
+    await page.evaluate(() => document.querySelector('[data-agent=second]')!.remove());
+    await page.clock.runFor(60_000);
+    expect((await run())?.value).toBe('second');
+  });
+
+  it('is a timeout when what it waits for never shows', async () => {
+    const { page, events } = await open(
+      start,
+      journey([steps[0], { waitFor: 'ready', timeout: 3000 }]),
+      { clock: true },
+    );
+    await page.locator('[data-agent=first]').fill('a');
+    await page.locator('[data-agent=first]').blur();
+    await page.clock.runFor(4000);
+    expect((await events()).at(-1)).toMatchObject({
+      outcome: 'failed',
+      errorKind: 'timeout',
+      step: 'ready',
+    });
+  });
+});
+
+describe('a confirmation', () => {
+  const steps = [
+    { fill: 'name', schema: text },
+    { confirm: 'sure', text: 'Ask the person.' },
+    { takeOver: 'pay', text: 'They pay.' },
+  ];
+  const page = (control: string) =>
+    `<form data-agent="form"><input data-agent="name"></form>${control}`;
+
+  it.each([
+    ['a button', '<button data-agent="sure">Yes, buy</button>', 'button', 'approved'],
+    [
+      'a checkbox',
+      '<label><input type="checkbox" data-agent="sure">I agree</label>',
+      'label',
+      'approved',
+    ],
+    [
+      'a custom checkbox',
+      `<div role="checkbox" aria-checked="false" data-agent="sure" onclick="this.ariaChecked='true'">I agree</div>`,
+      '[role=checkbox]',
+      'approved',
+    ],
+    [
+      'a dialog, declined',
+      `<dialog open data-agent="sure">Buy? <button data-agent="sure-approve">Yes</button>
+       <button data-agent="sure-decline">No</button></dialog>`,
+      'text=No',
+      'declined',
+    ],
+  ])('is answered on %s', async (_, control, answer, status) => {
+    const { page: tab, story, run } = await open(page(control), journey(steps));
+    await tab.locator('[data-agent=name]').fill('Ada');
+    await tab.locator('[data-agent=name]').blur();
+    await expect.poll(async () => (await run())?.value).toBe('sure');
+    await tab.locator(answer).click();
+    const rest = status === 'approved' ? ['pay done'] : ['= person_declined'];
+    await expect.poll(story).toEqual(['name done', `sure ${status}`, ...rest]);
+  });
+
+  it('can not be answered by a driver', async () => {
+    const {
+      page: tab,
+      act,
+      run,
+    } = await open(page('<button data-agent="sure">Yes</button>'), journey(steps));
+    await tab.locator('[data-agent=name]').fill('Ada');
+    await tab.locator('[data-agent=name]').blur();
+    await expect.poll(async () => (await run())?.value).toBe('sure');
+    await act(`document.querySelector('[data-agent=sure]').click()`);
+    await tab.waitForTimeout(200);
+    expect((await run())?.value).toBe('sure');
+  });
+});
+
+describe('a response goal', () => {
+  const goal = {
+    response: {
+      url: '/api/quotes',
+      method: 'POST',
+      status: 201,
+      match: { path: 'quote.id', exists: true },
+      report: ['plan'],
+    },
+  };
+  const ask = (how: string) => `
+    <form data-agent="form"><button type="button" data-agent="send">Send</button></form>
+    <script>document.querySelector('button').onclick = () => { ${how} };</script>`;
+  const byFetch = `fetch('/api/quotes', { method: 'POST' }).then(async (response) => {
+    const { quote } = await response.json();
+    document.body.insertAdjacentHTML('beforeend', '<p data-agent="price">' + quote.id + '</p>');
+  });`;
+  const byXhr = `const request = new XMLHttpRequest();
+    request.open('POST', '/api/quotes');
+    request.onload = () => document.body.insertAdjacentHTML('beforeend', '<p data-agent="price">1</p>');
+    request.send();`;
+  const steps = [{ click: 'send' }, { read: 'price' }];
+
+  async function ended(how: string, status: number, body: object) {
+    const opened = await open(ask(how), journey(steps, goal));
+    await opened.page.route('**/api/quotes', (route) => route.fulfill({ status, json: body }));
+    await opened.page.locator('button').click();
+    const events = await opened.until('run_ended');
+    return { ...opened, recorded: events };
+  }
+
+  it.each([
+    ['fetch', byFetch],
+    ['XMLHttpRequest', byXhr],
+  ])('is met through %s, after the steps that read the page', async (_, how) => {
+    const body = { quote: { id: 'secret-7' }, plan: 'full' };
+    const { story, run, recorded } = await ended(how, 201, body);
+    expect(await story()).toEqual(['send done', 'price done', '= succeeded']);
+    expect((await run())?.context.report).toEqual({ plan: 'full' });
+    expect(JSON.stringify(recorded)).not.toMatch(/secret-7|full/);
+  });
+
+  it.each([
+    ['an error status', 422, { quote: { id: 'a' } }],
+    ['a body that does not match', 201, { quote: {} }],
+  ])('is a wrong outcome for %s', async (_, status, body) => {
+    const { recorded } = await ended(byXhr, status, body);
+    expect(recorded.at(-1)).toMatchObject({ type: 'run_ended', outcome: 'wrong_outcome' });
+  });
+
+  it('works beside another wrapper, and takes its own away', async () => {
+    const { page } = await open(ask(byFetch), journey(steps, goal));
+    const native = () => page.evaluate(() => /native code/.test(String(window.fetch)));
+    expect(await native()).toBe(false);
+    await page.evaluate(() => (window as never as { stop(): void }).stop());
+    expect(await native()).toBe(true);
+
+    const none = await open(shop, quote);
+    expect(await none.page.evaluate(() => /native code/.test(String(window.fetch)))).toBe(true);
+  });
+
+  it('leaves the error of a failed request to the page', async () => {
+    const opened = await open(ask(''), journey(steps, goal));
+    await opened.page.route('**/api/quotes', (route) => route.abort());
+    const error = await opened.page.evaluate(() =>
+      fetch('/api/quotes', { method: 'POST' }).catch((each: Error) => each.name),
+    );
+    expect(error).toBe('TypeError');
+    expect(await opened.events()).toEqual([]);
+  });
+});
+
+describe('where the steps go', () => {
+  it('follows the branch whose marker shows, and hands over', async () => {
+    const { page, story } = await open(
+      '<form data-agent="form"><button type="button" data-agent="send">Send</button></form>',
+      journey([
+        { click: 'send' },
+        {
+          branch: [
+            { when: { marker: 'price' }, steps: [{ read: 'price' }] },
+            { when: { marker: 'sorry' }, steps: [{ takeOver: 'call', text: 'They call.' }] },
+          ],
+        },
+      ]),
+    );
+    await page.locator('button').click();
+    await page.evaluate(() =>
+      document.body.insertAdjacentHTML('beforeend', '<p data-agent="sorry">Sorry</p>'),
+    );
+    await expect.poll(story).toEqual(['send done', 'branch-price done', 'call done']);
+    await page.evaluate(() =>
+      document.body.insertAdjacentHTML('beforeend', '<p data-agent="result">Paid</p>'),
+    );
+    await expect
+      .poll(story)
+      .toEqual(['send done', 'branch-price done', 'call done', '= succeeded']);
+  });
+
+  it('counts a masked field as filled when it is left', async () => {
+    // Setting the value as it is typed means the browser fires no `change`.
+    const { page, run } = await open(
+      `<form data-agent="form"><input data-agent="dob" oninput="this.value = this.value.replace(/\\D/g, '')">
+       <button type="button" data-agent="send">Send</button></form>`,
+      journey([{ fill: 'dob', schema: text }, { click: 'send' }]),
+    );
+    await page.locator('input').pressSequentially('1a2');
+    await page.locator('input').blur();
+    await expect.poll(async () => (await run())?.value).toBe('send');
+  });
+
+  it('stops listening when the journey is removed', async () => {
+    const { page, events } = await open(shop, quote);
+    await page.evaluate(() => (window as never as { stop(): void }).stop());
+    await page.getByLabel('ZIP').fill('94110');
+    await page.getByText('Send').click();
+    expect(await events()).toEqual([]);
+  });
+});
