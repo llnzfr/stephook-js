@@ -38,6 +38,17 @@ const serve = (body: unknown) =>
 /** Changes the first byte. */
 const flip = (text: string) => (text[0] === 'A' ? 'B' : 'A') + text.slice(1);
 
+const changeSignature = (file: SignedSettings, alg: string, change: (sig: string) => string) => ({
+  ...file,
+  signatures: file.signatures.map((each) =>
+    each.alg === alg ? { ...each, sig: change(each.sig) } : each,
+  ),
+});
+const without = (file: SignedSettings, alg: string) => ({
+  ...file,
+  signatures: file.signatures.filter((each) => each.alg !== alg),
+});
+
 /** The copy that an earlier page saved. */
 const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? 'null') as Settings | null;
 const save = (file: Settings) => localStorage.setItem(SAVED, JSON.stringify(file));
@@ -136,11 +147,8 @@ describe('where settings come from', () => {
 });
 
 describe('a file it rejects', () => {
-  const changed = async (change: (sig: string) => string) => {
-    const file = await sign(settings(9));
-    const [signature] = file.signatures;
-    return { ...file, signatures: [{ ...signature!, sig: change(signature!.sig) }] };
-  };
+  const changed = async (alg: string, change: (sig: string) => string) =>
+    changeSignature(await sign(settings(9)), alg, change);
 
   const cases: [string, string, () => Promise<unknown>][] = [
     [
@@ -168,12 +176,16 @@ describe('a file it rejects', () => {
       'missing_alg',
       async () => {
         const file = await sign(settings(9));
-        return { ...file, signatures: [{ ...file.signatures[0]!, alg: 'none' }] };
+        const signatures = file.signatures.map((each) => ({ ...each, alg: 'none' }));
+        return { ...file, signatures };
       },
     ],
-    ['with a broken signature', 'bad_signature', () => changed(flip)],
-    ['with a short signature', 'bad_signature', () => changed((sig) => sig.slice(0, 40))],
-    ['with a signature that is not base64url', 'bad_shape', () => changed(() => '*')],
+    ...['ES256', 'ML-DSA-65'].flatMap((alg): [string, string, () => Promise<unknown>][] => [
+      [`without ${alg}`, 'missing_alg', async () => without(await sign(settings(9)), alg)],
+      [`with a broken ${alg}`, 'bad_signature', () => changed(alg, flip)],
+      [`with a short ${alg}`, 'bad_signature', () => changed(alg, (sig) => sig.slice(0, 40))],
+    ]),
+    ['with a signature that is not base64url', 'bad_shape', () => changed('ES256', () => '*')],
   ];
 
   it.each(cases)('%s: %s', async (_, reason, make) => {
@@ -249,63 +261,81 @@ describe('signatures', () => {
   );
 });
 
-/** Adding ML-DSA-65 later, with Node's own implementation standing in for the browser's. */
-describe('a second algorithm, added later', () => {
-  const ML_DSA = 'ML-DSA-65';
-  const withMlDsa: typeof settingsVerifiers = {
-    ...settingsVerifiers,
-    [ML_DSA]: async (key, signature, message) => {
-      const format = 'raw-public' as 'raw';
-      const publicKey = await crypto.subtle.importKey(format, key, ML_DSA, false, ['verify']);
-      return crypto.subtle.verify(ML_DSA, publicKey, signature, message);
-    },
-  };
-  const text = JSON.stringify(settings(1));
-  let es256Only: SignedSettings;
-  let both: SignedSettings;
-  let bothKeys: SettingsPublicKey[];
+/** Node has ML-DSA-65. Refusing its keys is what a browser without it does. */
+function withoutMlDsa() {
+  const native = crypto.subtle.importKey.bind(crypto.subtle) as (
+    ...args: unknown[]
+  ) => Promise<CryptoKey>;
+  vi.spyOn(crypto.subtle, 'importKey').mockImplementation((async (...args: unknown[]) => {
+    if (args[2] === 'ML-DSA-65') throw new DOMException('', 'NotSupportedError');
+    return native(...args);
+  }) as never);
+}
 
-  beforeAll(async () => {
-    const pair = (await crypto.subtle.generateKey(ML_DSA, true, [
-      'sign',
-      'verify',
-    ])) as CryptoKeyPair;
-    es256Only = await signSettings(text, current);
-    const raw = await crypto.subtle.exportKey('raw-public' as 'raw', pair.publicKey);
-    const sig = await crypto.subtle.sign(ML_DSA, pair.privateKey, new TextEncoder().encode(text));
-    const base64url = (bytes: ArrayBuffer) => Buffer.from(bytes).toString('base64url');
-    both = {
-      ...es256Only,
-      signatures: [{ alg: ML_DSA, kid: 'pq', sig: base64url(sig) }, ...es256Only.signatures],
-    };
-    bothKeys = [...publicKeys, { alg: ML_DSA, kid: 'pq', key: base64url(raw) }];
-  });
+describe('ML-DSA-65', () => {
+  const text = JSON.stringify(settings(1, { environment: 'prodüction' }));
+  const onlyMlDsa = () => publicKeys.filter(({ alg }) => alg === 'ML-DSA-65');
 
-  it("doesn't break today's SDK", async () => {
-    expect(await verifySettings(both, publicKeys)).toEqual({ payload: text });
-  });
-
-  it('is required, with ES256, once the SDK has a key for it', async () => {
-    expect(await verifySettings(both, bothKeys, withMlDsa)).toEqual({ payload: text });
-    expect(await verifySettings(es256Only, bothKeys, withMlDsa)).toEqual({
+  it('is not needed where the browser lacks it, and ES256 still is', async () => {
+    const file = await signSettings(text, current);
+    withoutMlDsa();
+    for (const good of [
+      file,
+      without(file, 'ML-DSA-65'),
+      changeSignature(file, 'ML-DSA-65', flip),
+    ]) {
+      expect(await verifySettings(good, publicKeys)).toEqual({ payload: text });
+    }
+    expect(await verifySettings(without(file, 'ES256'), publicKeys)).toEqual({
       rejected: 'missing_alg',
     });
-    for (const index of [0, 1]) {
-      const signatures = both.signatures.map((each, i) =>
-        i === index ? { ...each, sig: flip(each.sig) } : each,
-      );
-      expect(await verifySettings({ ...both, signatures }, bothKeys, withMlDsa)).toEqual({
-        rejected: 'bad_signature',
-      });
-    }
+    expect(await verifySettings(changeSignature(file, 'ES256', flip), publicKeys)).toEqual({
+      rejected: 'bad_signature',
+    });
   });
 
-  it("doesn't break a site whose own keys are ES256 only", async () => {
-    expect(await verifySettings(es256Only, publicKeys, withMlDsa)).toEqual({ payload: text });
+  it('is never the only key and then skipped', async () => {
+    const file = await signSettings(text, current);
+    expect(await verifySettings(file, onlyMlDsa())).toEqual({ payload: text });
+    withoutMlDsa();
+    await expect(verifySettings(file, onlyMlDsa())).rejects.toThrow('none of the algorithms');
+  });
+
+  it('can be required in every browser later', async () => {
+    const { verify } = settingsVerifiers['ML-DSA-65']!;
+    const everywhere = { ...settingsVerifiers, 'ML-DSA-65': { verify } };
+    const file = await signSettings(text, current);
+    expect(await verifySettings(file, publicKeys, everywhere)).toEqual({ payload: text });
+    withoutMlDsa();
+    await expect(verifySettings(file, publicKeys, everywhere)).rejects.toThrow();
+  });
+
+  it('is not needed by a site whose own keys are ES256 only', async () => {
+    const file = await signSettings(text, current.slice(0, 1));
+    const es256 = publicKeys.filter(({ alg }) => alg === 'ES256');
+    expect(await verifySettings(file, es256)).toEqual({ payload: text });
+  });
+});
+
+describe('an algorithm added later', () => {
+  const later = { alg: 'LATER', kid: 'x', key: '' };
+
+  it("doesn't break today's SDK, which ignores it", async () => {
+    const file = await sign(settings(1));
+    const signatures = [{ alg: 'LATER', kid: 'x', sig: '' }, ...file.signatures];
+    expect(await verifySettings({ ...file, signatures }, publicKeys)).toHaveProperty('payload');
+  });
+
+  it('is required once the SDK has a key for it', async () => {
+    const verifiers = { ...settingsVerifiers, LATER: { verify: async () => true } };
+    expect(
+      await verifySettings(await sign(settings(1)), [...publicKeys, later], verifiers),
+    ).toEqual({ rejected: 'missing_alg' });
   });
 
   it('is never skipped by an SDK that has the key but not the code', async () => {
-    await expect(verifySettings(both, bothKeys)).rejects.toThrow(ML_DSA);
+    const file = await sign(settings(1));
+    await expect(verifySettings(file, [...publicKeys, later])).rejects.toThrow('LATER');
   });
 });
 

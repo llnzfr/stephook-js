@@ -45,34 +45,33 @@ SDK shell wires it in: `createSettingsClient(options)`, then `get`, `subscribe`,
 - **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in
   code. `refresh()` fetches the file in the background, with 3 seconds to arrive. `source` says
   which is in use: `stephook` (a fetched file), `saved` or `defaults`.
-- **Signed.** A file is signed over its exact bytes with ES256, which every browser checks with its
-  own WebCrypto. The code that checks it is a separate chunk, loaded when a file arrives.
+- **Two signatures.** A file is signed over its exact bytes with ES256 and ML-DSA-65. Every browser
+  checks ES256. One whose own WebCrypto has ML-DSA-65 checks that too, and then both must verify.
+  No cryptography library is loaded. The check is a separate chunk, loaded when a file arrives.
 - **Rejected files change nothing.** A bad or missing signature, an unknown key, another site or
   environment, a wrong shape or a version lower than one already applied is reported once through
   `onRejected`, and the settings in use stay.
 - **No site key, no request.** Without a `siteKey` or a `settingsUrl` nothing is fetched or read.
 - **Self-hosted.** A file at `settingsUrl` is plain JSON, unless `publicKeys` is given: then it must
   be signed with them. `@stephook/sdk/sign` makes the keys (`createSettingsKeys`) and signs a file
-  (`signSettings`).
+  (`signSettings`), on Node 24.7 or later.
 
 StepHook's own public keys are not in the SDK yet, so a file from StepHook is rejected as
 `unknown_key` for now.
 
 ### Post-quantum ready
 
-ES256 is not safe against a large quantum computer. No such computer exists today, and a settings
-file is public and replaced often, so the risk is a forged file in the future, not one read later.
-The format is ready for a post-quantum signature such as ML-DSA, and adding it breaks nothing:
+ES256 is not safe against a large quantum computer, and ML-DSA-65 is designed to be. **The
+ML-DSA-65 signature protects only visitors whose browser checks it natively.** In the others, ES256
+is the only check, so a quantum computer that can forge ES256 could forge a file for them.
 
-1. `settingsVerifiers` in `src/settings/verify.ts` maps each `alg` to the code that checks it. A new
-   algorithm is one more entry.
-2. Signing adds the second signature to every file. SDK versions already in use have no key for it,
-   so they ignore it and keep checking ES256.
-3. The next SDK release carries a key for the new algorithm. From then on it requires **both**
-   signatures. The keys decide what is required, never the file, so a file can't ask for less.
+`settingsVerifiers` in `src/settings/verify.ts` maps each `alg` to the code that checks it:
 
-Files keep their ES256 signature for as long as SDK versions that need it are in use. A site that
-signs its own files moves when it adds a key to `publicKeys`.
+- A browser that gains ML-DSA-65 starts to require it by itself, with no new release.
+- Once every browser has it, a release removes its `isSupported`, and ML-DSA-65 is required
+  everywhere. Files already carry both signatures, so nothing else changes.
+- Another algorithm is another entry. A signature that an SDK has no key for is ignored, so files
+  can carry it before the release that requires it.
 
-ML-DSA comes when browsers in common use check it themselves, or through a library with an
-independent audit.
+The SDK's keys and the browser decide what is required, never the file, so a file can't ask for
+less. A site that gives only ES256 keys in `publicKeys` needs only that signature.

@@ -32,7 +32,7 @@ export interface SignedSettings {
 }
 
 export interface SettingsSignature {
-  /** `ES256` today. A page ignores an algorithm it has no key for, so a file can gain another. */
+  /** `ES256` and `ML-DSA-65` today. A page ignores an algorithm it has no key for, so a file can gain another. */
   alg: string;
   /** Names the key that signed. */
   kid: string;

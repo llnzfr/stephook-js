@@ -1,8 +1,8 @@
 export interface SettingsPublicKey {
-  /** For example `ES256`. Every algorithm in a list of keys must have signed the file. */
+  /** `ES256` or `ML-DSA-65`. A file needs a signature for every algorithm in a list of keys. */
   alg: string;
   kid: string;
-  /** The raw public key in base64url. For ES256, the 65-byte uncompressed point. */
+  /** The raw public key in base64url. ES256: the 65-byte uncompressed point. ML-DSA-65: 1,952 bytes. */
   key: string;
 }
 

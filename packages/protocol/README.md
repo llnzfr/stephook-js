@@ -159,7 +159,7 @@ numbers, `_`, `.` and `-`. An id or key the given journeys don't have is a warni
 code may not be deployed yet.
 
 A hosted file is served as `SignedSettings`: the file's exact bytes in base64url, and its
-signatures. Each names its algorithm in `alg`, which is ES256 today.
+signatures. Each names its algorithm in `alg`: ES256 and ML-DSA-65 today.
 
 ## Entry points
 
