@@ -20,6 +20,7 @@ git rebase --signoff main
 ```
 
 A check on each pull request fails if a commit is not signed off by its author or committer.
+Dependabot's commits pass with the sign-off it adds itself.
 
 ## Before you open a pull request
 

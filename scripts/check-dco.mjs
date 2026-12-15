@@ -14,6 +14,10 @@ const FORMAT = [
   '%(trailers:key=Signed-off-by,valueonly,separator=%x2C)',
 ].join('%x1f');
 
+// Dependabot signs off as GitHub support, not with the address it commits from.
+const DEPENDABOT = '49699333+dependabot[bot]@users.noreply.github.com';
+const DEPENDABOT_SIGN_OFF = 'support@github.com';
+
 /** The commits in `base..head` that nobody responsible for them signed off. */
 export function unsignedCommits(base, head, cwd = process.cwd()) {
   // Merge commits bring in no changes of their own.
@@ -32,7 +36,9 @@ export function unsignedCommits(base, head, cwd = process.cwd()) {
     })
     .filter(({ author, committer, signoffs }) => {
       const signed = [...signoffs.matchAll(/<([^<>]+)>/g)].map((match) => match[1].toLowerCase());
-      return !signed.some((email) => [author, committer].some((e) => e.toLowerCase() === email));
+      const accepted = [author, committer].map((email) => email.toLowerCase());
+      if (author === DEPENDABOT) accepted.push(DEPENDABOT_SIGN_OFF);
+      return !signed.some((email) => accepted.includes(email));
     });
 }
 
