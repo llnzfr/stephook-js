@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { intents, type Intent } from '../intent';
-import type { StepKind } from '../journey';
+import { confirmLevels, drivers, type StepKind } from '../journey';
 
 export const SCHEMA_ID = 'https://stephook.com/schemas/journey/v0.json';
 
@@ -27,10 +27,8 @@ export const JOURNEY_ID = /^[a-z][a-z0-9-]{1,62}$/;
 const name = (description: string) => described(z.string().regex(NAME), description);
 const words = z.string().min(1);
 
-export const keyedText = z.union([
-  words,
-  z.strictObject({ default: words, markup: words.optional(), webmcp: words.optional() }),
-]);
+/** Text an agent reads, which settings and experiments can change. Never shown on the page. */
+export const keyedText = z.string().min(1);
 registry.add(keyedText, { id: 'keyedText' });
 
 export const intentSchema = z.enum(intents as [Intent, ...Intent[]]);
@@ -73,9 +71,13 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
     click: z.strictObject({ click: name('Click the marked element.'), ...base }),
     waitFor: z.strictObject({ waitFor: name('Wait for the marked element.'), ...base }),
     confirm: z.strictObject({
-      confirm: name('Ask the person to approve.'),
+      confirm: name("The person approves on the site's own control with this marker."),
       text: keyedText,
       required: z.boolean().optional(),
+      level: described(
+        z.enum(confirmLevels),
+        "How the site's control confirms. Defaults to ask.",
+      ).optional(),
       ...base,
     }),
     takeOver: z.strictObject({
@@ -90,6 +92,12 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
       ),
       ...base,
     }),
+    read: z.strictObject({
+      read: name("Return the marked visible element's value to the agent."),
+      schema: argument.optional(),
+      optional: z.boolean().optional(),
+      ...base,
+    }),
   } satisfies Record<StepKind, z.ZodType>;
 }
 
@@ -98,15 +106,19 @@ registry.add(anyStep, { id: 'step' });
 
 /** The whole journey but for its steps and its goal's done condition, checked one by one. */
 export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, done: D) {
-  const targets = z.array(z.enum(['markup', 'webmcp'])).min(1);
-  registry.add(targets, { uniqueItems: true });
+  const expose = z.array(z.enum(drivers));
+  registry.add(expose, {
+    uniqueItems: true,
+    description:
+      'The drivers that offer the journey to agents. Defaults to ["webmcp"]; [] means observed only.',
+  });
   return z.strictObject({
     $schema: z.string().optional(),
     id: described(z.string().regex(JOURNEY_ID), 'Never changes once published.'),
     intent: intentSchema,
     description: keyedText,
     title: keyedText.optional(),
-    targets: targets.optional(),
+    expose: expose.optional(),
     goal: z.strictObject({ start: marked, done }),
     steps: z.array(step).min(1),
   });

@@ -50,7 +50,7 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
   // a plain `description` and `title`, which fall through to Zod's message.
   const journeyText = base === '$' && issue.path.length === 1;
   if ((journeyText && (field === 'description' || field === 'title')) || field === 'text') {
-    return say('Use text, or { default, markup?, webmcp? } with a `default`.');
+    return say('Use a string of text.');
   }
   if (field === 'match') return say('Use { path, exists? } or { path, equals }.');
   if (issue.code === 'invalid_format') {
@@ -126,7 +126,8 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
     }
 
     const issues = check(shallow[kind], step, path);
-    if (issues.length === 0 && (kind === 'fill' || kind === 'choose')) {
+    const hasSchema = kind === 'fill' || kind === 'choose' || (kind === 'read' && 'schema' in step);
+    if (issues.length === 0 && hasSchema) {
       issues.push(...checkArgument(step.schema, `${path}.schema`));
     }
     out.errors.push(...issues);
@@ -170,8 +171,8 @@ export function validateJourney(value: unknown): ValidationResult {
     errors.push({ path: '$.goal.done', message: 'Missing "done".' });
   }
 
-  if (Array.isArray(value.targets) && new Set(value.targets).size !== value.targets.length) {
-    errors.push({ path: '$.targets', message: 'List each target once.' });
+  if (Array.isArray(value.expose) && new Set(value.expose).size !== value.expose.length) {
+    errors.push({ path: '$.expose', message: 'List each driver once.' });
   }
 
   const out: Walk = { errors, steps: [] };

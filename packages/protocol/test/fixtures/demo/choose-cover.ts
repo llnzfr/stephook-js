@@ -5,6 +5,7 @@ export default defineJourney({
   id: 'choose-cover',
   intent: 'check.quote',
   description: 'Choose the cover for the quote on this page',
+  expose: ['webmcp'],
   goal: { start: { marker: 'cover-form' }, done: { marker: 'checkout-form' } },
   steps: [
     { choose: 'cover-level', schema: { type: 'string', enum: ['liability', 'standard', 'full'] } },

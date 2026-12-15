@@ -9,22 +9,23 @@ describe('listKeys', () => {
       [
         "get-quote.description",
         "get-quote.title",
-        "get-quote.quote-zip.label",
+        "get-quote.quote-zip.title",
         "get-quote.quote-zip.description",
-        "get-quote.vehicle-year.label",
+        "get-quote.vehicle-year.title",
         "get-quote.vehicle-year.description",
-        "get-quote.vehicle-make.label",
+        "get-quote.vehicle-make.title",
         "get-quote.vehicle-make.description",
-        "get-quote.vehicle-model.label",
+        "get-quote.vehicle-model.title",
         "get-quote.vehicle-model.description",
-        "get-quote.driver-dob.label",
+        "get-quote.driver-dob.title",
         "get-quote.driver-dob.description",
-        "get-quote.driver-license-years.label",
+        "get-quote.driver-license-years.title",
         "get-quote.driver-license-years.description",
-        "get-quote.history-accidents.label",
+        "get-quote.history-accidents.title",
         "get-quote.history-accidents.description",
-        "get-quote.history-violations.label",
+        "get-quote.history-violations.title",
         "get-quote.history-violations.description",
+        "get-quote.quote-total.description",
         "get-quote.quote-failed.text",
       ]
     `);
@@ -35,13 +36,11 @@ describe('listKeys', () => {
     expect(defaults).toMatchObject({
       'get-quote.description': 'Get a car insurance quote',
       'get-quote.title': undefined,
-      'get-quote.quote-zip.label': 'ZIP code',
+      'get-quote.quote-zip.title': 'ZIP code',
       'get-quote.quote-zip.description': 'ZIP code where the car is kept',
-      'get-quote.vehicle-year.label': undefined,
-      'get-quote.quote-failed.text': {
-        default: 'We could not get a quote. Please check your details.',
-        webmcp: 'No quote was returned. Hand back to the person.',
-      },
+      'get-quote.vehicle-year.title': undefined,
+      'get-quote.quote-total.description': 'The monthly price, as the page shows it',
+      'get-quote.quote-failed.text': 'No quote was returned. Hand back to the person.',
     });
   });
 });

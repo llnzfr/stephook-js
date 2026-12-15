@@ -22,9 +22,9 @@ export type Marker = [keyof Markers] extends [never] ? string : keyof Markers & 
 /** JSON Schema (2020-12) for one argument. */
 export interface JsonSchema {
   type?: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'null';
-  /** The default visible label. */
+  /** A short name for the value, in the tool's schema. StepHook never shows it on the page. */
   title?: string;
-  /** The default help text, and what the agent reads about the argument. */
+  /** What the agent reads about the value, in the tool's schema. */
   description?: string;
   enum?: readonly unknown[];
   format?: string;
@@ -53,7 +53,18 @@ export interface StandardSchema {
 
 export type SchemaInput = JsonSchema | StandardSchema;
 
-export type Target = 'markup' | 'webmcp';
+/**
+ * The agent interfaces a journey can offer. The observer always runs; a driver is an optional way
+ * in for an agent, and acts only through the page's own UI.
+ */
+export const drivers = ['webmcp'] as const;
+
+export type Driver = (typeof drivers)[number];
+
+export const confirmLevels = ['ask', 'passkey', 'out-of-band'] as const;
+
+/** How the site's own control confirms: a plain approval, a passkey, or an approval elsewhere. */
+export type ConfirmLevel = (typeof confirmLevels)[number];
 
 export const stepKinds = [
   'fill',
@@ -63,13 +74,16 @@ export const stepKinds = [
   'confirm',
   'takeOver',
   'branch',
+  'read',
 ] as const;
 
 export type StepKind = (typeof stepKinds)[number];
 
 /** Rules out every other step's fields, so a step has exactly one kind. */
 type Only<Field extends string> = {
-  [Other in Exclude<StepKind | 'schema' | 'optional' | 'text' | 'required', Field>]?: never;
+  [
+    Other in Exclude<StepKind | 'schema' | 'optional' | 'text' | 'required' | 'level', Field>
+  ]?: never;
 };
 
 interface StepBase {
@@ -108,19 +122,41 @@ export type WaitForStep = StepBase &
   };
 
 export type ConfirmStep = StepBase &
-  Only<'confirm' | 'text' | 'required'> & {
-    /** Ask the person to approve. The value is this step's key. */
-    confirm: string;
+  Only<'confirm' | 'text' | 'required' | 'level'> & {
+    /**
+     * The person approves on the site's own confirmation control, named by its marker. StepHook
+     * draws no dialog: a driver stops here and the person answers.
+     */
+    confirm: Marker;
+    /** What the agent is told it is waiting for. */
     text: KeyedText;
     /** Defaults to `true`. */
     required?: boolean;
+    /** How the site's control confirms. Declared here and checked by the CLI. Defaults to `ask`. */
+    level?: ConfirmLevel;
   };
 
 export type TakeOverStep = StepBase &
   Only<'takeOver' | 'text'> & {
-    /** Hand control to the person, which ends the run. Must be the last step of its list. */
+    /**
+     * Hand control to the person, which ends the run. Must be the last step of its list. The
+     * value is this step's key.
+     */
     takeOver: string;
+    /** What the agent is told. */
     text: KeyedText;
+  };
+
+export type ReadStep<S = SchemaInput> = StepBase &
+  Only<'read' | 'schema' | 'optional'> & {
+    /**
+     * Wait until the marked element is visible, then return its value to the agent: a form
+     * control's value, otherwise its rendered text. A hidden element fails the step.
+     */
+    read: Marker;
+    /** Describes the value and coerces it from text. Without one, the value is a string. */
+    schema?: S;
+    optional?: boolean;
   };
 
 export interface BranchCase<S = SchemaInput> {
@@ -135,8 +171,8 @@ export type BranchStep<S = SchemaInput> = StepBase &
   };
 
 /**
- * There is no code step. Every step acts on the page's own markup, so an agent can do nothing
- * through a tool that a person couldn't do through the page.
+ * There is no code step. Every step acts on, waits for or reads an element a person can see and
+ * use, so an agent can do nothing through a tool that a person couldn't do through the page.
  */
 export type StepOf<S> =
   | FillStep<S>
@@ -145,7 +181,8 @@ export type StepOf<S> =
   | WaitForStep
   | ConfirmStep
   | TakeOverStep
-  | BranchStep<S>;
+  | BranchStep<S>
+  | ReadStep<S>;
 
 export type Step = StepOf<SchemaInput>;
 /** A step as it is stored: plain JSON. */
@@ -181,8 +218,11 @@ export interface JourneyOf<S> {
   description: KeyedText;
   /** The agent-facing name. */
   title?: KeyedText;
-  /** Defaults to both. */
-  targets?: readonly Target[];
+  /**
+   * The drivers that offer this journey to agents. Defaults to `['webmcp']`; `[]` means the journey
+   * is observed only. The product team can change it in settings.
+   */
+  expose?: readonly Driver[];
   goal: Goal;
   steps: readonly StepOf<S>[];
 }

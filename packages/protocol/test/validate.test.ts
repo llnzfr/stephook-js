@@ -26,7 +26,7 @@ describe('validateJourney', () => {
     [
       'run-step',
       '$.steps[0]',
-      /Unknown step kind: use one of fill, choose, click, waitFor, confirm, takeOver, branch\./,
+      /Unknown step kind: use one of fill, choose, click, waitFor, confirm, takeOver, branch, read\./,
     ],
     ['bad-argument-schema', '$.steps[0].schema.type', /Not valid JSON Schema/],
     ['bad-intent', '$.intent', /"get.quote" is not an intent/],
@@ -40,8 +40,18 @@ describe('validateJourney', () => {
     ['an unknown field', { extra: 1 }, '$', /Unknown field: "extra"/],
     ['a bad journey id', { id: 'Get_Quote' }, '$.id', /2 to 63/],
     ['no steps', { steps: [] }, '$.steps', /at least one item/],
-    ['a target listed twice', { targets: ['markup', 'markup'] }, '$.targets', /once/],
-    ['text without a default', { description: { webmcp: 'x' } }, '$.description', /`default`/],
+    ['a driver listed twice', { expose: ['webmcp', 'webmcp'] }, '$.expose', /once/],
+    ['an unknown driver', { expose: ['markup'] }, '$.expose[0]', /webmcp/],
+    // There are no targets any more: the observer always runs.
+    ['targets', { targets: ['webmcp'] }, '$', /Unknown field: "targets"/],
+    // Keyed text is a plain string: it reaches agents only.
+    [
+      'per-target text',
+      { description: { default: 'x', webmcp: 'y' } },
+      '$.description',
+      /a string of text/,
+    ],
+    ['empty text', { description: '' }, '$.description', /a string of text/],
     [
       'a done condition that is neither',
       { goal: { start: { marker: 'a' }, done: {} } },
@@ -81,6 +91,36 @@ describe('validateJourney', () => {
       /Not valid JSON Schema: must be array/,
     ],
     [
+      'a read schema with a bad type',
+      { steps: [{ click: 'a' }, { read: 'b', schema: { type: 'strin' } }] },
+      '$.steps[1].schema.type',
+      /Not valid JSON Schema/,
+    ],
+    [
+      'a read with text',
+      { steps: [{ click: 'a' }, { read: 'b', text: 'x' }] },
+      '$.steps[1]',
+      /Unknown field: "text"/,
+    ],
+    [
+      'a confirm level that is not one of ask, passkey or out-of-band',
+      { steps: [{ click: 'a' }, { confirm: 'b', text: 'x', level: 'sms' }] },
+      '$.steps[1].level',
+      /ask.*passkey.*out-of-band/,
+    ],
+    [
+      'a confirm that names a selector, not the marker of the site control',
+      { steps: [{ click: 'a' }, { confirm: '#approve', text: 'x' }] },
+      '$.steps[1].confirm',
+      /lowercase letters/,
+    ],
+    [
+      'reads alone, which change nothing on the page',
+      { steps: [{ read: 'a' }, { read: 'b' }] },
+      '$.steps',
+      /at least one step an agent performs/,
+    ],
+    [
       'an argument description that is not text',
       { steps: [{ fill: 'a', schema: { description: 5 } }] },
       '$.steps[0].schema.description',
@@ -88,6 +128,16 @@ describe('validateJourney', () => {
     ],
   ])('rejects %s', (_, over, path, message) => {
     expect(errorsOf(journey(over))).toEqual([{ path, message: expect.stringMatching(message) }]);
+  });
+
+  it.each([[[]], [['webmcp']]])('accepts expose: %j', (expose) => {
+    expect(errorsOf(journey({ expose }))).toEqual([]);
+  });
+
+  it.each(['ask', 'passkey', 'out-of-band'])('accepts a confirm at level %s', (level) => {
+    expect(
+      errorsOf(journey({ steps: [{ click: 'a' }, { confirm: 'approve', text: 'x', level }] })),
+    ).toEqual([]);
   });
 
   it('rejects something that is not an object', () => {

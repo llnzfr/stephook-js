@@ -1,4 +1,7 @@
-/** Buy the policy. The person confirms, then pays: the card fields are out of the agent's reach. */
+/**
+ * Buy the policy. The person confirms on the site's own control, then pays: the card fields are
+ * out of the agent's reach.
+ */
 import { defineJourney } from '../../../src';
 
 export default defineJourney({
@@ -18,15 +21,13 @@ export default defineJourney({
     },
     { choose: 'checkout-plan', schema: { type: 'string', enum: ['monthly', 'annual'] } },
     {
-      confirm: 'buy-policy',
-      text: {
-        default: 'Buy this policy?',
-        webmcp: 'Ask the person to approve buying this policy.',
-      },
+      confirm: 'checkout-confirm-accurate',
+      text: 'The person confirms that the details are accurate.',
+      level: 'ask',
     },
     {
       takeOver: 'card-details',
-      text: 'Enter your card, confirm the two statements and pay.',
+      text: 'The person reads the documents, enters their card and pays.',
     },
   ],
 });
