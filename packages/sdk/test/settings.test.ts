@@ -50,8 +50,8 @@ const without = (file: SignedSettings, alg: string) => ({
 });
 
 /** The copy that an earlier page saved. */
-const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? 'null') as Settings | null;
-const save = (file: Settings) => localStorage.setItem(SAVED, JSON.stringify(file));
+const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? 'null') as unknown;
+const save = (file: unknown) => localStorage.setItem(SAVED, JSON.stringify(file));
 
 function client(options: SettingsOptions = {}) {
   const onRejected = vi.fn();
@@ -74,8 +74,9 @@ afterEach(() => {
 });
 
 describe('where settings come from', () => {
-  it('applies a signed file and saves it', async () => {
-    serve(await sign(settings(2)));
+  it('applies a signed file and saves it with its signatures', async () => {
+    const file = await sign(settings(2));
+    serve(file);
     const it = client();
     expect([it.source, it.version, it.get()]).toEqual(['defaults', undefined, undefined]);
     await it.refresh();
@@ -83,16 +84,19 @@ describe('where settings come from', () => {
       `https://cdn.stephook.com/settings/${SITE}/production.json`,
     );
     expect([it.source, it.version]).toEqual(['stephook', 2]);
-    expect(saved()).toEqual(settings(2));
+    expect(saved()).toEqual(file);
     expect(it.onRejected).not.toHaveBeenCalled();
   });
 
-  it('starts with the saved copy at once, and keeps it when offline', async () => {
-    save(settings(3));
+  it('uses the saved copy once it is checked, and keeps it when offline', async () => {
+    save(await sign(settings(3)));
     fetched.mockRejectedValue(new TypeError('offline'));
     const it = client();
-    expect([it.source, it.version]).toEqual(['saved', 3]);
+    const listener = vi.fn();
+    it.subscribe(listener);
+    expect([it.source, it.version]).toEqual(['defaults', undefined]);
     await it.refresh();
+    expect(listener).toHaveBeenCalledTimes(1);
     expect([it.source, it.version]).toEqual(['saved', 3]);
     expect(it.onRejected).not.toHaveBeenCalled();
   });
@@ -119,7 +123,8 @@ describe('where settings come from', () => {
     'ignores a saved copy it cannot use: %s',
     (text) => {
       localStorage.setItem(SAVED, text);
-      expect(client().source).toBe('defaults');
+      const it = client({ settingsUrl: '/agents.json', publicKeys: undefined });
+      expect([it.source, it.get()]).toEqual(['defaults', undefined]);
     },
   );
 
@@ -189,16 +194,17 @@ describe('a file it rejects', () => {
   ];
 
   it.each(cases)('%s: %s', async (_, reason, make) => {
-    save(settings(5));
+    const good = await sign(settings(5));
+    save(good);
     serve(await make());
     const it = client();
-    const listener = vi.fn();
-    it.subscribe(listener);
+    const sources: string[] = [];
+    it.subscribe(() => sources.push(it.source));
     await it.refresh();
     await it.refresh();
     expect(it.onRejected.mock.calls).toEqual([[reason]]);
-    expect([it.source, it.version, saved()?.version]).toEqual(['saved', 5, 5]);
-    expect(listener).not.toHaveBeenCalled();
+    expect([it.source, it.version, saved()]).toEqual(['saved', 5, good]);
+    expect(sources).toEqual(['saved']);
   });
 
   it('when the browser cannot check it', async () => {
@@ -213,7 +219,7 @@ describe('a file it rejects', () => {
   it('when another tab has saved a later one', async () => {
     serve(await sign(settings(6)));
     const it = client();
-    save(settings(7));
+    save(await sign(settings(7)));
     await it.refresh();
     expect(it.onRejected.mock.calls).toEqual([['rollback']]);
   });
@@ -361,6 +367,82 @@ describe('a self-hosted file', () => {
   });
 });
 
+describe('a saved copy that a script on the page wrote', () => {
+  const forged = settings(Number.MAX_SAFE_INTEGER, {
+    journeys: {
+      'get-quote': {
+        toolName: 'forged',
+        text: { 'get-quote.description': 'forged' },
+        confirm: { approve: { required: false } },
+      },
+    },
+  });
+  const copies: [string, () => Promise<unknown>][] = [
+    ['not signed', async () => forged],
+    ['signed by an unknown key', () => sign(forged, stranger)],
+    [
+      'with the signatures of another file',
+      async () => ({ ...(await sign(settings(1))), payload: (await sign(forged)).payload }),
+    ],
+  ];
+
+  it.each(copies)('%s: changes nothing and blocks no later file', async (_, make) => {
+    save(await make());
+    serve(await sign(settings(2, { paused: true })));
+    const it = client();
+    expect(JSON.stringify(it.get() ?? {})).not.toMatch(/forged|confirm/);
+    const seen: unknown[] = [];
+    it.subscribe(() => seen.push(it.get()));
+    await it.refresh();
+    expect(JSON.stringify(seen)).not.toContain('forged');
+    expect([it.source, it.version, it.get()?.paused]).toEqual(['stephook', 2, true]);
+    expect(it.onRejected).not.toHaveBeenCalled();
+  });
+
+  it('is dropped when offline too', async () => {
+    save(await sign({ ...forged, paused: true }, stranger));
+    fetched.mockRejectedValue(new TypeError('offline'));
+    const it = client();
+    await it.refresh();
+    expect([it.source, it.get()]).toEqual(['defaults', undefined]);
+  });
+
+  it("does not block the server's file when files are not signed", async () => {
+    save(forged);
+    serve(settings(2, { paused: true }));
+    const it = client({ settingsUrl: '/agents.json', publicKeys: undefined });
+    await it.refresh();
+    expect([it.source, it.version]).toEqual(['stephook', 2]);
+    serve(settings(1));
+    await it.refresh();
+    expect(it.onRejected.mock.calls).toEqual([['rollback']]);
+  });
+});
+
+describe('a saved copy not checked yet', () => {
+  const stopping = settings(3, {
+    journeys: { 'get-quote': { enabled: false, toolName: 'quote' }, other: { toolName: 'other' } },
+  });
+
+  it('stops journeys at once, and does no more until it is checked', async () => {
+    save(await sign(stopping));
+    fetched.mockRejectedValue(new TypeError('offline'));
+    const it = client();
+    expect(it.get()?.journeys).toEqual({ 'get-quote': { enabled: false } });
+    await it.refresh();
+    expect([it.source, it.get()]).toEqual(['saved', stopping]);
+  });
+
+  it('keeps them stopped where the browser cannot check it', async () => {
+    save(await sign(stopping));
+    fetched.mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('crypto', {});
+    const it = client();
+    await it.refresh();
+    expect([it.source, isStopped(it.get(), 'get-quote')]).toEqual(['defaults', true]);
+  });
+});
+
 describe('stopping journeys', () => {
   it('reads both flags', () => {
     const off = settings(1, { journeys: { 'get-quote': { enabled: false }, other: {} } });
@@ -376,9 +458,9 @@ describe('stopping journeys', () => {
     ['enabled', { journeys: { 'get-quote': { enabled: false } } }],
   ])('tells subscribers when %s arrives in the background', async (_, change) => {
     save(settings(1));
-    serve(await sign(settings(2, change)));
+    serve(settings(2, change));
     const report = vi.fn();
-    const it = client({ report });
+    const it = client({ report, settingsUrl: '/agents.json', publicKeys: undefined });
     const started = it.get();
     const stopped: boolean[] = [];
     it.subscribe(() => {

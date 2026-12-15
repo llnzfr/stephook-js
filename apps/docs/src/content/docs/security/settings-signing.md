@@ -24,6 +24,10 @@ to the page, or on the server that hosts it, can't change what your journeys do.
 If a file fails any check, the page carries on with the last good settings saved in the browser, or
 with the defaults in your code.
 
+The saved copy keeps its signatures, and the SDK checks them again on every page. Until it has, the
+saved copy can only stop journeys. A script that edits the copy can't change your tools' text, turn
+off a confirmation or block a later file.
+
 Web Crypto needs HTTPS, so on a page without it a signed file is never applied.
 
 ## Post-quantum ready
@@ -44,5 +48,6 @@ The rest needs nothing from you:
 
 ## Host the file yourself
 
-A file you host is plain JSON by default, and your own server is what protects it. To have the SDK
-check it, sign it with your own keys and give the SDK the public ones.
+A file you host is plain JSON by default, and your own server is what protects it. The copy saved in
+the browser isn't checked either. To have the SDK check both, sign the file with your own keys and
+give the SDK the public ones.
