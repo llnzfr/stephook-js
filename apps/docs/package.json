@@ -1,0 +1,29 @@
+{
+  "name": "@stephook/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The StepHook docs site, built with Astro Starlight.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^5.2.0",
+    "@fontsource-variable/figtree": "^5.2.0",
+    "@fontsource-variable/public-sans": "^5.2.0",
+    "@stephook/protocol": "workspace:*",
+    "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.0.0",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  }
+}

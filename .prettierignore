@@ -1,5 +1,6 @@
 pnpm-lock.yaml
 dist/
+.astro/
 .turbo/
 .changeset/
 LICENSE
