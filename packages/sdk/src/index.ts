@@ -1,12 +1,22 @@
 import { engine } from './engine';
+import { lazyObserver } from './observer/lazy';
 import { createSettingsClient } from './settings';
 import { createStephook } from './shell';
 
-/** The SDK. The observer is not built yet, and the WebMCP driver registers no tool yet. */
+const observer = lazyObserver(() => import('./observer').then((each) => each.createObserver()));
+
+/** The SDK. The WebMCP driver registers no tool yet. */
 export const stephook = createStephook({
   engine,
+  observer,
   createSettings: createSettingsClient,
-  drivers: { webmcp: () => import('./drivers/webmcp').then(({ driver }) => driver) },
+  drivers: {
+    async webmcp() {
+      // No agent can act on a journey before something observes it.
+      await observer.ready();
+      return (await import('./drivers/webmcp')).driver;
+    },
+  },
   hasPage: () => typeof document !== 'undefined',
 });
 

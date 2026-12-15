@@ -151,6 +151,7 @@ export function createStephook(parts: Parts): Stephook {
       startRun,
       actor: () => actor,
       caller: () => [...attachment.calls][0]?.driver,
+      report: (error) => report('observer', error, id),
     };
     guard('observer.attach', () => parts.observer?.attach(journey, observed), id);
   };
