@@ -8,7 +8,8 @@ export type SettingsSource = 'stephook' | 'saved' | 'defaults';
 /** Why a fetched file was not applied. */
 export type RejectReason =
   | 'bad_shape'
-  | 'unknown_alg'
+  /** It lacks the signature of an algorithm that the keys require. */
+  | 'missing_alg'
   | 'unknown_key'
   | 'bad_signature'
   /** The browser could not check the signatures, for example on a page without HTTPS. */

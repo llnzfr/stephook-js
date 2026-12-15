@@ -24,10 +24,6 @@ export interface JourneySettings {
   confirm?: Record<string, { required?: boolean }>;
 }
 
-/** Both algorithms sign every file, and a page accepts it only if both signatures verify. */
-export const signatureAlgorithms = ['ES256', 'ML-DSA-65'] as const;
-export type SignatureAlgorithm = (typeof signatureAlgorithms)[number];
-
 /** A settings file as it is served: the exact bytes that were signed, and their signatures. */
 export interface SignedSettings {
   /** The settings file's bytes, in base64url. */
@@ -36,9 +32,10 @@ export interface SignedSettings {
 }
 
 export interface SettingsSignature {
+  /** `ES256` today. A page ignores an algorithm it has no key for, so a file can gain another. */
   alg: string;
   /** Names the key that signed. */
   kid: string;
-  /** In base64url. ES256 is the 64 bytes `r || s`, not DER. */
+  /** In base64url. For ES256, the 64 bytes `r || s`, not DER. */
   sig: string;
 }

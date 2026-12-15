@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createSettingsClient, isStopped, type SettingsOptions } from '../src/settings';
 import type { SettingsPublicKey } from '../src/settings/keys';
 import { createSettingsKeys, signSettings, type SettingsSigningKey } from '../src/settings/sign';
-import { verifySettings } from '../src/settings/verify';
+import { settingsVerifiers, verifySettings } from '../src/settings/verify';
 
 const SITE = 'sk_live_abc123';
 const SAVED = `stephook:settings:${SITE}:production`;
@@ -136,16 +136,11 @@ describe('where settings come from', () => {
 });
 
 describe('a file it rejects', () => {
-  const changed = (file: SignedSettings, alg: string, change: (sig: string) => string) => ({
-    ...file,
-    signatures: file.signatures.map((each) =>
-      each.alg === alg ? { ...each, sig: change(each.sig) } : each,
-    ),
-  });
-  const without = (file: SignedSettings, alg: string) => ({
-    ...file,
-    signatures: file.signatures.filter((each) => each.alg !== alg),
-  });
+  const changed = async (change: (sig: string) => string) => {
+    const file = await sign(settings(9));
+    const [signature] = file.signatures;
+    return { ...file, signatures: [{ ...signature!, sig: change(signature!.sig) }] };
+  };
 
   const cases: [string, string, () => Promise<unknown>][] = [
     [
@@ -164,35 +159,21 @@ describe('a file it rejects', () => {
     ['of the wrong shape', 'bad_shape', () => sign(settings(9, { journeys: [] as never }))],
     ['not signed at all', 'bad_shape', async () => settings(9)],
     [
-      'with another algorithm',
-      'unknown_alg',
+      'with no signature',
+      'missing_alg',
+      async () => ({ ...(await sign(settings(9))), signatures: [] }),
+    ],
+    [
+      'with only an algorithm it has no key for',
+      'missing_alg',
       async () => {
         const file = await sign(settings(9));
-        return { ...file, signatures: [...file.signatures, { alg: 'none', kid: 'x', sig: '' }] };
+        return { ...file, signatures: [{ ...file.signatures[0]!, alg: 'none' }] };
       },
     ],
-    ...['ES256', 'ML-DSA-65'].flatMap((alg): [string, string, () => Promise<unknown>][] => [
-      [`without ${alg}`, 'bad_signature', async () => without(await sign(settings(9)), alg)],
-      [
-        `with a broken ${alg}`,
-        'bad_signature',
-        async () => changed(await sign(settings(9)), alg, flip),
-      ],
-      [
-        `with a short ${alg}`,
-        'bad_signature',
-        async () => changed(await sign(settings(9)), alg, (sig) => sig.slice(0, 40)),
-      ],
-      [
-        `with ${alg} twice and not the other`,
-        'bad_signature',
-        async () => {
-          const file = await sign(settings(9));
-          const one = file.signatures.find((each) => each.alg === alg)!;
-          return { ...file, signatures: [one, one] };
-        },
-      ],
-    ]),
+    ['with a broken signature', 'bad_signature', () => changed(flip)],
+    ['with a short signature', 'bad_signature', () => changed((sig) => sig.slice(0, 40))],
+    ['with a signature that is not base64url', 'bad_shape', () => changed(() => '*')],
   ];
 
   it.each(cases)('%s: %s', async (_, reason, make) => {
@@ -248,50 +229,16 @@ describe('signatures', () => {
     expect(it.version).toBe(1);
   });
 
-  it('signs with both algorithms or not at all', async () => {
-    await expect(signSettings('{}', current.slice(0, 1))).rejects.toThrow('ES256 and ML-DSA-65');
+  it('accepts a file that the current and an unknown key both signed', async () => {
+    const file = await sign(settings(1), [...stranger, ...current]);
+    expect(await verifySettings(file, publicKeys)).toEqual({
+      payload: JSON.stringify(settings(1)),
+    });
   });
 
-  // Node has native ML-DSA. Refusing its key import is what a browser without it does.
-  describe.each([
-    ['native', false],
-    ['the JavaScript chunk', true],
-  ])('ML-DSA through %s', (_, refuse) => {
-    const loaded = vi.fn();
-    beforeEach(() => {
-      loaded.mockReset();
-      vi.resetModules();
-      vi.doMock('../src/settings/ml-dsa', async (original) => {
-        loaded();
-        return original();
-      });
-      if (!refuse) return;
-      const native = crypto.subtle.importKey.bind(crypto.subtle) as (
-        ...args: unknown[]
-      ) => Promise<CryptoKey>;
-      vi.spyOn(crypto.subtle, 'importKey').mockImplementation((async (...args: unknown[]) => {
-        if (args[2] === 'ML-DSA-65') throw new DOMException('', 'NotSupportedError');
-        return native(...args);
-      }) as never);
-    });
-    afterEach(() => void vi.doUnmock('../src/settings/ml-dsa'));
-
-    it('accepts a good file and rejects a changed or cut signature', async () => {
-      const { verifySettings: verify } = await import('../src/settings/verify');
-      const text = JSON.stringify(settings(1, { environment: 'prodüction' }));
-      const good = await signSettings(text, current);
-      const broken = (change: (sig: string) => string) => ({
-        ...good,
-        signatures: good.signatures.map((each) =>
-          each.alg === 'ML-DSA-65' ? { ...each, sig: change(each.sig) } : each,
-        ),
-      });
-      expect(await verify(good, publicKeys)).toEqual({ payload: text });
-      for (const bad of [broken(flip), broken((sig) => sig.slice(0, 400))]) {
-        expect(await verify(bad, publicKeys)).toEqual({ rejected: 'bad_signature' });
-      }
-      expect(loaded).toHaveBeenCalledTimes(refuse ? 1 : 0);
-    });
+  it('will not sign with no key or an unknown algorithm', async () => {
+    await expect(signSettings('{}', [])).rejects.toThrow('at least one key');
+    await expect(signSettings('{}', [{ ...current[0]!, alg: 'none' }])).rejects.toThrow('ES256');
   });
 
   it.each([null, 'text', {}, { payload: 'e30' }, { payload: 'e30', signatures: [null] }])(
@@ -300,6 +247,66 @@ describe('signatures', () => {
       expect(await verifySettings(file, publicKeys)).toEqual({ rejected: 'bad_shape' });
     },
   );
+});
+
+/** Adding ML-DSA-65 later, with Node's own implementation standing in for the browser's. */
+describe('a second algorithm, added later', () => {
+  const ML_DSA = 'ML-DSA-65';
+  const withMlDsa: typeof settingsVerifiers = {
+    ...settingsVerifiers,
+    [ML_DSA]: async (key, signature, message) => {
+      const format = 'raw-public' as 'raw';
+      const publicKey = await crypto.subtle.importKey(format, key, ML_DSA, false, ['verify']);
+      return crypto.subtle.verify(ML_DSA, publicKey, signature, message);
+    },
+  };
+  const text = JSON.stringify(settings(1));
+  let es256Only: SignedSettings;
+  let both: SignedSettings;
+  let bothKeys: SettingsPublicKey[];
+
+  beforeAll(async () => {
+    const pair = (await crypto.subtle.generateKey(ML_DSA, true, [
+      'sign',
+      'verify',
+    ])) as CryptoKeyPair;
+    es256Only = await signSettings(text, current);
+    const raw = await crypto.subtle.exportKey('raw-public' as 'raw', pair.publicKey);
+    const sig = await crypto.subtle.sign(ML_DSA, pair.privateKey, new TextEncoder().encode(text));
+    const base64url = (bytes: ArrayBuffer) => Buffer.from(bytes).toString('base64url');
+    both = {
+      ...es256Only,
+      signatures: [{ alg: ML_DSA, kid: 'pq', sig: base64url(sig) }, ...es256Only.signatures],
+    };
+    bothKeys = [...publicKeys, { alg: ML_DSA, kid: 'pq', key: base64url(raw) }];
+  });
+
+  it("doesn't break today's SDK", async () => {
+    expect(await verifySettings(both, publicKeys)).toEqual({ payload: text });
+  });
+
+  it('is required, with ES256, once the SDK has a key for it', async () => {
+    expect(await verifySettings(both, bothKeys, withMlDsa)).toEqual({ payload: text });
+    expect(await verifySettings(es256Only, bothKeys, withMlDsa)).toEqual({
+      rejected: 'missing_alg',
+    });
+    for (const index of [0, 1]) {
+      const signatures = both.signatures.map((each, i) =>
+        i === index ? { ...each, sig: flip(each.sig) } : each,
+      );
+      expect(await verifySettings({ ...both, signatures }, bothKeys, withMlDsa)).toEqual({
+        rejected: 'bad_signature',
+      });
+    }
+  });
+
+  it("doesn't break a site whose own keys are ES256 only", async () => {
+    expect(await verifySettings(es256Only, publicKeys, withMlDsa)).toEqual({ payload: text });
+  });
+
+  it('is never skipped by an SDK that has the key but not the code', async () => {
+    await expect(verifySettings(both, bothKeys)).rejects.toThrow(ML_DSA);
+  });
 });
 
 describe('a self-hosted file', () => {

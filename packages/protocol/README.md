@@ -158,8 +158,8 @@ description. A journey's title can become a tool name, so in settings it takes o
 numbers, `_`, `.` and `-`. An id or key the given journeys don't have is a warning, because their
 code may not be deployed yet.
 
-A hosted file is served as `SignedSettings`: the file's exact bytes in base64url, with one
-signature for each of `signatureAlgorithms` (ES256 and ML-DSA-65). Both must verify.
+A hosted file is served as `SignedSettings`: the file's exact bytes in base64url, and its
+signatures. Each names its algorithm in `alg`, which is ES256 today.
 
 ## Entry points
 

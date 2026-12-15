@@ -1,9 +1,8 @@
-import type { SignatureAlgorithm } from '@stephook/protocol';
-
 export interface SettingsPublicKey {
-  alg: SignatureAlgorithm;
+  /** For example `ES256`. Every algorithm in a list of keys must have signed the file. */
+  alg: string;
   kid: string;
-  /** The raw public key in base64url: ES256's 65-byte uncompressed point, ML-DSA-65's 1,952 bytes. */
+  /** The raw public key in base64url. For ES256, the 65-byte uncompressed point. */
   key: string;
 }
 

@@ -45,17 +45,34 @@ SDK shell wires it in: `createSettingsClient(options)`, then `get`, `subscribe`,
 - **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in
   code. `refresh()` fetches the file in the background, with 3 seconds to arrive. `source` says
   which is in use: `stephook` (a fetched file), `saved` or `defaults`.
-- **Two signatures.** A file carries an ES256 and an ML-DSA-65 signature over its exact bytes, and
-  both must verify against a key the SDK knows. The code that checks them is a separate chunk,
-  loaded when a file arrives. ML-DSA-65 uses the browser's own WebCrypto, or else
-  `@noble/post-quantum` in a second chunk.
-- **Rejected files change nothing.** A bad signature, an unknown key or algorithm, another site or
+- **Signed.** A file is signed over its exact bytes with ES256, which every browser checks with its
+  own WebCrypto. The code that checks it is a separate chunk, loaded when a file arrives.
+- **Rejected files change nothing.** A bad or missing signature, an unknown key, another site or
   environment, a wrong shape or a version lower than one already applied is reported once through
   `onRejected`, and the settings in use stay.
 - **No site key, no request.** Without a `siteKey` or a `settingsUrl` nothing is fetched or read.
 - **Self-hosted.** A file at `settingsUrl` is plain JSON, unless `publicKeys` is given: then it must
   be signed with them. `@stephook/sdk/sign` makes the keys (`createSettingsKeys`) and signs a file
-  (`signSettings`), on Node 24.7 or later.
+  (`signSettings`).
 
 StepHook's own public keys are not in the SDK yet, so a file from StepHook is rejected as
 `unknown_key` for now.
+
+### Post-quantum ready
+
+ES256 is not safe against a large quantum computer. No such computer exists today, and a settings
+file is public and replaced often, so the risk is a forged file in the future, not one read later.
+The format is ready for a post-quantum signature such as ML-DSA, and adding it breaks nothing:
+
+1. `settingsVerifiers` in `src/settings/verify.ts` maps each `alg` to the code that checks it. A new
+   algorithm is one more entry.
+2. Signing adds the second signature to every file. SDK versions already in use have no key for it,
+   so they ignore it and keep checking ES256.
+3. The next SDK release carries a key for the new algorithm. From then on it requires **both**
+   signatures. The keys decide what is required, never the file, so a file can't ask for less.
+
+Files keep their ES256 signature for as long as SDK versions that need it are in use. A site that
+signs its own files moves when it adds a key to `publicKeys`.
+
+ML-DSA comes when browsers in common use check it themselves, or through a library with an
+independent audit.

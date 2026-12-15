@@ -35,7 +35,7 @@ describe('the statechart runtime', () => {
 });
 
 describe('the settings client', () => {
-  it('keeps the signature check and the ML-DSA code in chunks of their own', async () => {
+  it('keeps the signature check and its keys in a chunk of their own', async () => {
     const { output } = await build({
       input: new URL('../src/settings/index.ts', import.meta.url).pathname,
       write: false,
@@ -46,11 +46,9 @@ describe('the settings client', () => {
     for (const { name, code } of chunks) console.info(`settings ${name}: ${size(code)} gzipped`);
 
     const entry = chunks.find((each) => each.isEntry)!;
-    const mlDsa = chunks.find((each) => each.name === 'ml-dsa')!;
     expect(entry.imports).toEqual([]);
-    expect(entry.moduleIds.join()).not.toMatch(/noble|verify|keys/);
-    expect(mlDsa.moduleIds.join()).toContain('@noble/post-quantum');
+    expect(entry.moduleIds.join()).not.toMatch(/verify|keys/);
+    expect(chunks.map((each) => each.name)).toContain('verify');
     expect(size(entry.code)).toBeLessThanOrEqual(1.5 * 1024);
-    expect(size(mlDsa.code)).toBeLessThanOrEqual(11 * 1024);
   });
 });
