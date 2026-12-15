@@ -5,6 +5,8 @@ import { quote, settle } from './fakes';
 
 /** The core ships on every page. Its whole budget is about 10 KB gzipped. */
 const BUDGET = 10 * 1024;
+/** The observer loads with the first journey. */
+const OBSERVER_BUDGET = 6 * 1024;
 
 describe('the built package', () => {
   it('keeps the driver, the validator and the signature check out of the core', async () => {
@@ -27,9 +29,18 @@ describe('the built package', () => {
     const modules = inCore.flatMap(({ moduleIds }) => moduleIds).join('\n');
     const size = gzipSync(inCore.map(({ code }) => code).join('')).length;
     console.info(`SDK core: ${size} bytes gzipped`);
-    expect(modules).not.toMatch(/webmcp|validate|verify|zod|ajv/);
+    expect(modules).not.toMatch(/webmcp|observer-|validate|verify|zod|ajv/);
     expect(chunks.some(({ moduleIds }) => moduleIds.some((id) => /webmcp/.test(id)))).toBe(true);
     expect(size).toBeLessThanOrEqual(BUDGET);
+
+    const observer = chunks.find(({ moduleIds }) => moduleIds.some((id) => /observer-/.test(id)))!;
+    const observerSize = gzipSync(observer.code).length;
+    console.info(`Observer: ${observerSize} bytes gzipped`);
+    expect(observerSize).toBeLessThanOrEqual(OBSERVER_BUDGET);
+    // It only watches: it has no way to add to the page.
+    expect(observer.code).not.toMatch(
+      /createElement|innerHTML|attachShadow|setAttribute|insertAdjacent|append\(/,
+    );
   });
 
   it('makes no network request without a site key or a settings URL', async () => {
