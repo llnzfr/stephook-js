@@ -1,0 +1,315 @@
+/**
+ * Compiles a journey to a statechart: plain JSON in StepHook's own machine format, versioned by
+ * `MACHINE_FORMAT` and published as `machine.v0.json`. The SDK's interpreter reads only this.
+ */
+import { toJourneyData } from './data';
+import type {
+  BranchStep,
+  ConfirmLevel,
+  Driver,
+  Journey,
+  JourneyData,
+  JsonSchema,
+  StepData,
+  StepKind,
+} from './journey';
+import { stepKeys } from './keys';
+import { kindsOf, stepId, walkSteps } from './walk';
+
+/** The name and version of the machine format. A change that breaks readers bumps the version. */
+export const MACHINE_FORMAT = 'stephook.machine/v0';
+
+/** How a run ends: one per run, whoever acted. They are the machine's final states. */
+export const outcomes = [
+  'succeeded',
+  'failed',
+  'person_declined',
+  'handed_over',
+  'abandoned',
+  'wrong_outcome',
+] as const;
+
+export type Outcome = (typeof outcomes)[number];
+
+/** The state a run waits in, after its last step, for the goal's done condition. */
+export const GOAL_STATE = 'goal';
+
+/** The state a run waits in for the goal once a `takeOver` has given the person control. */
+export const HANDOVER_STATE = 'goal_after_handover';
+
+/** State names a step id cannot take. */
+export const reservedStateNames: readonly string[] = [GOAL_STATE, HANDOVER_STATE, ...outcomes];
+
+/**
+ * The ways a step can go wrong. The set is closed, and every step has an exit for each.
+ *
+ * - `not_found`: the step's marker is not on the page.
+ * - `not_operable`: its element is disabled, hidden or covered.
+ * - `rejected`: the site refused the input. The only one a run recovers from: it stays at the step.
+ * - `timeout`: the step waited too long.
+ * - `unexpected`: the page did something the journey doesn't describe.
+ */
+export const stepErrorKinds = [
+  'not_found',
+  'not_operable',
+  'rejected',
+  'timeout',
+  'unexpected',
+] as const;
+
+export type StepErrorKind = (typeof stepErrorKinds)[number];
+
+/** The error kinds that end the run as `failed`. */
+export type FatalStepErrorKind = Exclude<StepErrorKind, 'rejected'>;
+
+export interface Timeouts {
+  step: number;
+  confirm: number;
+  goal: number;
+  handover: number;
+}
+
+/** How long a run waits in a state, in milliseconds. A step's own `timeout` comes first. */
+export const defaultTimeouts: Readonly<Timeouts> = {
+  /** Every step but `confirm`. Running out fails the step with `timeout`. */
+  step: 30_000,
+  /** The same, at a `confirm`: a person reads the question and decides. */
+  confirm: 300_000,
+  /** After the last step, for the goal. Running out ends the run as `wrong_outcome`. */
+  goal: 30_000,
+  /** After a `takeOver`, for the goal. Running out ends the run as `handed_over`. */
+  handover: 1_800_000,
+};
+
+/** What a step event says about who acted and where. */
+interface StepEventBase {
+  /** The step the event is for. An event for a step the run is not at is ignored. */
+  step?: string;
+  /** The driver that performed the action. Absent when no driver did. */
+  actor?: Driver;
+}
+
+/**
+ * What the observer sends the run. It is the only sender: a driver acts on the page, and the
+ * observer sees that as it sees a person's input.
+ */
+export type StepEvent =
+  /** The step is done. At a `read`, `value` is the element's text, when an agent will get it. */
+  | (StepEventBase & { type: 'done'; value?: string })
+  /** The step went wrong, and the run cannot go on. */
+  | (StepEventBase & { type: 'error'; kind: FatalStepErrorKind })
+  /** The site refused the input. `message` is the site's own, as the page shows it. */
+  | (StepEventBase & { type: 'error'; kind: 'rejected'; message: string })
+  /** The person approved, at a `confirm`, on the site's own control. */
+  | (StepEventBase & { type: 'approve' })
+  /** The person declined, at a `confirm`, on the site's own control. */
+  | (StepEventBase & { type: 'decline' })
+  /** At a `branch`: the `when` markers now visible. List order breaks a tie. */
+  | (StepEventBase & { type: 'seen'; markers: readonly string[] })
+  /** The goal's done condition was met, with the `report` fields of the response. */
+  | { type: 'goal.met'; report?: Record<string, unknown> }
+  /** The goal's done check failed: for example the response had an error status. */
+  | { type: 'goal.failed' }
+  /** The visit ended before the run did. */
+  | { type: 'abandon' };
+
+/** The events that lead straight to a state. `error` and `seen` pick theirs. */
+export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen'>;
+
+/** For each event, the name of the state it leads to. */
+export type Exits = Partial<Record<ExitEvent, string>>;
+
+/** A step of the journey, named by its step id. */
+export interface StepState {
+  type: 'step';
+  kind: StepKind;
+  /** The marker the step acts on, waits for or reads. `branch` and `takeOver` have none. */
+  marker?: string;
+  /** The step's keyed texts, as `listKeys` names them. */
+  keys?: string[];
+  /** A `fill`, `choose` or `read` the run may skip. */
+  optional?: true;
+  /** A `confirm` the product team may turn off. Defaults to required. */
+  required?: false;
+  /** How the site's control confirms, at a `confirm`. */
+  level?: ConfirmLevel;
+  /** What a `read` turns its text into. */
+  schema?: JsonSchema;
+  on?: Exits;
+  /** At a `branch`: the first case, in list order, whose marker is visible. */
+  cases?: { marker: string; to: string }[];
+  /** Milliseconds in this state before the step's `timeout` error. */
+  timeout: number;
+  /** Where each kind of error leads: `rejected` back to this step, the others to `failed`. */
+  errors: Record<StepErrorKind, string>;
+}
+
+/** The steps are done, and the run waits for the goal. */
+export interface WaitState {
+  type: 'wait';
+  /** Milliseconds in this state before it expires. */
+  timeout: number;
+  /** The state it leads to when it expires. */
+  expired: string;
+  /** Exits that replace the machine's own. */
+  on?: Exits;
+}
+
+/** The run is over. Its name is the outcome. */
+export interface FinalState {
+  type: 'final';
+}
+
+export type MachineState = StepState | WaitState | FinalState;
+
+export interface MachineDefinition {
+  format: typeof MACHINE_FORMAT;
+  /** The journey's id. */
+  journey: string;
+  /** Names the version of the journey: `hashJourney` of its stored form. */
+  hash: string;
+  /** The first step. */
+  initial: string;
+  /** Exits every state has, unless its own `on` replaces them. */
+  on: Exits;
+  states: Record<string, MachineState>;
+}
+
+export interface CompileOptions {
+  timeouts?: Partial<Timeouts>;
+}
+
+/** Compiles a journey to a machine. Trusts its input: validate the journey first. */
+export function compileJourney(journey: Journey, options: CompileOptions = {}): MachineDefinition {
+  const data = toJourneyData(journey);
+  const timeouts = { ...defaultTimeouts, ...options.timeouts };
+  // Each step takes its place first, so the states come out in document order, then the goal and
+  // the outcomes: easier to read and to diff.
+  const states: Record<string, MachineState> = {};
+  for (const step of walkSteps(data.steps)) states[stepId(step)] = { type: 'final' };
+
+  /** Sets a list's states, each leading to the next, the last to `next`. Returns the first. */
+  const addList = (steps: readonly StepData[], next: string): string =>
+    steps.reduceRight((after, step) => addStep(step, after), next);
+
+  const addStep = (step: StepData, next: string): string => {
+    const id = stepId(step);
+    const [kind] = kindsOf(step) as [StepKind];
+    const own: Partial<StepState> = {};
+
+    if (step.branch !== undefined) {
+      own.cases = (step as BranchStep<JsonSchema>).branch.map(({ when, steps }) => ({
+        marker: when.marker,
+        to: addList(steps, next),
+      }));
+    } else if (step.takeOver !== undefined) {
+      own.on = { done: HANDOVER_STATE };
+    } else {
+      own.marker = String((step as unknown as Record<string, unknown>)[kind]);
+      if (step.optional) own.optional = true;
+      if (step.confirm !== undefined) {
+        if (step.required === false) own.required = false;
+        own.level = step.level ?? 'ask';
+        own.on = { approve: next, decline: 'person_declined' };
+      } else {
+        if (step.read !== undefined && step.schema !== undefined) own.schema = step.schema;
+        own.on = { done: next };
+      }
+    }
+    const keys = stepKeys(data.id, step).map(({ key }) => key);
+
+    states[id] = {
+      type: 'step',
+      kind,
+      ...own,
+      ...(keys.length > 0 && { keys }),
+      timeout: step.timeout ?? (kind === 'confirm' ? timeouts.confirm : timeouts.step),
+      errors: {
+        not_found: 'failed',
+        not_operable: 'failed',
+        rejected: id,
+        timeout: 'failed',
+        unexpected: 'failed',
+      },
+    };
+    return id;
+  };
+
+  const initial = addList(data.steps, GOAL_STATE);
+  states[GOAL_STATE] = { type: 'wait', timeout: timeouts.goal, expired: 'wrong_outcome' };
+  states[HANDOVER_STATE] = {
+    type: 'wait',
+    timeout: timeouts.handover,
+    expired: 'handed_over',
+    // The agent's part is finished, so a visit that ends here was handed over, not abandoned.
+    on: { abandon: 'handed_over' },
+  };
+  for (const outcome of outcomes) states[outcome] = { type: 'final' };
+
+  return {
+    format: MACHINE_FORMAT,
+    journey: data.id,
+    hash: hashJourney(data),
+    initial,
+    // The goal can be met, or the visit end, at any step.
+    on: { 'goal.met': 'succeeded', 'goal.failed': 'wrong_outcome', abandon: 'abandoned' },
+    states,
+  };
+}
+
+/** A stable short hash of a journey's stored form. Changes when anything in it changes. */
+export function hashJourney(journey: JourneyData): string {
+  const text = stableJson(journey);
+  // cyrb53: 53 bits, synchronous and small. It names a version; it is not a security check.
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export type ReadResult = { ok: true; value: unknown } | { ok: false };
+
+/**
+ * Turns the text a `read` step took from the page into its value, as its schema describes:
+ * `number`, `integer`, `boolean`, or `string` with an optional `pattern`, and `enum` on any of
+ * them. Anything else does not read.
+ */
+export function coerceRead(raw: unknown, schema?: JsonSchema): ReadResult {
+  if (typeof raw !== 'string') return { ok: false };
+  const text = raw.trim();
+  let value: unknown = text;
+  const type = schema?.type ?? 'string';
+  if (type === 'number' || type === 'integer') {
+    value = text === '' ? NaN : Number(text);
+    if (!Number.isFinite(value) || (type === 'integer' && !Number.isInteger(value))) {
+      return { ok: false };
+    }
+  } else if (type === 'boolean') {
+    if (!/^(true|false)$/i.test(text)) return { ok: false };
+    value = text.toLowerCase() === 'true';
+  } else if (type !== 'string') {
+    return { ok: false };
+  } else if (schema?.pattern !== undefined && !new RegExp(schema.pattern, 'u').test(text)) {
+    return { ok: false };
+  }
+  if (schema?.enum !== undefined && !schema.enum.includes(value)) return { ok: false };
+  return { ok: true, value };
+}

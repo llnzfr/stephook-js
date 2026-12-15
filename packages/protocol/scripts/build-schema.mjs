@@ -1,7 +1,11 @@
 import { writeFileSync } from 'node:fs';
-import { buildJsonSchema } from '../dist/validate.js';
+import { buildJsonSchema, buildMachineJsonSchema } from '../dist/validate.js';
 
-writeFileSync(
-  new URL('../schema/journey.v0.json', import.meta.url),
-  `${JSON.stringify(buildJsonSchema(), null, 2)}\n`,
-);
+const write = (file, schema) =>
+  writeFileSync(
+    new URL(`../schema/${file}`, import.meta.url),
+    `${JSON.stringify(schema, null, 2)}\n`,
+  );
+
+write('journey.v0.json', buildJsonSchema());
+write('machine.v0.json', buildMachineJsonSchema());

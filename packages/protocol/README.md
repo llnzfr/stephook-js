@@ -26,16 +26,16 @@ export default defineJourney({
 
 ## Steps
 
-| Step       | What it does                                               |
-| ---------- | ---------------------------------------------------------- |
-| `fill`     | Type a value into the marked field. Needs a `schema`.      |
-| `choose`   | Pick from a list, select or radio group. Needs a `schema`. |
-| `click`    | Click the marked element.                                  |
-| `waitFor`  | Wait until the marked element is visible.                  |
-| `confirm`  | The person approves on the site's own marked control.      |
-| `takeOver` | Hand control to the person. Ends the run. Needs `text`.    |
-| `branch`   | Run the steps of the first `when` marker to appear.        |
-| `read`     | Return a visible marked element's value to the agent.      |
+| Step       | What it does                                                |
+| ---------- | ----------------------------------------------------------- |
+| `fill`     | Type a value into the marked field. Needs a `schema`.       |
+| `choose`   | Pick from a list, select or radio group. Needs a `schema`.  |
+| `click`    | Click the marked element.                                   |
+| `waitFor`  | Wait until the marked element is visible.                   |
+| `confirm`  | The person approves on the site's own marked control.       |
+| `takeOver` | Hand control to the person, as the last step. Needs `text`. |
+| `branch`   | Run the steps of the first `when` marker to appear.         |
+| `read`     | Return a visible marked element's value to the agent.       |
 
 Every step acts on, waits for or reads an element a person can see and use. There is no code
 step: a WebMCP tool built from a journey can do only what a person can do on the page.
@@ -88,12 +88,50 @@ it from text (`number`, `integer`, `boolean`, or `string` with a `pattern`).
 the same `required` rule as arguments. A `read` doesn't count as a step an agent performs: a
 journey of reads alone is rejected.
 
+## Statechart
+
+`compileJourney(journey)` turns a journey into a statechart: plain JSON in StepHook's own machine
+format, `stephook.machine/v0`, published as `machine.v0.json`. Each step is a state named by its
+step id, with its marker, its text keys, its timeout and these exits:
+
+| Exit                         | Goes to                                                   |
+| ---------------------------- | --------------------------------------------------------- |
+| done                         | the next step; after the last one, `goal`                 |
+| yes or no, at a `confirm`    | the next step, or `person_declined`                       |
+| a `when` marker, at a branch | the first step of that case, or the step after the branch |
+| done, at a `takeOver`        | `goal_after_handover`                                     |
+| an error                     | by its kind, below                                        |
+| the goal met, at any step    | `succeeded`                                               |
+| the goal failed, at any step | `wrong_outcome`                                           |
+| the visit ended              | `abandoned`, or `handed_over` after a `takeOver`          |
+
+Every step has an exit for the same closed set of errors, `stepErrorKinds`:
+
+| Kind           | When                                                                     | Goes to       |
+| -------------- | ------------------------------------------------------------------------ | ------------- |
+| `not_found`    | the step's marker is not on the page                                     | `failed`      |
+| `not_operable` | its element is disabled, hidden or covered                               | `failed`      |
+| `rejected`     | the site refused the input                                               | the same step |
+| `timeout`      | the step waited too long                                                 | `failed`      |
+| `unexpected`   | the page did something the journey doesn't describe, or a `read` misfits | `failed`      |
+
+A `takeOver` doesn't end the run. The person has control, and the run waits in
+`goal_after_handover`: it succeeds if they reach the goal, and ends as `handed_over` if they don't.
+In `goal`, time running out ends the run as `wrong_outcome`.
+
+A step without a `timeout` waits 30 seconds, a `confirm` 5 minutes, `goal` 30 seconds and
+`goal_after_handover` 30 minutes (`defaultTimeouts`; `compileJourney` takes others). The machine
+records a hash of the journey, so a saved run is never continued on another version. A step id
+can't be `goal` or an outcome's name. `coerceRead(text, schema)` turns a `read` step's text into
+its value.
+
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
-  `listKeys` and the intent list. No dependencies are loaded.
+  `listKeys`, `compileJourney` and the intent list. No dependencies are loaded.
 - `@stephook/protocol/validate`: `validateJourney` and the Zod schemas, for tools and tests.
-- `@stephook/protocol/journey.v0.json`: the JSON Schema (2020-12).
+- `@stephook/protocol/journey.v0.json` and `@stephook/protocol/machine.v0.json`: the JSON Schemas
+  (2020-12) of a journey and of a compiled machine.
 
 ```ts
 import { validateJourney } from '@stephook/protocol/validate';

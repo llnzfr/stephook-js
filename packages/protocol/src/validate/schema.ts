@@ -34,7 +34,7 @@ registry.add(keyedText, { id: 'keyedText' });
 export const intentSchema = z.enum(intents as [Intent, ...Intent[]]);
 registry.add(intentSchema, { id: 'intent' });
 
-const argument = z.looseObject({
+export const argument = z.looseObject({
   title: z.string().optional(),
   description: z.string().optional(),
 });
@@ -81,7 +81,7 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
       ...base,
     }),
     takeOver: z.strictObject({
-      takeOver: name('Hand control to the person. Ends the run.'),
+      takeOver: name('Hand control to the person. The last step of its list.'),
       text: keyedText,
       ...base,
     }),
@@ -127,10 +127,15 @@ export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, 
 /** The schema of a stored journey. `journey.v0.json` is generated from it. */
 export const journeySchema = journeyShape(anyStep, z.union([doneByMarker, doneByResponse]));
 
-export function buildJsonSchema(): Record<string, unknown> {
-  const { $schema, ...schema } = z.toJSONSchema(journeySchema, {
+/** A published schema: JSON Schema 2020-12 generated from a Zod one. */
+export function toPublished(source: z.ZodType, id: string, title: string): Record<string, unknown> {
+  const { $schema, ...schema } = z.toJSONSchema(source, {
     target: 'draft-2020-12',
     metadata: registry,
   });
-  return { $schema, $id: SCHEMA_ID, title: 'StepHook journey', ...schema };
+  return { $schema, $id: id, title, ...schema };
+}
+
+export function buildJsonSchema(): Record<string, unknown> {
+  return toPublished(journeySchema, SCHEMA_ID, 'StepHook journey');
 }
