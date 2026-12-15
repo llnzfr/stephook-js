@@ -70,6 +70,19 @@ through a driver: StepHook never changes the page.
 Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker or key,
 and to `branch-<first marker>` for a branch. It must be unique in the journey.
 
+## Identity
+
+A journey's `id` is its stable key: settings, events and results are keyed on it, so the
+agent-facing name can change without splitting its history. The developer writes it, and changing
+it makes a new journey.
+
+- `isJourneyId(value)`: kebab-case, 2 to 63 characters, starting with a letter (`journeyIdPattern`).
+- `toolId(journeyId)`: the id of the journey's tool. A journey has one tool, so it is the same id.
+- `defaultToolName(journeyId)`: `get-quote` becomes `get_quote`. The agent-facing name when nothing
+  else gives one. A label, never a key.
+- `stepId(step)`: the step's `id`, or its marker or key.
+- `JourneyEventIdentity`: the fields that say which journey, version, run and step an event is about.
+
 ## Arguments
 
 `collectArgs(journey)` gathers every `fill` and `choose` into one JSON Schema object, keyed by step
@@ -165,7 +178,7 @@ signatures. Each names its algorithm in `alg`: ES256 and ML-DSA-65 today.
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
-  `listKeys`, `compileJourney` and the intent list. No dependencies are loaded.
+  `listKeys`, `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
 - `@stephook/protocol/validate`: `validateJourney`, `validateSettings` and the Zod schemas, for tools
   and tests.
 - `@stephook/protocol/journey.v0.json`, `machine.v0.json` and `settings.v0.json`: the JSON Schemas

@@ -1,5 +1,6 @@
 export * from './args';
 export { toJourneyData } from './data';
+export * from './identity';
 export * from './intent';
 export * from './journey';
 export * from './keyed-text';
