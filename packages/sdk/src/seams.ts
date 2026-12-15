@@ -1,0 +1,60 @@
+/**
+ * The seams between the shell and the modules that plug into it. Internal: none of this is public
+ * API. The shell owns the order things happen in and catches what a module throws.
+ */
+import type { Driver, JourneyData } from '@stephook/protocol';
+import type { JourneyEngine, Run, RunSnapshot, RunView } from './engine';
+import type { EventInput } from './events';
+import type { Resolved } from './resolver';
+import type { SettingsClient, SettingsOptions } from './settings';
+
+/** What the observer and the drivers both get for one journey. */
+export interface JourneyContext {
+  /** An agent-facing text: the visit's variant, then settings, then the journey's own. */
+  resolve(key: string): Resolved<string | undefined>;
+  /** Whether the person must confirm at a `confirm` step: settings, then the journey's own. */
+  confirmRequired(stepId: string): Resolved<boolean>;
+  emit(event: EventInput): void;
+  /** Called when settings change or a run starts, until the journey is detached. */
+  subscribe(listener: () => void): () => void;
+}
+
+export interface ObserverContext extends JourneyContext {
+  /** Starts a run, and stops the journey's previous one. `undefined` if it could not start. */
+  startRun(snapshot?: RunSnapshot): Run | undefined;
+}
+
+export interface DriverContext extends JourneyContext {
+  /** Unique among the attached journeys. If it changes, the journey is detached and attached. */
+  readonly toolName: string;
+  /** The journey's latest run, read-only: only the observer changes a run. */
+  run(): RunView | undefined;
+}
+
+/** Turns what happens on the page into step events, whoever acts. Attached to every journey. */
+export interface Observer {
+  attach(journey: JourneyData, context: ObserverContext): void;
+  detach(journeyId: string): void;
+}
+
+/** An agent's way in, such as WebMCP. Attached to the journeys whose `expose` lists it. */
+export interface AgentDriver {
+  readonly name: Driver;
+  attach(journey: JourneyData, context: DriverContext): void;
+  detach(journeyId: string): void;
+}
+
+/** The modules a shell runs with. */
+export interface Parts {
+  engine: JourneyEngine;
+  /** Not built yet. Without one, journeys are attached to their drivers only. */
+  observer?: Observer;
+  /** Each is loaded the first time a journey needs it, as its own chunk. */
+  drivers: Partial<Record<Driver, () => Promise<AgentDriver>>>;
+  /** Called only with a site key or a settings URL, so without them nothing is fetched. */
+  createSettings: (options: SettingsOptions) => SettingsClient;
+  /** This visit's experiment variant of a text. */
+  variant?: (key: string) => string | undefined;
+  /** `false` where there is no page, such as on a server: `init` then does nothing. */
+  hasPage?: () => boolean;
+}

@@ -1,7 +1,53 @@
 # @stephook/sdk
 
-The StepHook runtime: it follows journeys on the page, whoever acts. Pre-release: nothing here is
-public API yet. The SDK shell (`init`, the observer, the drivers, settings) comes next.
+The StepHook runtime: it follows journeys on the page, whoever acts. Pre-release: names may change
+before 1.0.
+
+```ts
+import { stephook } from '@stephook/sdk';
+import getQuote from './journeys/get-quote';
+
+stephook.on('event', (event) => console.log(event.type, event));
+stephook.init({ siteKey: 'sk_live_abc123', journeys: [getQuote] });
+```
+
+The observer and the WebMCP driver are not built yet, so a journey is registered, and settings apply
+to it, but nothing follows it or offers it to agents.
+
+- **`init(options)`** starts the SDK. Only the first call counts. Options: `journeys`, `siteKey`,
+  `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
+  `publicKeys` if you sign them, and `debug`. Without a `siteKey` or a `settingsUrl` the SDK makes no network request.
+- **`register(journey)`** adds a journey, before or after `init`, and returns a function that
+  removes it. Ids are unique: the first journey with an id stays.
+- **`on(type, handler)`** subscribes to one type of event, or to all of them with `event`, and
+  returns a function that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
+- **Events** so far: `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
+  with a `reason`, when a settings file fails a check.
+- **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors.
+
+On a server, `init` does nothing.
+
+## How it fits together
+
+`src/seams.ts` has the interfaces. All of it is internal.
+
+- **The observer** is attached to every journey. It starts runs with `startRun()` and is the only
+  one that sends them events.
+- **A driver** is attached to the journeys whose `expose` lists it, and loads as its own chunk the
+  first time one does. It gets a read-only view of the run and acts on the page, where the observer
+  sees it.
+- **The resolver** is the only way to read a lever. A text comes from the visit's variant, then
+  settings, then the journey. Whether a confirmation is required comes from settings, then the
+  journey.
+- **Tool names** come from settings, then the journey's id with `_` for `-`. When two running
+  journeys have the same name, the one registered first keeps its tool. The other is reported as an
+  `sdk_error` and is observed without a tool until the names differ.
+- **Settings** can stop the site (`paused`) or a journey (`enabled: false`). A stopped journey is
+  detached from its drivers, then the observer, and its run stops. It is attached again when
+  settings allow it.
+- **Never breaks the page.** Each call into a part or a handler is caught and reported as an
+  `sdk_error` event, once per error, and once per handler that throws. The event's `error` is
+  whatever was thrown: check it before you send it anywhere.
 
 ## The statechart interpreter
 
@@ -35,3 +81,43 @@ state and the final outcomes. There are no parallel or history states and no dep
   subscriber's error is reported, and the other subscribers and the run carry on.
 - **Snapshots.** `snapshot()` is plain JSON; `restore()` continues a run of the same machine (same
   format and journey hash), its timer with the time it had left.
+
+## Settings
+
+`src/settings` fetches the settings file and decides whether to apply it. It is internal, and
+`init` starts it: `createSettingsClient(options)`, then `get`, `subscribe`, `source`,
+`version` and `refresh` on the client, and `isStopped(settings, journeyId)`.
+
+- **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in
+  code. `refresh()` fetches the file in the background, with 3 seconds to arrive. `source` says
+  which is in use: `stephook` (a fetched file), `saved` or `defaults`.
+- **Two signatures.** A file is signed over its exact bytes with ES256 and ML-DSA-65. Every browser
+  checks ES256. One whose own WebCrypto has ML-DSA-65 checks that too, and then both must verify.
+  No cryptography library is loaded. The check is a separate chunk, loaded when a file arrives.
+- **Rejected files change nothing.** A bad or missing signature, an unknown key, another site or
+  environment, a wrong shape or a version lower than one already applied is reported once through
+  `onRejected`, and the settings in use stay.
+- **No site key, no request.** Without a `siteKey` or a `settingsUrl` nothing is fetched or read.
+- **Self-hosted.** A file at `settingsUrl` is plain JSON, unless `publicKeys` is given: then it must
+  be signed with them. `@stephook/sdk/sign` makes the keys (`createSettingsKeys`) and signs a file
+  (`signSettings`), on Node 24.7 or later.
+
+StepHook's own public keys are not in the SDK yet, so a file from StepHook is rejected as
+`unknown_key` for now.
+
+### Post-quantum ready
+
+ES256 is not safe against a large quantum computer, and ML-DSA-65 is designed to be. **The
+ML-DSA-65 signature protects only visitors whose browser checks it natively.** In the others, ES256
+is the only check, so a quantum computer that can forge ES256 could forge a file for them.
+
+`settingsVerifiers` in `src/settings/verify.ts` maps each `alg` to the code that checks it:
+
+- A browser that gains ML-DSA-65 starts to require it by itself, with no new release.
+- Once every browser has it, a release removes its `isSupported`, and ML-DSA-65 is required
+  everywhere. Files already carry both signatures, so nothing else changes.
+- Another algorithm is another entry. A signature that an SDK has no key for is ignored, so files
+  can carry it before the release that requires it.
+
+The SDK's keys and the browser decide what is required, never the file, so a file can't ask for
+less. A site that gives only ES256 keys in `publicKeys` needs only that signature.
