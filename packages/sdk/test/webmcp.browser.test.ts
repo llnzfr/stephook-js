@@ -113,6 +113,24 @@ describe('an agent calling the tool', () => {
     });
   });
 
+  it('ignores a hidden copy of a field, and waits while a visible one is there', async () => {
+    const { page, call } = await open();
+    await page.evaluate(() =>
+      document.body.insertAdjacentHTML(
+        'afterbegin',
+        '<input data-agent="plan" hidden><input data-agent="zip" id="copy">',
+      ),
+    );
+    const answer = call({ zip: '94103', plan: 'basic' });
+    await page.waitForTimeout(400);
+    const values = await page
+      .locator('[data-agent=zip]')
+      .evaluateAll((all) => all.map((each) => (each as HTMLInputElement).value));
+    expect(values).toEqual(['', '']);
+    await page.evaluate(() => document.getElementById('copy')!.remove());
+    expect(await answer).toMatchObject({ status: 'succeeded' });
+  });
+
   it('can do nothing while a banner covers the page, and goes on once it is gone', async () => {
     const { page, call } = await open();
     await page.evaluate(() => {

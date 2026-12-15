@@ -13,6 +13,7 @@ import {
   boxOf,
   find,
   hasValue,
+  isAmbiguous,
   isButton,
   isMarkerVisible,
   isOptionOf,
@@ -270,12 +271,16 @@ export function observeJourney(
     run!.restore({ ...snapshot, enteredAt: Date.now() });
   };
 
+  /** An agent waits for the text, and it could be a copy's. */
+  const isUnsafeRead = ({ marker }: StepState) =>
+    context.caller() !== undefined && isAmbiguous(marker!);
+
   /** Fails the step when its element has been missing or unusable for too long. */
   const checkElement = (id: string, state: StepState, here: Visit) => {
     const now = Date.now();
     const element = find(state.marker!);
     const visible = element !== undefined && isVisible(element);
-    const usable = visible && (state.kind === 'read' || isUsable(element));
+    const usable = visible && (state.kind === 'read' ? !isUnsafeRead(state) : isUsable(element));
     // Back at an earlier page of the journey, or at a later part of it: they are still at it.
     const elsewhere = here.seen && !visible && markers.some(isMarkerVisible);
     if (usable || elsewhere) {
@@ -312,7 +317,8 @@ export function observeJourney(
       case 'waitFor':
       case 'read': {
         const element = find(marker!);
-        if (element && isVisible(element)) {
+        const isUnsafe = state.kind === 'read' && isUnsafeRead(state);
+        if (element && isVisible(element) && !isUnsafe) {
           // The value is for the agent that asked. Without one it is not read at all.
           const value = state.kind === 'read' && context.caller() !== undefined;
           send({ type: 'done', step: id, ...(value && { value: textOf(element) }) }, 'done');
@@ -479,12 +485,13 @@ export function observeJourney(
   /** The answer an event gives at a confirmation. `retract` when a box is unticked again. */
   const verdictOf = (event: Event, target: Element, marker: string) => {
     const { type } = event;
+    // Only inside the one marked confirmation: a copy elsewhere on the page must not approve.
+    const marked = target.closest(withMarker(marker));
+    if (marked === null || isAmbiguous(marker)) return undefined;
     if (type === 'click') {
       if (within(target, `${marker}-decline`)) return 'decline';
       if (within(target, `${marker}-approve`)) return 'approve';
     }
-    const marked = target.closest(withMarker(marker));
-    if (marked === null) return undefined;
     // Escape, or anything else that cancels a `<dialog>`.
     if (type === 'cancel') return 'decline';
     const box = boxOf(target);

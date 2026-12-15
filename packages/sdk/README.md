@@ -65,7 +65,7 @@ chunk, loaded with the first journey, and a driver is attached only once it is l
 - **A `confirm`** is the person's answer on the site's own control: a click on a marked button or a tick
   in a marked checkbox. In a marked dialog, mark its buttons too, as `<marker>-approve` and
   `<marker>-decline`. A `cancel` event, such as Escape in a `<dialog>`, declines. An action a driver
-  makes is never an answer.
+  makes is never an answer, and neither is a click outside the marked element or on one of two.
 - **The goal** is a marker that appears, or a response to one of the page's own requests. `fetch` and
   `XMLHttpRequest` are wrapped only while a journey with a response goal is attached, and the body
   stays on the page. A goal waits up to 2 seconds for steps that only read the page.
@@ -104,6 +104,10 @@ tool. It is its own chunk, loaded when a journey exposes it.
   time, with the events a person's input fires. It uses a control only when a person could: not while
   it is missing, hidden, disabled or covered. It never calls the site's API or code, and never
   changes the page in any other way.
+- **One element per marker.** If a person can see two separate elements with a step's marker, one may
+  be a copy in content a visitor wrote, so the tool uses neither and the step fails as
+  `not_operable`. Hidden ones don't count. This can't tell when the copy is the only one showing, so
+  **remove `data-agent` from HTML your users write**: many sanitizers keep `data-*` attributes.
 - **The observer does the rest.** The driver reads the run to know what comes next, and waits for it
   to move. Without an observer, nothing happens after the first step.
 - **What agents read** is the resolved name, title and descriptions, so settings change them. The

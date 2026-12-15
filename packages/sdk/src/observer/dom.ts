@@ -20,6 +20,18 @@ export function find(marker: string): Element | undefined {
   return all.find(isVisible) ?? all[0];
 }
 
+/**
+ * Whether two separate elements a person can see have the marker. One may be a copy, such as in a
+ * review that a visitor wrote. One inside the other is the same control.
+ */
+export function isAmbiguous(marker: string): boolean {
+  const [first, ...others] = [...document.querySelectorAll(withMarker(marker))].filter((each) =>
+    // Many sites hide a checkbox and style its label.
+    [each, ...((each as HTMLInputElement).labels ?? [])].some(isVisible),
+  );
+  return others.some((other) => !first!.contains(other));
+}
+
 export function isMarkerVisible(marker: string): boolean {
   const element = find(marker);
   return element !== undefined && isVisible(element);

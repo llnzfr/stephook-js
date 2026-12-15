@@ -22,6 +22,17 @@ export function find(marker: string): HTMLElement | undefined {
   return found.find(isVisible) ?? found[0];
 }
 
+/**
+ * Whether two separate elements a person can see have the marker. One may be a copy, such as in a
+ * review that a visitor wrote, so neither is safe to use. One inside the other is the same control.
+ */
+function isAmbiguous(marker: string): boolean {
+  const [first, ...others] = elements(marker).filter((each) =>
+    [each, ...labelsOf(each)].some(isVisible),
+  );
+  return others.some((other) => !first!.contains(other));
+}
+
 export const isShown = (marker: string) => elements(marker).some(isVisible);
 
 const isDisabled = (element: Element) =>
@@ -62,6 +73,12 @@ export function obstacle(marker: string): Obstacle | undefined {
     return { kind: 'not_found', message: `${named} is not on the page.` };
   }
   const wrong = (why: string): Obstacle => ({ kind: 'not_operable', message: `${named} ${why}.` });
+  if (isAmbiguous(marker)) {
+    return {
+      kind: 'not_operable',
+      message: `More than one element on the page is marked "${marker}", so none was used.`,
+    };
+  }
   const shown = [element, ...labelsOf(element)].find(isVisible);
   if (shown === undefined) return wrong('is hidden');
   if (isDisabled(element)) return wrong('is disabled');

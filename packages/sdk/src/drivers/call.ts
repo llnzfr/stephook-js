@@ -66,7 +66,8 @@ const outcomeMessages: Partial<Record<Outcome, string>> = {
 
 const errorMessages: Record<StepErrorKind, string> = {
   not_found: 'Something this step needs is not on the page.',
-  not_operable: 'Something this step needs is hidden, disabled or covered on the page.',
+  not_operable:
+    'Something this step needs is hidden, disabled, covered or marked twice on the page.',
   rejected: 'The site refused the value.',
   timeout: 'The page took too long at this step.',
   unexpected: 'The page did something this task does not expect.',
