@@ -22,6 +22,13 @@ export interface JourneyContext {
 export interface ObserverContext extends JourneyContext {
   /** Starts a run, and stops the journey's previous one. `undefined` if it could not start. */
   startRun(snapshot?: RunSnapshot): Run | undefined;
+  /**
+   * The driver whose action the page is handling right now, on any journey. Only right inside a DOM
+   * event listener: read it there, and put it on the step event.
+   */
+  actor(): Driver | undefined;
+  /** The driver with a call in progress on this journey, which gets the `read` values. */
+  caller(): Driver | undefined;
 }
 
 export interface DriverContext extends JourneyContext {
@@ -29,6 +36,10 @@ export interface DriverContext extends JourneyContext {
   readonly toolName: string;
   /** The journey's latest run, read-only: only the observer changes a run. */
   run(): RunView | undefined;
+  /** Runs one synchronous action on the page, such as a click, so the observer knows who acted. */
+  act(action: () => void): void;
+  /** Says an agent is waiting for the journey's results. Returns a function that ends the call. */
+  startCall(): () => void;
 }
 
 /** Turns what happens on the page into step events, whoever acts. Attached to every journey. */

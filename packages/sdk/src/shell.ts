@@ -14,7 +14,7 @@ import {
   type SettingsRejectedEvent,
 } from './events';
 import { createResolver, type Resolver } from './resolver';
-import type { AgentDriver, JourneyContext, Parts } from './seams';
+import type { AgentDriver, JourneyContext, ObserverContext, Parts } from './seams';
 import type { SettingsClient, SettingsPublicKey } from './settings';
 
 export interface InitOptions {
@@ -51,6 +51,8 @@ interface Attachment {
   listeners: Set<() => void>;
   run?: Run;
   tool?: Tool | undefined;
+  /** The driver of each call in progress. */
+  calls: Set<{ driver: Driver }>;
 }
 
 /** A journey's place with its drivers. A new one is made each time, so a late driver can tell. */
@@ -79,6 +81,8 @@ export function createStephook(parts: Parts): Stephook {
   let settings: SettingsClient | undefined;
   /** The name clashes already reported. */
   const clashes = new Set<string>();
+  /** The driver acting on the page at this moment. */
+  let actor: Driver | undefined;
   let applying = false;
   let stale = false;
 
@@ -121,7 +125,7 @@ export function createStephook(parts: Parts): Stephook {
         return () => void listeners.delete(listener);
       },
     };
-    const attachment: Attachment = { context, listeners };
+    const attachment: Attachment = { context, listeners, calls: new Set() };
     entry.attachment = attachment;
 
     const startRun = (snapshot?: ReturnType<Run['snapshot']>) =>
@@ -142,7 +146,13 @@ export function createStephook(parts: Parts): Stephook {
         },
         id,
       );
-    guard('observer.attach', () => parts.observer?.attach(journey, { ...context, startRun }), id);
+    const observed: ObserverContext = {
+      ...context,
+      startRun,
+      actor: () => actor,
+      caller: () => [...attachment.calls][0]?.driver,
+    };
+    guard('observer.attach', () => parts.observer?.attach(journey, observed), id);
   };
 
   const attachDrivers = (entry: Registered, attachment: Attachment, name: string) => {
@@ -161,6 +171,20 @@ export function createStephook(parts: Parts): Stephook {
               ...attachment.context,
               toolName: name,
               run: () => attachment.run?.view,
+              act(action) {
+                const before = actor;
+                actor = driverName;
+                try {
+                  action();
+                } finally {
+                  actor = before;
+                }
+              },
+              startCall() {
+                const call = { driver: driverName };
+                attachment.calls.add(call);
+                return () => void attachment.calls.delete(call);
+              },
             }),
           journey.id,
         );
