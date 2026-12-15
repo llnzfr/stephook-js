@@ -440,7 +440,7 @@
             "takeOver": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "Hand control to the person. Ends the run."
+              "description": "Hand control to the person. The last step of its list."
             },
             "text": {
               "$ref": "#/$defs/keyedText"

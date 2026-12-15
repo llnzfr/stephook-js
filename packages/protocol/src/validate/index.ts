@@ -6,6 +6,7 @@ import { kindsOf } from '../walk';
 import { checkRules, type LocatedStep, type ValidationError } from './rules';
 import { doneByMarker, doneByResponse, journeyShape, stepSchemas } from './schema';
 
+export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
 export { buildJsonSchema, intentSchema, journeySchema, SCHEMA_ID } from './schema';
 export type { ValidationError } from './rules';
 

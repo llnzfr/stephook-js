@@ -139,8 +139,8 @@ export type ConfirmStep = StepBase &
 export type TakeOverStep = StepBase &
   Only<'takeOver' | 'text'> & {
     /**
-     * Hand control to the person, which ends the run. Must be the last step of its list. The
-     * value is this step's key.
+     * Hand control to the person. The run takes no more steps and waits for the goal, so this must
+     * be the last step of its list. The value is this step's key.
      */
     takeOver: string;
     /** What the agent is told. */

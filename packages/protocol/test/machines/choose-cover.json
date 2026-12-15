@@ -1,0 +1,142 @@
+{
+  "format": "stephook.machine/v0",
+  "journey": "choose-cover",
+  "hash": "2cwhkf1vqzr",
+  "initial": "cover-level",
+  "on": {
+    "goal.met": "succeeded",
+    "goal.failed": "wrong_outcome",
+    "abandon": "abandoned"
+  },
+  "states": {
+    "cover-level": {
+      "type": "step",
+      "kind": "choose",
+      "marker": "cover-level",
+      "on": {
+        "done": "cover-deductible"
+      },
+      "keys": [
+        "choose-cover.cover-level.title",
+        "choose-cover.cover-level.description"
+      ],
+      "timeout": 30000,
+      "errors": {
+        "not_found": "failed",
+        "not_operable": "failed",
+        "rejected": "cover-level",
+        "timeout": "failed",
+        "unexpected": "failed"
+      }
+    },
+    "cover-deductible": {
+      "type": "step",
+      "kind": "choose",
+      "marker": "cover-deductible",
+      "on": {
+        "done": "cover-roadside"
+      },
+      "keys": [
+        "choose-cover.cover-deductible.title",
+        "choose-cover.cover-deductible.description"
+      ],
+      "timeout": 30000,
+      "errors": {
+        "not_found": "failed",
+        "not_operable": "failed",
+        "rejected": "cover-deductible",
+        "timeout": "failed",
+        "unexpected": "failed"
+      }
+    },
+    "cover-roadside": {
+      "type": "step",
+      "kind": "fill",
+      "marker": "cover-roadside",
+      "optional": true,
+      "on": {
+        "done": "cover-rental"
+      },
+      "keys": [
+        "choose-cover.cover-roadside.title",
+        "choose-cover.cover-roadside.description"
+      ],
+      "timeout": 30000,
+      "errors": {
+        "not_found": "failed",
+        "not_operable": "failed",
+        "rejected": "cover-roadside",
+        "timeout": "failed",
+        "unexpected": "failed"
+      }
+    },
+    "cover-rental": {
+      "type": "step",
+      "kind": "fill",
+      "marker": "cover-rental",
+      "optional": true,
+      "on": {
+        "done": "cover-submit"
+      },
+      "keys": [
+        "choose-cover.cover-rental.title",
+        "choose-cover.cover-rental.description"
+      ],
+      "timeout": 30000,
+      "errors": {
+        "not_found": "failed",
+        "not_operable": "failed",
+        "rejected": "cover-rental",
+        "timeout": "failed",
+        "unexpected": "failed"
+      }
+    },
+    "cover-submit": {
+      "type": "step",
+      "kind": "click",
+      "marker": "cover-submit",
+      "on": {
+        "done": "goal"
+      },
+      "timeout": 30000,
+      "errors": {
+        "not_found": "failed",
+        "not_operable": "failed",
+        "rejected": "cover-submit",
+        "timeout": "failed",
+        "unexpected": "failed"
+      }
+    },
+    "goal": {
+      "type": "wait",
+      "timeout": 30000,
+      "expired": "wrong_outcome"
+    },
+    "goal_after_handover": {
+      "type": "wait",
+      "timeout": 1800000,
+      "expired": "handed_over",
+      "on": {
+        "abandon": "handed_over"
+      }
+    },
+    "succeeded": {
+      "type": "final"
+    },
+    "failed": {
+      "type": "final"
+    },
+    "person_declined": {
+      "type": "final"
+    },
+    "handed_over": {
+      "type": "final"
+    },
+    "abandoned": {
+      "type": "final"
+    },
+    "wrong_outcome": {
+      "type": "final"
+    }
+  }
+}

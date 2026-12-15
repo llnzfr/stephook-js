@@ -1,0 +1,710 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stephook.com/schemas/machine/v0.json",
+  "title": "StepHook machine",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "stephook.machine/v0"
+    },
+    "journey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$"
+    },
+    "hash": {
+      "type": "string",
+      "minLength": 1
+    },
+    "initial": {
+      "$ref": "#/$defs/stateName"
+    },
+    "on": {
+      "type": "object",
+      "properties": {
+        "goal.met": {
+          "$ref": "#/$defs/stateName"
+        },
+        "goal.failed": {
+          "$ref": "#/$defs/stateName"
+        },
+        "abandon": {
+          "$ref": "#/$defs/stateName"
+        }
+      },
+      "required": [
+        "goal.met",
+        "goal.failed",
+        "abandon"
+      ],
+      "additionalProperties": false
+    },
+    "states": {
+      "type": "object",
+      "properties": {
+        "succeeded": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "person_declined": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "handed_over": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "abandoned": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "wrong_outcome": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "succeeded",
+        "failed",
+        "person_declined",
+        "handed_over",
+        "abandoned",
+        "wrong_outcome"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/state"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "journey",
+    "hash",
+    "initial",
+    "on",
+    "states"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "stateName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "The name of a state in `states`."
+    },
+    "state": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "fill"
+            },
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "optional": {
+              "type": "boolean",
+              "const": true
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "done": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "done"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "marker",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "choose"
+            },
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "optional": {
+              "type": "boolean",
+              "const": true
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "done": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "done"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "marker",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "click"
+            },
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "done": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "done"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "marker",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "waitFor"
+            },
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "done": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "done"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "marker",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "confirm"
+            },
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "required": {
+              "type": "boolean",
+              "const": false
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "passkey",
+                "out-of-band"
+              ]
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "approve": {
+                  "$ref": "#/$defs/stateName"
+                },
+                "decline": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "approve",
+                "decline"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "marker",
+            "level",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "takeOver"
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "done": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "done"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "branch"
+            },
+            "cases": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "marker": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "to": {
+                    "$ref": "#/$defs/stateName"
+                  }
+                },
+                "required": [
+                  "marker",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "cases",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "read"
+            },
+            "marker": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "optional": {
+              "type": "boolean",
+              "const": true
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {},
+              "$ref": "https://json-schema.org/draft/2020-12/schema"
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "done": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "required": [
+                "done"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "const": "step"
+            },
+            "keys": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "errors": {
+              "$ref": "#/$defs/errors"
+            }
+          },
+          "required": [
+            "kind",
+            "marker",
+            "on",
+            "type",
+            "timeout",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wait"
+            },
+            "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "expired": {
+              "$ref": "#/$defs/stateName"
+            },
+            "on": {
+              "type": "object",
+              "properties": {
+                "goal.met": {
+                  "$ref": "#/$defs/stateName"
+                },
+                "goal.failed": {
+                  "$ref": "#/$defs/stateName"
+                },
+                "abandon": {
+                  "$ref": "#/$defs/stateName"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "timeout",
+            "expired"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "final"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "errors": {
+      "type": "object",
+      "properties": {
+        "not_found": {
+          "$ref": "#/$defs/stateName"
+        },
+        "not_operable": {
+          "$ref": "#/$defs/stateName"
+        },
+        "rejected": {
+          "$ref": "#/$defs/stateName"
+        },
+        "timeout": {
+          "$ref": "#/$defs/stateName"
+        },
+        "unexpected": {
+          "$ref": "#/$defs/stateName"
+        }
+      },
+      "required": [
+        "not_found",
+        "not_operable",
+        "rejected",
+        "timeout",
+        "unexpected"
+      ],
+      "additionalProperties": false,
+      "description": "Where each kind of step error leads. `rejected` leads back to the same step."
+    }
+  }
+}
