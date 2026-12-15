@@ -10,6 +10,9 @@ catalog:
 # Also holds dependencies' own TypeScript peers to the same version.
 overrides:
   typescript: 'catalog:'
+  # Security fixes are in 8.1.0, but svgo 4 (through Astro) still asks for ^7.
+  # Remove once svgo accepts css-what 8.
+  css-what@7: ^8.1.0
 
 # Dependencies allowed to run install scripts. pnpm blocks all others.
 allowBuilds:
