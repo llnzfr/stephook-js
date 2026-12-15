@@ -261,6 +261,30 @@ describe('a call', () => {
     expect(error!.message).toContain(why);
   });
 
+  it('uses neither of two elements with the same marker', async () => {
+    const { call, log } = await setup();
+    document.body.insertAdjacentHTML('afterbegin', '<p><input data-agent="zip" id="copy"></p>');
+    const { status, error } = await call('get_quote', args);
+    expect(status).toBe('failed');
+    expect(error).toMatchObject({ kind: 'not_operable', step: 'zip' });
+    expect(error!.message).toContain('More than one element');
+    expect(log).toEqual([]);
+    expect(
+      [...document.querySelectorAll<HTMLInputElement>('[data-agent=zip]')].map((e) => e.value),
+    ).toEqual(['', '']);
+  });
+
+  it('takes a marker on a wrapper and on its field as one', async () => {
+    const { call } = await setup();
+    const zip = element('zip');
+    const wrapper = document.createElement('label');
+    zip.replaceWith(wrapper);
+    wrapper.append(zip);
+    const button = element('next');
+    button.innerHTML = '<span data-agent="next">Next</span>';
+    expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
+  });
+
   it('runs one at a time, and stops when the agent cancels or the journey is turned off', async () => {
     const { call, publish } = await setup();
     element('cover').toggleAttribute('disabled', true);
