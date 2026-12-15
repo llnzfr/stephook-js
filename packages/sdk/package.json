@@ -15,6 +15,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./sign": {
+      "types": "./dist/sign.d.ts",
+      "default": "./dist/sign.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -30,6 +34,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/post-quantum": "0.8.0",
     "@stephook/protocol": "workspace:*"
   },
   "devDependencies": {

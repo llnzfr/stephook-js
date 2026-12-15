@@ -35,3 +35,27 @@ state and the final outcomes. There are no parallel or history states and no dep
   subscriber's error is reported, and the other subscribers and the run carry on.
 - **Snapshots.** `snapshot()` is plain JSON; `restore()` continues a run of the same machine (same
   format and journey hash), its timer with the time it had left.
+
+## Settings
+
+`src/settings` fetches the settings file and decides whether to apply it. It is internal until the
+SDK shell wires it in: `createSettingsClient(options)`, then `get`, `subscribe`, `source`,
+`version` and `refresh` on the client, and `isStopped(settings, journeyId)`.
+
+- **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in
+  code. `refresh()` fetches the file in the background, with 3 seconds to arrive. `source` says
+  which is in use: `stephook` (a fetched file), `saved` or `defaults`.
+- **Two signatures.** A file carries an ES256 and an ML-DSA-65 signature over its exact bytes, and
+  both must verify against a key the SDK knows. The code that checks them is a separate chunk,
+  loaded when a file arrives. ML-DSA-65 uses the browser's own WebCrypto, or else
+  `@noble/post-quantum` in a second chunk.
+- **Rejected files change nothing.** A bad signature, an unknown key or algorithm, another site or
+  environment, a wrong shape or a version lower than one already applied is reported once through
+  `onRejected`, and the settings in use stay.
+- **No site key, no request.** Without a `siteKey` or a `settingsUrl` nothing is fetched or read.
+- **Self-hosted.** A file at `settingsUrl` is plain JSON, unless `publicKeys` is given: then it must
+  be signed with them. `@stephook/sdk/sign` makes the keys (`createSettingsKeys`) and signs a file
+  (`signSettings`), on Node 24.7 or later.
+
+StepHook's own public keys are not in the SDK yet, so a file from StepHook is rejected as
+`unknown_key` for now.
