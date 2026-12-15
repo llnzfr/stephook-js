@@ -5,7 +5,7 @@ The open-source packages for StepHook. Nothing is released yet.
 | Package                                   | What it is                                            |
 | ----------------------------------------- | ----------------------------------------------------- |
 | [`@stephook/protocol`](packages/protocol) | The journey format: types, JSON Schema and validator. |
-| [`@stephook/sdk`](packages/sdk)           | The runtime. For now, the statechart interpreter.     |
+| [`@stephook/sdk`](packages/sdk)           | The runtime: `init`, the statechart and settings.     |
 
 ## Working here
 

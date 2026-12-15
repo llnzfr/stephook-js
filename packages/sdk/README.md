@@ -1,7 +1,53 @@
 # @stephook/sdk
 
-The StepHook runtime: it follows journeys on the page, whoever acts. Pre-release: nothing here is
-public API yet. The SDK shell (`init`, the observer, the drivers, settings) comes next.
+The StepHook runtime: it follows journeys on the page, whoever acts. Pre-release: names may change
+before 1.0.
+
+```ts
+import { stephook } from '@stephook/sdk';
+import getQuote from './journeys/get-quote';
+
+stephook.on('event', (event) => console.log(event.type, event));
+stephook.init({ siteKey: 'sk_live_abc123', journeys: [getQuote] });
+```
+
+The observer and the WebMCP driver are not built yet, so a journey is registered, and settings apply
+to it, but nothing follows it or offers it to agents.
+
+- **`init(options)`** starts the SDK. Only the first call counts. Options: `journeys`, `siteKey`,
+  `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
+  `publicKeys` if you sign them, and `debug`. Without a `siteKey` or a `settingsUrl` the SDK makes no network request.
+- **`register(journey)`** adds a journey, before or after `init`, and returns a function that
+  removes it. Ids are unique: the first journey with an id stays.
+- **`on(type, handler)`** subscribes to one type of event, or to all of them with `event`, and
+  returns a function that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
+- **Events** so far: `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
+  with a `reason`, when a settings file fails a check.
+- **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors.
+
+On a server, `init` does nothing.
+
+## How it fits together
+
+`src/seams.ts` has the interfaces. All of it is internal.
+
+- **The observer** is attached to every journey. It starts runs with `startRun()` and is the only
+  one that sends them events.
+- **A driver** is attached to the journeys whose `expose` lists it, and loads as its own chunk the
+  first time one does. It gets a read-only view of the run and acts on the page, where the observer
+  sees it.
+- **The resolver** is the only way to read a lever. A text comes from the visit's variant, then
+  settings, then the journey. Whether a confirmation is required comes from settings, then the
+  journey.
+- **Tool names** come from settings, then the journey's id with `_` for `-`. When two running
+  journeys have the same name, the one registered first keeps its tool. The other is reported as an
+  `sdk_error` and is observed without a tool until the names differ.
+- **Settings** can stop the site (`paused`) or a journey (`enabled: false`). A stopped journey is
+  detached from its drivers, then the observer, and its run stops. It is attached again when
+  settings allow it.
+- **Never breaks the page.** Each call into a part or a handler is caught and reported as an
+  `sdk_error` event, once per error, and once per handler that throws. The event's `error` is
+  whatever was thrown: check it before you send it anywhere.
 
 ## The statechart interpreter
 
@@ -38,8 +84,8 @@ state and the final outcomes. There are no parallel or history states and no dep
 
 ## Settings
 
-`src/settings` fetches the settings file and decides whether to apply it. It is internal until the
-SDK shell wires it in: `createSettingsClient(options)`, then `get`, `subscribe`, `source`,
+`src/settings` fetches the settings file and decides whether to apply it. It is internal, and
+`init` starts it: `createSettingsClient(options)`, then `get`, `subscribe`, `source`,
 `version` and `refresh` on the client, and `isStopped(settings, journeyId)`.
 
 - **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in

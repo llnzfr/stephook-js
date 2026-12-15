@@ -1,0 +1,417 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { StephookEvent } from '../src/events';
+import { createSettingsClient } from '../src/settings';
+import { createSettingsKeys, signSettings } from '../src/settings/sign';
+import { createStephook } from '../src/shell';
+import type { Parts } from '../src/seams';
+import { fakes, file, quote, settle } from './fakes';
+
+const claim = { ...quote, id: 'file-claim' };
+const observedOnly = { ...quote, id: 'observed-only', expose: [] };
+const siteKey = 'sk_test';
+
+/** A shell with every part faked, and the events it emitted. */
+function setup(...[saved]: Parameters<typeof fakes>) {
+  const all = fakes(saved);
+  const stephook = createStephook(all.parts);
+  const events: StephookEvent[] = [];
+  stephook.on('event', (event) => events.push(event));
+  return { ...all, stephook, events };
+}
+
+afterEach(() => void vi.restoreAllMocks());
+
+describe('init and register', () => {
+  it('attaches each journey to the observer and to the drivers it exposes', async () => {
+    const { stephook, observed, driven } = setup();
+    stephook.init({ journeys: [quote, claim, observedOnly] });
+    await settle();
+    expect([...observed.keys()]).toEqual(['get-quote', 'file-claim', 'observed-only']);
+    expect([...driven.keys()]).toEqual(['get-quote', 'file-claim']);
+  });
+
+  it('registers and removes a journey after init, drivers first', async () => {
+    const { stephook, log } = setup();
+    stephook.init();
+    const remove = stephook.register(quote);
+    await settle();
+    remove();
+    remove();
+    expect(log).toEqual([
+      'observer+get-quote',
+      'webmcp+get-quote',
+      'webmcp-get-quote',
+      'observer-get-quote',
+    ]);
+  });
+
+  it('holds a journey registered before init until init', async () => {
+    const { stephook, observed } = setup();
+    stephook.register(quote);
+    stephook.register(claim)();
+    expect(observed.size).toBe(0);
+    stephook.init();
+    expect([...observed.keys()]).toEqual(['get-quote']);
+  });
+
+  it('ignores a second init, with a warning in debug mode', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { stephook, observed } = setup();
+    stephook.init({ debug: true });
+    stephook.init({ journeys: [quote] });
+    expect(observed.size).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the first of two journeys with one id, and reports the second', () => {
+    const { stephook, observed, events } = setup();
+    stephook.init({ journeys: [quote] });
+    const removeSecond = stephook.register(quote);
+    expect(events).toMatchObject([{ type: 'sdk_error', during: 'register' }]);
+    removeSecond();
+    expect(observed.has('get-quote')).toBe(true);
+  });
+
+  it('does not attach a driver that loads after the journey was removed', async () => {
+    const { stephook, driven } = setup();
+    stephook.init();
+    stephook.register(quote)();
+    const again = stephook.register(claim);
+    await settle();
+    expect([...driven.keys()]).toEqual(['file-claim']);
+    again();
+  });
+
+  it('loads a driver once, and only when a journey exposes it', async () => {
+    const { parts, driver } = fakes();
+    const webmcp = vi.fn(() => Promise.resolve(driver));
+    const stephook = createStephook({ ...parts, drivers: { webmcp } });
+    stephook.init({ journeys: [observedOnly] });
+    await settle();
+    expect(webmcp).not.toHaveBeenCalled();
+    stephook.register(quote);
+    stephook.register(claim);
+    await settle();
+    expect(webmcp).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing where there is no page', () => {
+    const { parts, observed } = fakes();
+    createStephook({ ...parts, hasPage: () => false }).init({ journeys: [quote] });
+    expect(observed.size).toBe(0);
+  });
+});
+
+describe('debug mode', () => {
+  it('skips a journey that is not valid, and says why', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { stephook, observed, events } = setup();
+    const bad = { ...quote, id: 'bad', intent: 'nonsense' as never };
+    stephook.init({ debug: true, journeys: [bad, quote] });
+    await vi.waitFor(() => expect(observed.has('get-quote')).toBe(true));
+    expect([...observed.keys()]).toEqual(['get-quote']);
+    expect(events).toMatchObject([{ type: 'sdk_error', during: 'validate', journeyId: 'bad' }]);
+    expect(String(events[0]!.error)).toContain('$.intent');
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('settings', () => {
+  const stopped = file({ 'get-quote': { enabled: false } });
+
+  it('detaches a journey that settings stop, and attaches it again', async () => {
+    const { stephook, observed, driven, publish } = setup();
+    stephook.init({ siteKey, journeys: [quote, claim] });
+    await settle();
+    publish(stopped);
+    expect([...observed.keys()]).toEqual(['file-claim']);
+    expect([...driven.keys()]).toEqual(['file-claim']);
+    publish(file({}, { paused: true }));
+    expect(observed.size + driven.size).toBe(0);
+    publish(file());
+    await settle();
+    expect(observed.size).toBe(2);
+    expect(driven.size).toBe(2);
+  });
+
+  it('never attaches a journey the saved copy stops', async () => {
+    const { stephook, log } = setup(stopped);
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    expect(log).toEqual([]);
+  });
+
+  it('uses the saved copy, then a fresh file, then the text in code', async () => {
+    const key = 'get-quote.description';
+    const text = (value: string) => file({ 'get-quote': { text: { [key]: value } } });
+    const { stephook, observed, driven, publish } = setup(text('Saved'));
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    const changed = vi.fn();
+    driven.get('get-quote')!.subscribe(changed);
+    const both = () => [observed, driven].map((each) => each.get('get-quote')!.resolve(key).value);
+
+    expect(both()).toEqual(['Saved', 'Saved']);
+    publish(text('Fresh'));
+    expect(both()).toEqual(['Fresh', 'Fresh']);
+    expect(changed).toHaveBeenCalledTimes(1);
+    publish(undefined);
+    expect(both()).toEqual(['Get a quote', 'Get a quote']);
+  });
+
+  it('gives the client its options, and none without a site key or a settings URL', () => {
+    const { parts } = fakes();
+    const createSettings = vi.fn(parts.createSettings);
+    createStephook({ ...parts, createSettings }).init({ journeys: [quote] });
+    expect(createSettings).not.toHaveBeenCalled();
+    createStephook({ ...parts, createSettings }).init({ settingsUrl: '/settings.json' });
+    createStephook({ ...parts, createSettings }).init({ siteKey, environment: 'staging' });
+    expect(createSettings.mock.calls).toMatchObject([
+      [{ settingsUrl: '/settings.json' }],
+      [{ environment: 'staging', siteKey }],
+    ]);
+  });
+});
+
+describe('the real settings client', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  /** Starts a shell on a file that `fetch` returns, signed by the keys of `signer`. */
+  async function start(signer: 'ours' | 'other') {
+    const keys = { ours: await createSettingsKeys('a'), other: await createSettingsKeys('a') };
+    const text = JSON.stringify(file({ 'get-quote': { enabled: false } }));
+    const signed = JSON.stringify(await signSettings(text, keys[signer].signingKeys));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(signed)),
+    );
+    const { parts, observed } = fakes();
+    const stephook = createStephook({ ...parts, createSettings: createSettingsClient });
+    const events: StephookEvent[] = [];
+    stephook.on('event', (event) => events.push(event));
+    stephook.init({
+      settingsUrl: 'https://shop.example/settings.json',
+      publicKeys: keys.ours.publicKeys,
+      journeys: [quote],
+    });
+    expect(observed.has('get-quote')).toBe(true);
+    return { observed, events };
+  }
+
+  it('stops a journey when a fetched file says so', async () => {
+    const { observed, events } = await start('ours');
+    await vi.waitFor(() => expect(observed.has('get-quote')).toBe(false));
+    expect(events).toEqual([]);
+  });
+
+  it('reports a file it rejects, and changes nothing', async () => {
+    const { observed, events } = await start('other');
+    await vi.waitFor(() =>
+      expect(events).toMatchObject([{ type: 'settings_rejected', reason: 'bad_signature' }]),
+    );
+    expect(observed.has('get-quote')).toBe(true);
+  });
+});
+
+describe('tool names', () => {
+  const named = (names: Record<string, string>) =>
+    file(Object.fromEntries(Object.entries(names).map(([id, toolName]) => [id, { toolName }])));
+  const clash = named({ 'file-claim': 'get_quote' });
+
+  it('reach the driver, and a new name attaches it again', async () => {
+    const { stephook, log, names, publish } = setup();
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    publish(named({ 'get-quote': 'quote_me' }));
+    await settle();
+    expect(names).toEqual(['get_quote', 'quote_me']);
+    expect(log.filter((line) => line.startsWith('observer'))).toEqual(['observer+get-quote']);
+  });
+
+  it('two journeys can not share: the first keeps its tool, the second is only observed', async () => {
+    const { stephook, observed, driven, events, publish } = setup(clash);
+    stephook.init({ siteKey, journeys: [quote, claim] });
+    await settle();
+    expect([...driven.keys()]).toEqual(['get-quote']);
+    expect(observed.size).toBe(2);
+    publish(clash);
+    expect(events).toMatchObject([
+      { type: 'sdk_error', during: 'toolName', journeyId: 'file-claim' },
+    ]);
+    expect(String(events[0]!.error)).toContain('"get_quote"');
+  });
+
+  it('are checked again when a fresh file brings a clash, and when it goes', async () => {
+    const { stephook, driven, events, publish } = setup();
+    stephook.init({ siteKey, journeys: [quote, claim] });
+    await settle();
+    expect(driven.size).toBe(2);
+    publish(clash);
+    expect([...driven.keys()]).toEqual(['get-quote']);
+    expect(events).toHaveLength(1);
+    publish(file());
+    await settle();
+    expect(driven.get('file-claim')!.toolName).toBe('file_claim');
+  });
+
+  it('are free again when the journey that had one is removed or stopped', async () => {
+    const { stephook, driven, publish } = setup(clash);
+    stephook.init({ siteKey });
+    const remove = stephook.register(quote);
+    stephook.register(claim);
+    await settle();
+    remove();
+    await settle();
+    expect([...driven.keys()]).toEqual(['file-claim']);
+    stephook.register(quote);
+    publish(file({ 'file-claim': { toolName: 'get_quote', enabled: false } }));
+    await settle();
+    expect([...driven.keys()]).toEqual(['get-quote']);
+  });
+
+  it('can be swapped: each is given up before it is taken', async () => {
+    const { stephook, log, driven, events, publish } = setup();
+    stephook.init({ siteKey, journeys: [quote, claim] });
+    await settle();
+    log.length = 0;
+    publish(named({ 'get-quote': 'file_claim', 'file-claim': 'get_quote' }));
+    await settle();
+    expect(log).toEqual([
+      'webmcp-get-quote',
+      'webmcp-file-claim',
+      'webmcp+get-quote',
+      'webmcp+file-claim',
+    ]);
+    expect(driven.get('get-quote')!.toolName).toBe('file_claim');
+    expect(events).toEqual([]);
+  });
+
+  it('do not matter for a journey that no driver offers', async () => {
+    const { stephook, driven, events } = setup(named({ 'observed-only': 'get_quote' }));
+    stephook.init({ siteKey, journeys: [observedOnly, quote] });
+    await settle();
+    expect([...driven.keys()]).toEqual(['get-quote']);
+    expect(events).toEqual([]);
+  });
+});
+
+describe('runs', () => {
+  it('gives the observer the run and the driver a view that cannot change it', async () => {
+    const { stephook, observed, driven } = setup();
+    stephook.init({ journeys: [quote] });
+    await settle();
+    const driver = driven.get('get-quote')!;
+    const changed = vi.fn();
+    driver.subscribe(changed);
+    expect(driver.run()).toBeUndefined();
+
+    const run = observed.get('get-quote')!.startRun()!;
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(driver.run()).not.toHaveProperty('send');
+    run.send({ type: 'done' });
+    expect(driver.run()!.snapshot().value).toBe('share');
+  });
+
+  it('stops a run when the next one starts, and when the journey is detached', () => {
+    const { stephook, observed, runs } = setup();
+    stephook.init();
+    const remove = stephook.register(quote);
+    const context = observed.get('get-quote')!;
+    context.startRun();
+    context.startRun();
+    expect(runs.map((run) => run.snapshot().status)).toEqual(['stopped', 'active']);
+    remove();
+    expect(runs[1]!.snapshot().status).toBe('stopped');
+    expect(context.startRun()).toBeUndefined();
+  });
+});
+
+describe('events', () => {
+  it('reach handlers of their type and of `event` until they unsubscribe', () => {
+    const { stephook, observed, events } = setup();
+    const typed = vi.fn();
+    const off = stephook.on('step', typed);
+    stephook.init({ journeys: [quote] });
+    const { emit } = observed.get('get-quote')!;
+    emit({ type: 'step', step: 'zip' });
+    emit({ type: 'other' });
+    off();
+    emit({ type: 'step', step: 'share' });
+    expect(typed).toHaveBeenCalledTimes(1);
+    expect(events).toMatchObject([
+      { type: 'step', journeyId: 'get-quote', step: 'zip', at: expect.any(Number) },
+      { type: 'other' },
+      { type: 'step', step: 'share' },
+    ]);
+  });
+});
+
+describe('an error never reaches the page', () => {
+  const boom = () => {
+    throw new Error('boom');
+  };
+
+  /** Starts a shell with one part broken, and returns what `sdk_error`s named. */
+  async function during(broken: (parts: Parts) => Partial<Parts>, startRun = false) {
+    const { parts, observed, publish } = fakes();
+    const stephook = createStephook({ ...parts, ...broken(parts) });
+    const errors: string[] = [];
+    stephook.on('sdk_error', (event) => errors.push(event.during));
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    if (startRun) observed.get('get-quote')!.startRun();
+    publish(file({}, { paused: true }));
+    return errors;
+  }
+
+  it('from the observer', async () => {
+    expect(await during(() => ({ observer: { attach: boom, detach: boom } }))).toEqual([
+      'observer.attach',
+      'observer.detach',
+    ]);
+  });
+
+  it('from a driver', async () => {
+    const driver = { name: 'webmcp' as const, attach: boom, detach: boom };
+    expect(await during(() => ({ drivers: { webmcp: async () => driver } }))).toEqual([
+      'webmcp.attach',
+      'webmcp.detach',
+    ]);
+  });
+
+  it('from a driver that does not load', async () => {
+    expect(
+      await during(() => ({ drivers: { webmcp: () => Promise.reject(new Error('offline')) } })),
+    ).toEqual(['webmcp.load']);
+  });
+
+  it('from the engine', async () => {
+    expect(
+      await during(({ engine }) => ({ engine: { ...engine, createMachine: boom } }), true),
+    ).toEqual(['engine.createMachine']);
+  });
+
+  it('from the settings client', async () => {
+    expect(await during(() => ({ createSettings: boom }))).toEqual(['settings']);
+  });
+
+  it('from a handler, which is reported once and keeps its events', () => {
+    const { stephook, observed, events } = setup();
+    const broken = vi.fn(boom);
+    stephook.on('event', broken);
+    stephook.init({ journeys: [quote] });
+    const { emit } = observed.get('get-quote')!;
+    emit({ type: 'step' });
+    emit({ type: 'step' });
+    expect(events.filter(({ type }) => type === 'sdk_error')).toMatchObject([{ during: 'on' }]);
+    expect(events.filter(({ type }) => type === 'step')).toHaveLength(2);
+    // Two steps and its own error.
+    expect(broken).toHaveBeenCalledTimes(3);
+  });
+
+  it('from a journey that is not one', () => {
+    const { stephook, observed } = setup();
+    stephook.init({ journeys: [null as never, { id: 'broken' } as never, quote] });
+    expect([...observed.keys()]).toEqual(['get-quote']);
+  });
+});
