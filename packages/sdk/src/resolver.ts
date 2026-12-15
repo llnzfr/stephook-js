@@ -1,4 +1,11 @@
-import { listKeys, stepId, walkSteps, type JourneyData, type Settings } from '@stephook/protocol';
+import {
+  listKeys,
+  stepId,
+  toolNameOf,
+  walkSteps,
+  type JourneyData,
+  type Settings,
+} from '@stephook/protocol';
 import { isStopped } from './settings';
 
 /** A value, and the layer it came from, for events. */
@@ -11,7 +18,7 @@ export interface Resolver {
   /** An agent-facing text: the visit's variant, then settings, then the journey's own. */
   resolve(key: string): Resolved<string | undefined>;
   confirmRequired(stepId: string): Resolved<boolean>;
-  /** What agents call the journey's tool by: settings, then the id with `_` for `-`. */
+  /** What agents call the journey's tool by: settings, then the journey's own, then its id with `_` for `-`. */
   toolName(): Resolved<string>;
   /** Whether settings stop the journey, or the whole site. */
   stopped(): boolean;
@@ -52,7 +59,7 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
     toolName() {
       const set = settings()?.toolName;
       if (set !== undefined) return { value: set, source: 'settings' };
-      return { value: journey.id.replaceAll('-', '_'), source: 'default' };
+      return { value: toolNameOf(journey), source: 'default' };
     },
     stopped: () => isStopped(layers.settings(), journey.id),
   };

@@ -27,7 +27,7 @@ export interface InitOptions {
   settingsUrl?: string;
   /** The keys that sign the file at `settingsUrl`. Without them it need not be signed. */
   publicKeys?: readonly SettingsPublicKey[];
-  /** For development: checks each journey before it runs, and logs errors to the console. */
+  /** For development: checks each journey before it runs, and logs errors and warnings to the console. */
   debug?: boolean;
 }
 
@@ -258,6 +258,9 @@ export function createStephook(parts: Parts): Stephook {
       if (!result.ok) {
         const why = result.errors.map(({ path, message }) => `${path}: ${message}`).join('\n');
         throw new Error(`The journey "${id}" is not valid, so it does not run.\n${why}`);
+      }
+      for (const { message } of result.warnings) {
+        console.warn(`[stephook] The journey "${id}": ${message}`);
       }
     } catch (error) {
       report('validate', error, id);

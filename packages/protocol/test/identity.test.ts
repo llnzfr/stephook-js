@@ -73,7 +73,7 @@ describe('toolName', () => {
     (toolName) => {
       expect(check({ toolName })).toEqual({
         ok: false,
-        errors: [{ path: '$.toolName', message: expect.stringMatching(/letters, digits and/) }],
+        errors: [{ path: '$.toolName', message: expect.stringMatching(/letters, numbers and/) }],
       });
     },
   );

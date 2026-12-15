@@ -47,7 +47,7 @@
           },
           "toolName": {
             "type": "string",
-            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
             "description": "The name agents call the journey's tool by."
           },
           "text": {

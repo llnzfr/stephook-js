@@ -1,13 +1,11 @@
 import { z } from 'zod';
+import { toolNamePattern } from '../identity';
 import { listKeys } from '../keys';
 import type { Journey } from '../journey';
 import type { Settings } from '../settings';
 import { stepId, walkSteps } from '../walk';
 import type { ValidationError } from './rules';
 import { journeySchema, keyedText, NAME, registry, toPublished } from './schema';
-
-/** An identifier, not a label: a title is free text and never becomes one. */
-const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 export const SETTINGS_SCHEMA_ID = 'https://stephook.com/schemas/settings/v0.json';
 
@@ -30,7 +28,7 @@ export const settingsSchema = z.strictObject({
       z.strictObject({
         enabled: described(z.boolean(), 'false stops the journey.').optional(),
         toolName: described(
-          z.string().regex(TOOL_NAME),
+          z.string().regex(toolNamePattern),
           "The name agents call the journey's tool by.",
         ).optional(),
         text: described(

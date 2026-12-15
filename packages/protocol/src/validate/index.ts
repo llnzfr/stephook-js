@@ -69,7 +69,7 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
   }
   if (field === 'match') return say('Use { path, exists? } or { path, equals }.');
   if (base === '$' && field === 'toolName') {
-    return say('Use up to 64 letters, digits and underscores, starting with a letter.');
+    return say('Use up to 64 letters, numbers and underscores, starting with a letter.');
   }
   if (issue.code === 'invalid_format') {
     return say(

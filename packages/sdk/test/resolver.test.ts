@@ -46,8 +46,11 @@ describe('the resolver', () => {
     expect(resolver().confirmRequired('missing').value).toBe(true);
   });
 
-  it('names the tool from settings, then from the id', () => {
+  it('names the tool from settings, then from the journey, then from its id', () => {
     expect(resolver().toolName()).toEqual({ value: 'get_quote', source: 'default' });
+    const layers = { settings: () => undefined, variant: () => undefined };
+    const own = createResolver({ ...journey, title: 'Get a price', toolName: 'price_me' }, layers);
+    expect(own.toolName()).toEqual({ value: 'price_me', source: 'default' });
     const named = file({ 'get-quote': { toolName: 'quote_me' } });
     expect(resolver(named).toolName()).toEqual({ value: 'quote_me', source: 'settings' });
   });

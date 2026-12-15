@@ -23,7 +23,7 @@ to it, but nothing follows it or offers it to agents.
   returns a function that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
 - **Events** so far: `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
   with a `reason`, when a settings file fails a check.
-- **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors.
+- **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors and warnings.
 
 On a server, `init` does nothing.
 
