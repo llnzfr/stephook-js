@@ -35,7 +35,8 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9-]{1,62}$"
+        "pattern": "^[a-z][a-z0-9-]{1,62}$",
+        "description": "Never changes once published."
       },
       "additionalProperties": {
         "type": "object",
@@ -43,6 +44,11 @@
           "enabled": {
             "type": "boolean",
             "description": "false stops the journey."
+          },
+          "toolName": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "description": "The name agents call the journey's tool by."
           },
           "text": {
             "type": "object",

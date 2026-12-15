@@ -20,9 +20,10 @@ const text = (key: string, value: unknown) =>
 
 const full = settings({
   enabled: true,
+  toolName: 'buy_policy',
   text: {
     'buy-policy.description': 'Buy this policy',
-    'buy-policy.title': 'buy_policy',
+    'buy-policy.title': 'Buy the policy',
     'buy-policy.checkout-email.title': 'Email address',
     'buy-policy.checkout-confirm-accurate.text': 'Ask the person to check the details.',
   },
@@ -94,10 +95,27 @@ describe('validateSettings', () => {
     ]);
   });
 
-  it("keeps a journey's title fit for a tool name", () => {
-    expect(validateSettings(text('buy-policy.title', 'Buy.policy_v-2')).ok).toBe(true);
-    expect(validateSettings(text('buy-policy.title', 'Buy the policy')).ok).toBe(false);
+  it('takes any text as a title', () => {
+    expect(validateSettings(text('buy-policy.title', 'Buy the policy, from $20!')).ok).toBe(true);
   });
+
+  it.each(['buy_policy', 'buyPolicy2', 'a'.repeat(64)])('takes %s as a tool name', (toolName) => {
+    expect(validateSettings(settings({ toolName })).ok).toBe(true);
+    expect(matches(settings({ toolName }))).toBe(true);
+  });
+
+  it.each(['', 'Buy the policy', 'buy-policy', 'buy.policy', '2buy', '_buy', 'a'.repeat(65)])(
+    'refuses "%s" as a tool name',
+    (toolName) => {
+      expect(validateSettings(settings({ toolName })).errors).toEqual([
+        {
+          path: '$.journeys.buy-policy.toolName',
+          message: 'Use up to 64 letters, numbers and underscores, starting with a letter.',
+        },
+      ]);
+      expect(matches(settings({ toolName }))).toBe(false);
+    },
+  );
 
   it('warns about what the given journeys lack, and only then', () => {
     const file = settings(

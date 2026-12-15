@@ -25,6 +25,7 @@ export function isSettings(value: unknown): value is Settings {
       (journey) =>
         isObject(journey) &&
         isFlag(journey.enabled) &&
+        (journey.toolName === undefined || typeof journey.toolName === 'string') &&
         isMap(journey.text, (text) => typeof text === 'string') &&
         isMap(journey.confirm, (confirm) => isObject(confirm) && isFlag(confirm.required)),
     )

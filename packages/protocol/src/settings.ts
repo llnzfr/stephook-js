@@ -18,6 +18,8 @@ export interface Settings {
 export interface JourneySettings {
   /** `false` stops the journey. */
   enabled?: boolean;
+  /** The name agents call the journey's tool by. Letters, digits and underscores. */
+  toolName?: string;
   /** Replaces the text in code, by the keys `listKeys` gives. */
   text?: Record<string, string>;
   /** By step id: whether the person must confirm. */

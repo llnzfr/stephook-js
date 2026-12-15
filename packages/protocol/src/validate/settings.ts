@@ -4,7 +4,10 @@ import type { Journey } from '../journey';
 import type { Settings } from '../settings';
 import { stepId, walkSteps } from '../walk';
 import type { ValidationError } from './rules';
-import { JOURNEY_ID, keyedText, NAME, registry, toPublished } from './schema';
+import { journeySchema, keyedText, NAME, registry, toPublished } from './schema';
+
+/** An identifier, not a label: a title is free text and never becomes one. */
+const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 export const SETTINGS_SCHEMA_ID = 'https://stephook.com/schemas/settings/v0.json';
 
@@ -23,9 +26,13 @@ export const settingsSchema = z.strictObject({
   paused: described(z.boolean(), 'Stops every journey on the site.').optional(),
   journeys: described(
     z.record(
-      z.string().regex(JOURNEY_ID),
+      journeySchema.shape.id,
       z.strictObject({
         enabled: described(z.boolean(), 'false stops the journey.').optional(),
+        toolName: described(
+          z.string().regex(TOOL_NAME),
+          "The name agents call the journey's tool by.",
+        ).optional(),
         text: described(
           z.record(z.string(), keyedText),
           'Replaces the text in code, by key.',
@@ -51,8 +58,6 @@ export interface SettingsValidation {
   warnings: ValidationError[];
 }
 
-const TOOL_NAME = /^[A-Za-z0-9_.-]*$/;
-
 const at = (path: readonly PropertyKey[]) =>
   path.reduce<string>((out, key) => {
     const part = String(key);
@@ -67,6 +72,12 @@ function explain(issue: z.core.$ZodIssue): ValidationError {
   if (issue.code === 'invalid_key') {
     return { path, message: 'Use lowercase letters, numbers and hyphens, starting with a letter.' };
   }
+  if (issue.path.length === 3 && issue.path[2] === 'toolName') {
+    return {
+      path,
+      message: 'Use up to 64 letters, numbers and underscores, starting with a letter.',
+    };
+  }
   if (issue.path.at(-1) === 'version') return { path, message: 'Use a positive whole number.' };
   if (issue.path.length === 4 && issue.path[2] === 'text') {
     return { path, message: 'Use a string of text.' };
@@ -74,19 +85,10 @@ function explain(issue: z.core.$ZodIssue): ValidationError {
   return { path, message: `${issue.message}.` };
 }
 
-/** What is wrong with one text, going by what its key names. */
-function checkText(journey: string, key: string, text: string): string[] {
-  const field = key.slice(key.lastIndexOf('.') + 1);
-  const limit = field === 'title' ? 64 : field === 'text' ? 280 : 1024;
-  const problems: string[] = [];
-  if (text.length > limit) {
-    problems.push(`Use at most ${limit} characters, not ${text.length}.`);
-  }
-  // A journey's title can become its tool's name. An argument's title is only a label.
-  if (key === `${journey}.title` && !TOOL_NAME.test(text)) {
-    problems.push('Use letters, numbers, "_", "." and "-" only: a title can become a tool name.');
-  }
-  return problems;
+/** The most characters a text may have, going by what its key names. */
+function limitOf(key: string): number {
+  if (key.endsWith('.title')) return 64;
+  return key.endsWith('.text') ? 280 : 1024;
 }
 
 /**
@@ -108,9 +110,12 @@ export function validateSettings(
   for (const [id, settings] of Object.entries((result.data as Settings).journeys)) {
     const texts = Object.entries(settings.text ?? {});
     for (const [key, text] of texts) {
-      for (const message of checkText(id, key, text)) {
-        errors.push({ path: at(['journeys', id, 'text', key]), message });
-      }
+      const limit = limitOf(key);
+      if (text.length <= limit) continue;
+      errors.push({
+        path: at(['journeys', id, 'text', key]),
+        message: `Use at most ${limit} characters, not ${text.length}.`,
+      });
     }
     if (!known) continue;
 

@@ -142,6 +142,7 @@ open, so a site can host its own. `Settings` is its type and `settings.v0.json` 
   "journeys": {
     "get-quote": {
       "enabled": true,
+      "toolName": "get_quote",
       "text": { "get-quote.description": "Get a car insurance quote in about two minutes" },
       "confirm": { "share-details": { "required": true } }
     }
@@ -154,8 +155,8 @@ journey, `enabled: false` stops one, and `version` only goes up.
 
 `validateSettings(value, { journeys })` returns `{ ok, errors, warnings }`. A text over its limit is
 an error: 64 characters for a title, 280 for the text of a `confirm` or `takeOver`, 1,024 for a
-description. A journey's title can become a tool name, so in settings it takes only letters,
-numbers, `_`, `.` and `-`. An id or key the given journeys don't have is a warning, because their
+description. A title is free text. `toolName` is the name agents call the tool by: up to 64 letters,
+numbers and underscores, starting with a letter. An id or key the given journeys don't have is a warning, because their
 code may not be deployed yet.
 
 A hosted file is served as `SignedSettings`: the file's exact bytes in base64url, and its
