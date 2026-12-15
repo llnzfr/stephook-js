@@ -425,3 +425,34 @@ describe('an error never reaches the page', () => {
     expect([...observed.keys()]).toEqual(['get-quote']);
   });
 });
+
+describe('who is acting', () => {
+  it("tells every journey's observer about a driver's action, only while it happens", async () => {
+    const { stephook, observed, driven } = setup();
+    stephook.init({ journeys: [quote, claim] });
+    await settle();
+    const actors = () => [...observed.values()].map((context) => context.actor());
+    let during: unknown;
+    driven.get('get-quote')!.act(() => void (during = actors()));
+    expect(during).toEqual(['webmcp', 'webmcp']);
+    expect(actors()).toEqual([undefined, undefined]);
+    expect(() =>
+      driven.get('get-quote')!.act(() => {
+        throw new Error('covered');
+      }),
+    ).toThrow('covered');
+    expect(actors()).toEqual([undefined, undefined]);
+  });
+
+  it("tells a journey's own observer that an agent waits for its results", async () => {
+    const { stephook, observed, driven } = setup();
+    stephook.init({ journeys: [quote, claim] });
+    await settle();
+    const end = driven.get('get-quote')!.startCall();
+    expect(observed.get('get-quote')!.caller()).toBe('webmcp');
+    expect(observed.get('file-claim')!.caller()).toBeUndefined();
+    end();
+    end();
+    expect(observed.get('get-quote')!.caller()).toBeUndefined();
+  });
+});
