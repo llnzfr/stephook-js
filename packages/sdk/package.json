@@ -34,10 +34,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@stephook/protocol": "workspace:*"
+    "@stephook/protocol": "workspace:*",
+    "@w3c/webmcp-polyfill": "0.2.2"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
+    "jsdom": "^31.3.0",
     "rolldown": "1.5.0",
     "tsdown": "^0.23.10",
     "typescript": "catalog:",

@@ -1,0 +1,344 @@
+// @vitest-environment jsdom
+import { defineJourney, type Journey } from '@stephook/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createDriver } from '../src/drivers/driver';
+import { createMachine, type JourneyEngine, type Run } from '../src/engine';
+import type { StephookEvent } from '../src/events';
+import type { Parts } from '../src/seams';
+import { createStephook } from '../src/shell';
+import { fakeConnection, pageObserver } from './drivers.fakes';
+import { fakeSettings, file, settle } from './fakes';
+
+const journey = defineJourney({
+  id: 'get-quote',
+  intent: 'check.quote',
+  title: 'Get a quote',
+  description: 'Get a car insurance quote',
+  goal: { start: { marker: 'form' }, done: { marker: 'price' } },
+  steps: [
+    { fill: 'zip', schema: { type: 'string', pattern: '^\\d{5}$', description: 'ZIP code' } },
+    { fill: 'dob', schema: { type: 'string', format: 'date', description: 'Date of birth' } },
+    { choose: 'cover', schema: { type: 'string', title: 'Cover' } },
+    { choose: 'history-claims', schema: { type: 'string', enum: ['none', 'some'] } },
+    { fill: 'roadside', schema: { type: 'boolean' }, optional: true },
+    { click: 'next' },
+    { read: 'price', schema: { type: 'number', description: 'Dollars a month' } },
+  ],
+});
+
+const page = `
+  <form data-agent="form">
+    <input data-agent="zip" maxlength="5">
+    <input data-agent="dob" type="date" aria-errormessage="dob-error">
+    <p id="dob-error"></p>
+    <select data-agent="cover">
+      <option value="">Choose one</option>
+      <option value="std">Standard</option>
+      <option value="full">Full cover</option>
+    </select>
+    <fieldset data-agent="history-claims">
+      <label><input type="radio" name="claims" value="none">None</label>
+      <label><input type="radio" name="claims" value="some">Some</label>
+    </fieldset>
+    <input data-agent="roadside" type="checkbox">
+    <button data-agent="next">Next</button>
+  </form>`;
+
+const args = { zip: '94103', dob: '1990-04-12', cover: 'std', 'history-claims': 'none' };
+
+const element = <T extends HTMLElement = HTMLInputElement>(marker: string) =>
+  document.querySelector<T>(`[data-agent="${marker}"]`)!;
+
+/** The site: it refuses a date of birth in the future, and shows a price once the form is right. */
+function openSite(meetGoal: () => void) {
+  document.body.innerHTML = page;
+  element('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const dob = element('dob');
+    const isFuture = dob.value > '2020';
+    dob.setAttribute('aria-invalid', String(isFuture));
+    document.getElementById('dob-error')!.textContent = isFuture ? 'Enter a past date.' : '';
+    if (isFuture) return;
+    document.body.innerHTML = '<output data-agent="price">89</output>';
+    setTimeout(meetGoal, 40);
+  });
+}
+
+const stops: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  vi.restoreAllMocks();
+});
+
+async function setup(
+  the: Journey = journey,
+  { saved, observed = true }: { saved?: ReturnType<typeof file>; observed?: boolean } = {},
+) {
+  const { connection, tools, call } = fakeConnection();
+  const { observer, log, meetGoal } = pageObserver();
+  const { client, publish } = fakeSettings(saved);
+  const runs: Run[] = [];
+  const engine: JourneyEngine = {
+    createMachine(...given) {
+      const run = createMachine(...given);
+      runs.push(run);
+      return run;
+    },
+  };
+  const driver = createDriver('webmcp', connection, { ready: 300, react: 300, start: 100 });
+  const parts: Parts = {
+    engine,
+    ...(observed && { observer }),
+    drivers: { webmcp: () => Promise.resolve(driver) },
+    createSettings: () => client,
+  };
+  openSite(meetGoal);
+  const stephook = createStephook(parts);
+  const events: StephookEvent[] = [];
+  stephook.on('event', (event) => events.push(event));
+  stephook.init({ siteKey: 'sk_test' });
+  const remove = stephook.register(the);
+  stops.push(remove);
+  await settle();
+  return { tools, call, log, events, runs, publish, remove, meetGoal };
+}
+
+describe('the tool', () => {
+  it('has a name, and describes itself and every argument and result', async () => {
+    const { tools, events } = await setup();
+    const { tool } = tools.get('get_quote')!;
+    expect(tool).toMatchObject({
+      title: 'Get a quote',
+      description: 'Get a car insurance quote',
+      consequential: false,
+      inputSchema: {
+        type: 'object',
+        required: ['zip', 'dob', 'cover', 'history-claims'],
+        properties: {
+          zip: { description: 'ZIP code' },
+          cover: { title: 'Cover', description: 'Cover' },
+          'history-claims': { description: 'history claims', enum: ['none', 'some'] },
+        },
+      },
+      outputSchema: {
+        properties: {
+          results: { properties: { price: { type: 'number', description: 'Dollars a month' } } },
+        },
+      },
+    });
+    expect(events).toMatchObject([{ type: 'tool_registered', toolName: 'get_quote' }]);
+  });
+
+  it('is offered again, with no second tool, when settings change its words', async () => {
+    const { tools, publish, events } = await setup();
+    publish(file({ 'get-quote': { text: { 'get-quote.zip.description': 'Where you park' } } }));
+    await settle();
+    expect([...tools.keys()]).toEqual(['get_quote']);
+    expect(tools.get('get_quote')!.tool.inputSchema).toMatchObject({
+      properties: { zip: { description: 'Where you park' } },
+    });
+    publish(file({ 'get-quote': { text: { 'get-quote.zip.description': 'Where you park' } } }));
+    await settle();
+    expect(events.filter(({ type }) => type === 'tool_registered')).toHaveLength(2);
+  });
+
+  it('goes when the journey is turned off or removed', async () => {
+    const { tools, publish, remove } = await setup();
+    publish(file({ 'get-quote': { enabled: false } }));
+    expect(tools.size).toBe(0);
+    publish(file());
+    await settle();
+    expect(tools.size).toBe(1);
+    remove();
+    expect(tools.size).toBe(0);
+  });
+
+  it('says why it could not be offered', async () => {
+    const { connection } = fakeConnection();
+    const refusing = {
+      ...connection,
+      register: async () => ({ ok: false as const, reason: 'insecure_context' as const }),
+    };
+    const events: unknown[] = [];
+    createDriver('webmcp', refusing).attach(journey as never, {
+      resolve: () => ({ value: undefined, source: 'default' }),
+      confirmRequired: () => ({ value: true, source: 'default' }),
+      emit: (event) => events.push(event),
+      subscribe: () => () => {},
+      toolName: 'get_quote',
+      run: () => undefined,
+      act: (action) => action(),
+      startCall: () => () => {},
+    });
+    await settle();
+    expect(events).toMatchObject([{ type: 'tool_unavailable', reason: 'insecure_context' }]);
+  });
+});
+
+describe('a call', () => {
+  it('performs each step on the page and returns what it read', async () => {
+    const { call, log, events, runs } = await setup();
+    const result = await call('get_quote', args);
+    expect(result).toEqual({
+      status: 'succeeded',
+      results: { price: 89 },
+      report: { plan: 'standard' },
+    });
+    expect(log).toEqual([
+      'webmcp change zip',
+      'webmcp change dob',
+      'webmcp change cover',
+      'webmcp change history-claims',
+      'webmcp click next',
+    ]);
+    expect(runs).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ type: 'tool_call', status: 'succeeded' });
+  });
+
+  it("returns the site's message for a refused value, and completes when called with a better one", async () => {
+    const { call, runs, log, events } = await setup();
+    const refused = await call('get_quote', { ...args, dob: '2031-01-01' });
+    expect(refused).toMatchObject({
+      status: 'rejected',
+      error: { kind: 'rejected', step: 'next', argument: 'dob', message: 'Enter a past date.' },
+    });
+    expect(JSON.stringify(events)).not.toContain('Enter a past date.');
+    expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
+    expect(runs).toHaveLength(1);
+    // The second call touched only what it had to.
+    expect(log.slice(5)).toEqual(['webmcp click next']);
+  });
+
+  it('checks the arguments before it touches the page', async () => {
+    const { call, log } = await setup();
+    const kinds = [
+      { ...args, zip: 'abc' },
+      { ...args, zip: undefined },
+      { ...args, colour: 'red' },
+      { ...args, 'history-claims': 'lots' },
+      { ...args, roadside: 'perhaps' },
+      undefined,
+    ];
+    for (const input of kinds) {
+      expect(await call('get_quote', input)).toMatchObject({
+        status: 'not_run',
+        error: { kind: 'invalid_arguments' },
+      });
+    }
+    expect(log).toEqual([]);
+  });
+
+  it('says what the page offers when a value is not among it', async () => {
+    const { call } = await setup();
+    expect(await call('get_quote', { ...args, cover: 'gold' })).toMatchObject({
+      status: 'rejected',
+      error: {
+        argument: 'cover',
+        message: 'The page doesn\'t offer "gold". It offers: std, full.',
+      },
+    });
+    expect(await call('get_quote', { ...args, cover: 'full cover' })).toMatchObject({
+      status: 'succeeded',
+    });
+  });
+
+  it('waits for an element the page is still getting ready', async () => {
+    const { call } = await setup();
+    element('cover').toggleAttribute('disabled', true);
+    setTimeout(() => element('cover').toggleAttribute('disabled', false), 100);
+    expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
+  });
+
+  it.each([
+    ['not_operable', 'is disabled', () => element('cover').toggleAttribute('disabled', true)],
+    ['not_found', 'is not on the page', () => element('cover').remove()],
+  ])('ends with %s when an element stays out of reach', async (kind, why, spoil) => {
+    const { call } = await setup();
+    spoil();
+    const { status, error } = await call('get_quote', args);
+    expect(status).toBe('failed');
+    expect(error).toMatchObject({ kind, step: 'cover' });
+    expect(error!.message).toContain(why);
+  });
+
+  it('runs one at a time, and stops when the agent cancels or the journey is turned off', async () => {
+    const { call, publish } = await setup();
+    element('cover').toggleAttribute('disabled', true);
+    const agent = new AbortController();
+    const first = call('get_quote', args, agent.signal);
+    expect(await call('get_quote', args)).toMatchObject({ error: { kind: 'busy' } });
+    agent.abort();
+    expect(await first).toMatchObject({ status: 'not_run', error: { kind: 'cancelled' } });
+    const second = call('get_quote', args);
+    publish(file({}, { paused: true }));
+    expect(await second).toMatchObject({ error: { kind: 'cancelled' } });
+  });
+
+  it('says so on a page where the journey does not start', async () => {
+    const { call } = await setup();
+    document.body.innerHTML = '<h1>About us</h1>';
+    expect(await call('get_quote', args)).toMatchObject({ error: { kind: 'not_started' } });
+  });
+
+  it('goes on from where a person got to, and refuses to change a page that is gone', async () => {
+    const { call, log } = await setup();
+    const zip = element('zip');
+    zip.value = '10001';
+    zip.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    zip.remove();
+    expect(await call('get_quote', args)).toMatchObject({
+      status: 'not_run',
+      error: { kind: 'invalid_arguments', argument: 'zip' },
+    });
+    expect(await call('get_quote', { ...args, zip: undefined })).toMatchObject({
+      status: 'succeeded',
+    });
+    expect(log[0]).toBe('someone change zip');
+    expect(log[1]).toBe('webmcp change dob');
+  });
+
+  it('never writes the run: without an observer nothing moves', async () => {
+    const { call, runs } = await setup(journey, { observed: false });
+    expect(await call('get_quote', args)).toMatchObject({
+      status: 'failed',
+      error: { kind: 'unexpected', step: 'zip' },
+    });
+    expect(runs).toHaveLength(0);
+  });
+});
+
+describe('the person', () => {
+  const buying = defineJourney({
+    ...journey,
+    steps: [
+      { fill: 'zip', schema: { type: 'string', description: 'ZIP code' } },
+      { confirm: 'roadside', text: 'Ask the person to agree.' },
+      { takeOver: 'card', text: 'The person enters their card.' },
+    ],
+  });
+
+  it('confirms on the page: the tool stops there and never touches the control', async () => {
+    const { call, tools, runs } = await setup(buying);
+    expect(tools.get('get_quote')!.tool.consequential).toBe(true);
+    const asked = await call('get_quote', { zip: '94103' });
+    expect(asked.status).toBe('waiting_for_person');
+    expect(asked.message).toContain('Ask the person to agree.');
+    expect(element('roadside').checked).toBe(false);
+    expect(await call('get_quote', { zip: '94103' })).toMatchObject({
+      status: 'waiting_for_person',
+    });
+    runs[0]!.send({ type: 'approve', step: 'roadside' });
+    const over = await call('get_quote', { zip: '94103' });
+    expect(over.status).toBe('handed_over');
+    expect(over.message).toContain('The person enters their card.');
+  });
+
+  it('is not asked when settings turn the confirmation off', async () => {
+    const saved = file({ 'get-quote': { confirm: { roadside: { required: false } } } });
+    const { call, tools } = await setup(buying, { saved });
+    expect(tools.get('get_quote')!.tool.consequential).toBe(false);
+    expect(await call('get_quote', { zip: '94103' })).toMatchObject({ status: 'handed_over' });
+    expect(element('roadside').checked).toBe(false);
+  });
+});

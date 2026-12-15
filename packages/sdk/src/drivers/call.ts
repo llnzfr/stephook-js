@@ -1,0 +1,360 @@
+/**
+ * One call of a journey's tool: performs the steps on the page, at the pace of the run. The
+ * observer sees each action and moves the run. This reads the run's state and never writes it.
+ */
+import {
+  GOAL_STATE,
+  HANDOVER_STATE,
+  type ArgsSchema,
+  type JourneyData,
+  type MachineDefinition,
+  type MachineState,
+  type Outcome,
+  type StepErrorKind,
+} from '@stephook/protocol';
+import type { RunSnapshot, RunView } from '../engine';
+import type { DriverContext } from '../seams';
+import { checkArgs, type Args } from './args';
+import { Cancelled, Pacer } from './pacer';
+import {
+  choose,
+  click,
+  complaint,
+  fill,
+  find,
+  holds,
+  isShown,
+  NotAControl,
+  obstacle,
+  Refused,
+  type Obstacle,
+} from './page';
+import type { CallErrorKind, CallResult } from './tool';
+
+export interface Limits {
+  /** Milliseconds for a step's element to be usable. */
+  ready: number;
+  /** For the page to react to a step: a click may wait for the site's server. */
+  react: number;
+  /** For the page the journey starts on, and for a run to start there. */
+  start: number;
+}
+
+export const defaultLimits: Limits = { ready: 10_000, react: 30_000, start: 3_000 };
+
+/** What calls have put on the page during one run. */
+export interface Memory {
+  run?: RunView | undefined;
+  values: Args;
+}
+
+export interface Call {
+  journey: JourneyData;
+  machine: MachineDefinition;
+  schema: ArgsSchema;
+  context: DriverContext;
+  memory: Memory;
+  signal: AbortSignal;
+  limits: Limits;
+}
+
+const outcomeMessages: Partial<Record<Outcome, string>> = {
+  person_declined: 'The person declined on the page. Do not try again unless they ask.',
+  wrong_outcome: 'The steps were done, but the site did not confirm that the task succeeded.',
+  abandoned: 'The visit ended before the task did.',
+};
+
+const errorMessages: Record<StepErrorKind, string> = {
+  not_found: 'Something this step needs is not on the page.',
+  not_operable: 'Something this step needs is hidden, disabled or covered on the page.',
+  rejected: 'The site refused the value.',
+  timeout: 'The page took too long at this step.',
+  unexpected: 'The page did something this task does not expect.',
+};
+
+export const notRun = (kind: CallErrorKind, message: string): CallResult => ({
+  status: 'not_run',
+  error: { kind, message },
+});
+
+export async function performCall(call: Call, input: unknown): Promise<CallResult> {
+  const pacer = new Pacer(call.context, call.signal);
+  const end = call.context.startCall();
+  try {
+    return await new Performance(call, pacer).perform(input);
+  } catch (error) {
+    if (error instanceof Cancelled) return notRun('cancelled', 'The call was stopped.');
+    throw error;
+  } finally {
+    end();
+    pacer.stop();
+  }
+}
+
+class Performance {
+  constructor(
+    readonly call: Call,
+    readonly pacer: Pacer,
+  ) {}
+
+  async perform(input: unknown): Promise<CallResult> {
+    const { call, pacer } = this;
+    const { machine, memory, schema, context, limits } = call;
+
+    const resumed = pacer.active();
+    if (!resumed || memory.run !== pacer.run) memory.values = {};
+    memory.run = resumed && pacer.run;
+
+    // States are in the order of the journey's steps. A run at its goal is past every step.
+    const order = Object.keys(machine.states);
+    const at = order.indexOf(resumed?.value ?? machine.initial);
+    const checked = checkArgs(input, schema, (step) => order.indexOf(step) < at);
+    if ('error' in checked) return { status: 'not_run', error: checked.error };
+    const { args } = checked;
+
+    const stopped = resumed
+      ? await this.#revise(order.slice(0, at), args)
+      : await this.#waitForStart();
+    if (stopped) return stopped;
+
+    /** The run that had already ended when the call came. */
+    const before = resumed ? undefined : pacer.run;
+    /** The steps this call acted on, and `pacer.moves` just before the latest. */
+    const acted = new Set<string>();
+    let actedAt = Infinity;
+
+    for (;;) {
+      const run = pacer.run === before ? undefined : pacer.run;
+      if (run !== undefined) {
+        if (memory.run !== undefined && memory.run !== run) {
+          return this.#failed('unexpected', 'The task was started again on the page.');
+        }
+        memory.run = run;
+      }
+      const snapshot = run?.snapshot();
+      if (snapshot && snapshot.status !== 'active') return this.#finished(snapshot);
+      const current = snapshot?.value ?? machine.initial;
+
+      if (snapshot?.context.rejected && pacer.moves > actedAt) {
+        return this.#rejected(current, snapshot.context.rejected.message);
+      }
+      if (current === HANDOVER_STATE) return this.#handedOver(snapshot?.context.handedOver ?? '');
+
+      const step = this.#nextToDo(current, args);
+      const state = machine.states[step] as MachineState;
+      const kind = state.type === 'step' ? state.kind : undefined;
+      if (kind === 'takeOver') return this.#handedOver(step);
+      if (kind === 'confirm') {
+        return this.#result({
+          status: 'waiting_for_person',
+          message: `${this.#text(step)} Only the person can do this, on the page. Once they have, call ${context.toolName} again with the same arguments.`,
+        });
+      }
+
+      const { moves } = pacer;
+      if (state.type === 'step' && isAction(kind) && !acted.has(step)) {
+        const value = args[step];
+        if (kind !== 'click' && value === undefined) {
+          return this.#result({
+            status: 'rejected',
+            error: {
+              kind: 'invalid_arguments',
+              step,
+              argument: step,
+              message: `The page asks for "${step}". Call again with it.`,
+            },
+          });
+        }
+        const blocked = await this.#usable(state.marker!, Math.min(limits.ready, state.timeout));
+        // The run moved while the page was getting ready: a person may be helping. Look again.
+        if (pacer.moves !== moves) continue;
+        if (blocked) return this.#failed(blocked.kind, blocked.message, step);
+        acted.add(step);
+        actedAt = moves;
+        const refused = this.#act(step, value);
+        if (refused) return refused;
+        // The observer needs a moment to start a run. Without one, nothing follows this call.
+        const followed = snapshot ?? (await pacer.until(limits.start, moves));
+        if (!followed) return this.#failed('unexpected', errorMessages.unexpected, step);
+        continue;
+      }
+
+      // Wait for the observer to see the action through, or for the page to show the next thing. A
+      // state's own timeout ends the run, which says more, so give it a moment to.
+      const limit = acted.has(step) ? limits.react : (state as { timeout: number }).timeout + 500;
+      if (!(await pacer.until(limit, moves))) {
+        return this.#failed(
+          'timeout',
+          acted.has(step) ? 'The page did not react to this step.' : errorMessages.timeout,
+          step,
+        );
+      }
+    }
+  }
+
+  /** Follows the steps this call leaves out: an optional value not given, a confirmation turned off. */
+  #nextToDo(from: string, args: Args): string {
+    const { machine, context } = this.call;
+    for (let step = from; ;) {
+      const state = machine.states[step]!;
+      if (state.type !== 'step') return step;
+      const isSkipped =
+        state.kind === 'confirm'
+          ? !context.confirmRequired(step).value
+          : state.kind !== 'read' && state.optional === true && args[step] === undefined;
+      if (!isSkipped) return step;
+      step = state.on?.approve ?? state.on?.done ?? GOAL_STATE;
+    }
+  }
+
+  /** A run starts at the first step's element, or by itself when the first step is one to wait at. */
+  async #waitForStart(): Promise<CallResult | undefined> {
+    const { machine, journey, limits } = this.call;
+    const first = machine.states[machine.initial]!;
+    const isHere =
+      first.type === 'step' && isAction(first.kind)
+        ? () => isShown(journey.goal.start.marker) || isShown(first.marker!)
+        : () => this.pacer.active() !== undefined;
+    if (await this.pacer.until(limits.start, this.pacer.moves, isHere)) return undefined;
+    return notRun(
+      'not_started',
+      'This task starts on another page of this site. Open that page, then call again.',
+    );
+  }
+
+  /**
+   * Brings the fields of earlier steps in line with the arguments, so a call can correct what the
+   * site refused. A field on a page the run has left can't be changed, and the agent is told.
+   */
+  async #revise(earlier: string[], args: Args): Promise<CallResult | undefined> {
+    const { machine, memory, limits, schema } = this.call;
+    for (const step of earlier) {
+      const value = args[step];
+      const marker = (machine.states[step] as { marker?: string }).marker;
+      if (value === undefined || marker === undefined) continue;
+      if (!isShown(marker)) {
+        const isKnown = Object.hasOwn(memory.values, step);
+        if (isKnown && String(memory.values[step]) === String(value)) continue;
+        // A step in a branch the run didn't take was never answered, so its value changes nothing.
+        if (!isKnown && !schema.required.includes(step)) continue;
+        return this.#result({
+          status: 'not_run',
+          error: {
+            kind: 'invalid_arguments',
+            argument: step,
+            message: `"${step}" was already answered on an earlier page${isKnown ? ` as "${String(memory.values[step])}"` : ''}. Leave it as it was, or go back to that page first.`,
+          },
+        });
+      }
+      if (holds(find(marker)!, value)) continue;
+      const blocked = await this.#usable(marker, limits.ready);
+      if (blocked) return this.#failed(blocked.kind, blocked.message, step);
+      const refused = this.#act(step, value);
+      if (refused) return refused;
+      // Another field may load its options from this one.
+      await this.pacer.until(100, Infinity, () => false);
+    }
+    return undefined;
+  }
+
+  /** Waits until a person could use the element. Returns what is still in the way. */
+  async #usable(marker: string, ms: number): Promise<Obstacle | undefined> {
+    let blocked: Obstacle | undefined;
+    await this.pacer.until(ms, undefined, () => (blocked = obstacle(marker)) === undefined);
+    return blocked;
+  }
+
+  /** Performs one step. Returns a result only if the control could not take it. */
+  #act(step: string, value: unknown): CallResult | undefined {
+    const { machine, context, memory } = this.call;
+    const { kind, marker } = machine.states[step] as { kind: string; marker: string };
+    const element = find(marker)!;
+    let failure: unknown;
+    context.act(() => {
+      try {
+        if (kind === 'click') click(element);
+        else if (kind === 'choose') choose(element, value);
+        else fill(element, value);
+      } catch (error) {
+        failure = error;
+      }
+    });
+    if (failure instanceof Refused) return this.#rejected(step, failure.message);
+    if (failure instanceof NotAControl) {
+      return this.#failed(
+        'not_operable',
+        `The element marked "${marker}" ${failure.message}.`,
+        step,
+      );
+    }
+    if (failure !== undefined) throw failure;
+    if (kind !== 'click') memory.values[step] = value;
+    return undefined;
+  }
+
+  #text(step: string): string {
+    const { context, journey } = this.call;
+    return context.resolve(`${journey.id}.${step}.text`).value ?? '';
+  }
+
+  /** Adds what the run has read so far. */
+  #result(result: CallResult): CallResult {
+    const { results = {}, report } = this.call.memory.run?.snapshot().context ?? {};
+    return {
+      ...result,
+      ...(Object.keys(results).length > 0 && { results }),
+      ...(report && { report }),
+    };
+  }
+
+  #failed(kind: StepErrorKind, message: string, step?: string): CallResult {
+    return this.#result({
+      status: 'failed',
+      error: { kind, ...(step !== undefined && { step }), message },
+    });
+  }
+
+  #handedOver(step: string): CallResult {
+    return this.#result({
+      status: 'handed_over',
+      message: `${this.#text(step)} The person finishes this on the page.`,
+    });
+  }
+
+  /** The site refused a value. Says which arguments, as the page marks them. */
+  #rejected(step: string, message: string): CallResult {
+    const { machine, schema } = this.call;
+    const fields = Object.keys(schema.properties).flatMap((argument) => {
+      const { marker } = machine.states[argument] as { marker: string };
+      const text = complaint(marker);
+      return text === undefined ? [] : [{ argument, message: text || errorMessages.rejected }];
+    });
+    const argument = Object.hasOwn(schema.properties, step) ? step : fields[0]?.argument;
+    return this.#result({
+      status: 'rejected',
+      message: 'Call again with every argument, the refused ones corrected.',
+      error: {
+        kind: 'rejected',
+        step,
+        ...(argument !== undefined && { argument }),
+        message: message || fields[0]?.message || errorMessages.rejected,
+      },
+      ...(fields.length > 1 && { fields }),
+    });
+  }
+
+  #finished({ status, value, context }: RunSnapshot): CallResult {
+    if (status === 'stopped') return this.#failed('unexpected', 'The task was stopped.');
+    const outcome = value as Outcome;
+    if (outcome === 'failed') {
+      const kind = context.error?.kind ?? 'unexpected';
+      return this.#failed(kind, errorMessages[kind], context.step);
+    }
+    if (outcome === 'handed_over') return this.#handedOver(context.handedOver ?? '');
+    const message = outcomeMessages[outcome];
+    return this.#result({ status: outcome, ...(message !== undefined && { message }) });
+  }
+}
+
+const isAction = (kind: string | undefined) =>
+  kind === 'fill' || kind === 'choose' || kind === 'click';
