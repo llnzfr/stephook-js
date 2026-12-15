@@ -29,6 +29,21 @@ const commit = (message) => {
   return git('rev-parse', 'HEAD');
 };
 
+const DEPENDABOT = 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>';
+
+// The shape of a real Dependabot message, which has a YAML block before its trailers.
+const DEPENDABOT_MESSAGE = `Bump zod from 4.0.0 to 4.0.1
+
+Bumps [zod](https://github.com/colinhacks/zod) from 4.0.0 to 4.0.1.
+
+---
+updated-dependencies:
+- dependency-name: zod
+  dependency-type: direct:production
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>`;
+
 const subjects = (base) => unsignedCommits(base, 'HEAD', repo).map((c) => c.subject);
 
 describe('unsignedCommits', () => {
@@ -55,6 +70,21 @@ describe('unsignedCommits', () => {
   it('reports a sign-off from somebody else', () => {
     commit('borrowed\n\nSigned-off-by: Bo <bo@example.com>');
     expect(subjects(base)).toEqual(['borrowed']);
+  });
+
+  it("accepts Dependabot's own sign-off", () => {
+    git('commit', '--allow-empty', `--author=${DEPENDABOT}`, '-m', DEPENDABOT_MESSAGE);
+    expect(subjects(base)).toEqual([]);
+  });
+
+  it("reports Dependabot's sign-off on somebody else's commit", () => {
+    commit(DEPENDABOT_MESSAGE);
+    expect(subjects(base)).toEqual(['Bump zod from 4.0.0 to 4.0.1']);
+  });
+
+  it('reports a Dependabot commit with no sign-off', () => {
+    git('commit', '--allow-empty', `--author=${DEPENDABOT}`, '-m', 'unsigned bump');
+    expect(subjects(base)).toEqual(['unsigned bump']);
   });
 
   it('checks every commit, not only the last', () => {
