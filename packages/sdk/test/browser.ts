@@ -1,0 +1,114 @@
+/** Runs the SDK in real Chromium: what the observer reads (events, layout, names) needs a browser. */
+import { defineJourney, type Journey } from '@stephook/protocol';
+import { chromium, type Browser, type Page } from 'playwright';
+import { build } from 'rolldown';
+import type { StephookEvent } from '../src/events';
+
+const ORIGIN = 'https://shop.example';
+const source = (path: string) =>
+  JSON.stringify(new URL(`../src/${path}`, import.meta.url).pathname);
+
+/** The SDK as `src/index.ts` puts it together, with a driver the test plays. */
+const entry = `
+  import { engine } from ${source('engine/index.ts')};
+  import { createObserver } from ${source('observer/index.ts')};
+  import { createStephook } from ${source('shell.ts')};
+  window.events = [];
+  window.start = (journey) => {
+    const driver = { name: 'webmcp', attach: (_, context) => (window.driver = context), detach() {} };
+    const stephook = createStephook({
+      engine,
+      observer: createObserver(),
+      drivers: { webmcp: async () => driver },
+      createSettings() {},
+    });
+    stephook.on('event', ({ at, journeyId, journeyVersion, runId, ...event }) =>
+      window.events.push({ ...event, ...(event.error && { error: String(event.error) }) }));
+    stephook.init();
+    window.stop = stephook.register(journey);
+  };
+`;
+
+let browser: Browser | undefined;
+let script: string | undefined;
+
+export async function launch() {
+  const { output } = await build({
+    input: 'page',
+    plugins: [
+      {
+        name: 'page',
+        resolveId: (id) => (id === 'page' ? id : null),
+        load: (id) => (id === 'page' ? entry : null),
+      },
+    ],
+    write: false,
+    output: { format: 'iife', codeSplitting: false },
+  });
+  script = output[0].code;
+  browser = await chromium.launch();
+}
+
+export const close = () => browser?.close();
+
+export type Recorded = Omit<StephookEvent, 'at'>;
+
+/** A page with this body, the journey attached. */
+export async function open(
+  body: string,
+  journey: Parameters<typeof defineJourney>[0],
+  { clock = false } = {},
+) {
+  const page: Page = await browser!.newPage({ viewport: { width: 800, height: 600 } });
+  if (clock) await page.clock.install();
+  await page.route(`${ORIGIN}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<!doctype html><body>${body}</body>` }),
+  );
+  await page.goto(`${ORIGIN}/`);
+  await page.addScriptTag({ content: script! });
+  await page.evaluate((each) => (window as unknown as Shop).start(each), journey as never);
+
+  const events = () => page.evaluate(() => (window as unknown as Shop).events);
+  const until = async (type: string) => {
+    await page.waitForFunction(
+      (wanted) => (window as unknown as Shop).events.some((event) => event.type === wanted),
+      type,
+      { timeout: 5000 },
+    );
+    return events();
+  };
+  return {
+    page,
+    events,
+    until,
+    /** Each step event as `step status`, then the outcome. */
+    async story() {
+      return (await events()).flatMap((event) => {
+        if (event.type === 'step') return [`${event.step} ${event.status}`];
+        if (event.type === 'run_ended') return [`= ${event.outcome}`];
+        return event.type === 'sdk_error' ? [`! ${event.error}`] : [];
+      });
+    },
+    /** The run's current state, as a driver sees it. */
+    run: () =>
+      page.evaluate(() => (window as unknown as Shop).driver.run()?.snapshot()) as Promise<
+        { value: string; context: Record<string, unknown> } | undefined
+      >,
+    /** Runs script on the page as the driver, tagged. */
+    act: (body: string) =>
+      page.evaluate((code) => {
+        (window as unknown as Shop).driver.act(() => void new Function(code)());
+      }, body),
+  };
+}
+
+interface Shop {
+  start(journey: Journey): void;
+  stop(): void;
+  events: Recorded[];
+  driver: {
+    run(): { snapshot(): unknown } | undefined;
+    act(action: () => void): void;
+    startCall(): () => void;
+  };
+}

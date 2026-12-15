@@ -29,6 +29,8 @@ export interface ObserverContext extends JourneyContext {
   actor(): Driver | undefined;
   /** The driver with a call in progress on this journey, which gets the `read` values. */
   caller(): Driver | undefined;
+  /** Reports an error of the observer's own, such as one in a DOM listener. */
+  report(error: unknown): void;
 }
 
 export interface DriverContext extends JourneyContext {
@@ -58,7 +60,7 @@ export interface AgentDriver {
 /** The modules a shell runs with. */
 export interface Parts {
   engine: JourneyEngine;
-  /** Not built yet. Without one, journeys are attached to their drivers only. */
+  /** Without one, journeys are attached to their drivers only. */
   observer?: Observer;
   /** Each is loaded the first time a journey needs it, as its own chunk. */
   drivers: Partial<Record<Driver, () => Promise<AgentDriver>>>;

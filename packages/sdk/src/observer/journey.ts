@@ -1,0 +1,594 @@
+/** Follows one journey: starts its runs, and turns what happens on the page into step events. */
+import {
+  compileJourney,
+  type Driver,
+  type JourneyData,
+  type StepEvent,
+  type StepState,
+} from '@stephook/protocol';
+import type { Run, RunSnapshot } from '../engine';
+import type { ObserverContext } from '../seams';
+import {
+  answersField,
+  boxOf,
+  find,
+  hasValue,
+  isButton,
+  isMarkerVisible,
+  isOptionOf,
+  isUsable,
+  isVisible,
+  rejectionOf,
+  textOf,
+  within,
+  withMarker,
+} from './dom';
+import type { Page } from './page';
+import { watchResponses, type GoalEvent } from './responses';
+
+/** After an input, how long the page gets to react before it is judged. */
+const SETTLE = 50;
+/** How often a run looks at the page when nothing on it changes. */
+const POLL = 500;
+/** How long an element may be missing or unusable before the step fails. */
+const PATIENCE = 10_000;
+/** A step fails with its own error this long before its timeout, which would say only `timeout`. */
+const MARGIN = 250;
+/** How long a click may take to show its effect, and a goal waits for the steps that only look. */
+const HOLD = 2_000;
+/** How long a step nobody has to do waits for someone to do it, when no action comes after it. */
+const LINGER = 1_000;
+/** With no input for this long, at a step that is ready for it, the run is abandoned. */
+const IDLE = 300_000;
+
+/** Who did something, as far as the page can tell. */
+interface Act {
+  actor?: Driver | undefined;
+  /** The browser's own word that it was real input, not a script's. */
+  trusted: boolean;
+}
+
+interface Click extends Act {
+  /** The click step it is for. The run may still be at a field before it. */
+  step: string;
+  url: string;
+  at: number;
+}
+
+interface Answer extends Act {
+  verdict?: 'approve' | 'decline';
+}
+
+/** What is known about the step the run is at. */
+interface Visit {
+  step: string;
+  since: number;
+  /** Its element has been usable. */
+  seen: boolean;
+  /** Since when the element has been missing or unusable. */
+  badSince?: number | undefined;
+  /** The next step's element was already there. */
+  nextWasVisible: boolean;
+  rejected?: { cause: object; message: string };
+}
+
+type Status = 'done' | 'skipped' | 'rejected' | 'approved' | 'declined';
+
+const isField = ({ kind }: StepState) => kind === 'fill' || kind === 'choose';
+const isPassive = ({ kind }: StepState) =>
+  kind === 'waitFor' || kind === 'read' || kind === 'branch' || kind === 'takeOver';
+
+/** `randomUUID` is only there on a secure page. */
+const uuid = () =>
+  crypto.randomUUID?.() ??
+  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (digit) =>
+    (
+      Number(digit) ^
+      (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(digit) / 4)))
+    ).toString(16),
+  );
+
+export function observeJourney(
+  journey: JourneyData,
+  context: ObserverContext,
+  page: Page,
+): () => void {
+  const machine = compileJourney(journey);
+  const { goal } = journey;
+  const steps = new Map<string, StepState>();
+  for (const [id, state] of Object.entries(machine.states)) {
+    if (state.type === 'step') steps.set(id, state);
+  }
+  const markers = [
+    ...new Set(
+      [...steps.values()].flatMap(({ marker, cases }) => [
+        marker,
+        ...(cases ?? []).map((each) => each.marker),
+      ]),
+    ),
+  ].filter((marker) => marker !== undefined);
+  const initial = steps.get(machine.initial)!;
+  /** Nobody can start the journey by doing its first step, so it starts by itself. */
+  const startsAlone = isPassive(initial) || initial.kind === 'confirm';
+
+  let run: Run | undefined;
+  let runId = '';
+  let visit: Visit | undefined;
+  let click: Click | undefined;
+  /** The fields and confirmations answered in this run, by marker, in whatever order. */
+  let answers = new Map<string, Answer>();
+  /**
+   * The field being typed in. Leaving it, or acting on another, finishes its answer: a field that
+   * reformats what is typed often gets no `change`.
+   */
+  let typing: { element: Element; act: Act } | undefined;
+  let held: { event: GoalEvent; at: number } | undefined;
+  /** The goal's marker shows from before, so it says nothing about this run. */
+  let goalWasVisible = false;
+  let startWasVisible = false;
+  let lastInput = 0;
+  let settlesAt = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let unwatch: (() => void) | undefined;
+
+  /** The step after one, when only one can follow. `undefined` for the goal. */
+  const after = (id: string) => {
+    const { on } = steps.get(id)!;
+    const next = on?.approve ?? on?.done;
+    return next !== undefined && steps.has(next) ? next : undefined;
+  };
+
+  /** Whether the step may be left undone. */
+  const isFree = (id: string) => {
+    const state = steps.get(id)!;
+    return state.kind === 'confirm' ? !context.confirmRequired(id).value : state.optional === true;
+  };
+
+  /** The steps from `id` on, in order, up to a branch or the end. */
+  function* path(id: string): Generator<[id: string, state: StepState]> {
+    for (let each: string | undefined = id; each !== undefined; each = after(each)) {
+      const state = steps.get(each);
+      if (state === undefined) return;
+      yield [each, state];
+      if (state.kind === 'branch' || state.kind === 'takeOver') return;
+    }
+  }
+
+  const emit = (type: string, fields: Record<string, unknown>) =>
+    context.emit({ type, journeyVersion: machine.hash, runId, ...fields });
+
+  const send = (event: StepEvent, status?: Status, act?: Act) => {
+    if (status !== undefined) {
+      const { step } = event as { step: string };
+      emit('step', {
+        step,
+        status,
+        // The kind only: the site's message can quote what the person typed.
+        ...(status === 'rejected' && { errorKind: 'rejected' }),
+        ...(act && { trusted: act.trusted }),
+        ...(act?.actor && { actor: act.actor }),
+      });
+    }
+    run!.send(
+      act?.actor && 'step' in event ? ({ ...event, actor: act.actor } as StepEvent) : event,
+    );
+  };
+
+  const ended = ({ value, context: { step, error, handedOver, actor } }: RunSnapshot) => {
+    clearTimeout(timer);
+    run = visit = click = held = undefined;
+    emit('run_ended', {
+      outcome: value,
+      ...(step !== undefined && { step }),
+      ...(error && {
+        errorKind: error.kind,
+        ...(error.marker !== undefined && { marker: error.marker }),
+      }),
+      ...(handedOver !== undefined && { handedOver }),
+      ...(actor && { actor }),
+    });
+    startWasVisible = isMarkerVisible(goal.start.marker);
+    watch();
+  };
+
+  const begin = () => {
+    const started = context.startRun();
+    if (started === undefined) return;
+    run = started;
+    runId = uuid();
+    visit = click = held = undefined;
+    answers = new Map();
+    typing = undefined;
+    goalWasVisible = goal.done.marker !== undefined && isMarkerVisible(goal.done.marker);
+    lastInput = Date.now();
+    started.subscribe((snapshot) => {
+      if (run !== started) return;
+      if (snapshot.status === 'done') ended(snapshot);
+      else soon(0);
+    });
+    emit('run_started', {});
+    watch();
+    soon(0);
+  };
+
+  /** Judges the fields that the run is past or at for a message from the site. */
+  const refusal = () => {
+    for (const state of steps.values()) {
+      if (!isField(state)) continue;
+      const element = find(state.marker!);
+      const message = element && isVisible(element) ? rejectionOf(element) : undefined;
+      if (message !== undefined) return message;
+    }
+    return undefined;
+  };
+
+  /** Whether the page went on after the click: it left, or took the clicked element away. */
+  const movedOn = ({ step, url }: Click) =>
+    location.href !== url || !isMarkerVisible(steps.get(step)!.marker!);
+
+  /** Whether something was done that comes after the step, so the step was passed over. */
+  const passedBy = (id: string): Act | undefined => {
+    for (const [later, { kind, marker }] of path(id)) {
+      if (later === id) continue;
+      if (click?.step === later) return click;
+      const answer = marker !== undefined && answers.get(marker);
+      if (answer && (kind === 'confirm' || isFree(id))) return answer;
+      // A field that must be answered, and isn't, is where the run goes next.
+      if (kind === 'click' && isMarkerVisible(marker!)) return undefined;
+    }
+    return undefined;
+  };
+
+  /** Whether no one has to act for the run to go on from the step after this one. */
+  const nextLooks = (id: string) => {
+    const next = after(id);
+    return next === undefined || isPassive(steps.get(next)!);
+  };
+
+  const nextIsUsable = (id: string) => {
+    const next = after(id);
+    const marker = next === undefined ? undefined : steps.get(next)!.marker;
+    const element = marker === undefined ? undefined : find(marker);
+    return element !== undefined && isUsable(element);
+  };
+
+  const reject = (step: string, cause: Act, message: string) => {
+    visit!.rejected = { cause, message };
+    // The page refused: an error response to the same input is not the end of the run.
+    held = undefined;
+    send({ type: 'error', kind: 'rejected', step, message }, 'rejected', cause);
+  };
+
+  /** How long until a step whose element isn't usable has to say why. */
+  const timeLeft = (timeout: number) =>
+    run!.snapshot().enteredAt + timeout - Math.min(MARGIN, timeout / 4) - Date.now();
+
+  /** Keeps the step's timer from running out while the step waits for someone, not for the page. */
+  const hold = (timeout: number) => {
+    const snapshot = run!.snapshot();
+    if (Date.now() - snapshot.enteredAt < timeout / 4) return;
+    run!.restore({ ...snapshot, enteredAt: Date.now() });
+  };
+
+  /** Fails the step when its element has been missing or unusable for too long. */
+  const checkElement = (id: string, state: StepState, here: Visit) => {
+    const now = Date.now();
+    const element = find(state.marker!);
+    const visible = element !== undefined && isVisible(element);
+    const usable = visible && (state.kind === 'read' || isUsable(element));
+    // Back at an earlier page of the journey, or at a later part of it: they are still at it.
+    const elsewhere = here.seen && !visible && markers.some(isMarkerVisible);
+    if (usable || elsewhere) {
+      here.seen ||= usable;
+      here.badSince = undefined;
+      if (state.kind === 'read' || state.kind === 'confirm') return;
+      if (now - Math.max(lastInput, here.since) > IDLE) send({ type: 'abandon' });
+      else hold(state.timeout);
+      return;
+    }
+    here.badSince ??= now;
+    const patience = state.kind === 'read' ? Infinity : PATIENCE;
+    const waited = now - Math.max(here.badSince, lastInput);
+    if (waited < patience && timeLeft(state.timeout) > 0) return;
+    const kind = element !== undefined ? 'not_operable' : here.seen ? 'unexpected' : 'not_found';
+    send({ type: 'error', kind, step: id });
+  };
+
+  /** Sends what the page shows about the step. Returns whether it sent anything. */
+  const judge = (id: string, state: StepState, here: Visit): boolean => {
+    const now = Date.now();
+    const marker = state.marker;
+
+    switch (state.kind) {
+      case 'takeOver':
+        send({ type: 'done', step: id }, 'done');
+        return true;
+      case 'branch': {
+        const visible = state.cases!.map((each) => each.marker).filter(isMarkerVisible);
+        if (visible.length === 0) return false;
+        send({ type: 'seen', step: id, markers: visible }, 'done');
+        return true;
+      }
+      case 'waitFor':
+      case 'read': {
+        const element = find(marker!);
+        if (element && isVisible(element)) {
+          // The value is for the agent that asked. Without one it is not read at all.
+          const value = state.kind === 'read' && context.caller() !== undefined;
+          send({ type: 'done', step: id, ...(value && { value: textOf(element) }) }, 'done');
+          return true;
+        }
+        if (state.kind === 'read') checkElement(id, state, here);
+        return false;
+      }
+    }
+
+    if (now < settlesAt) return false;
+    const element = find(marker!);
+    const answer = answers.get(marker!);
+    const passed = passedBy(id);
+    const lingered = isFree(id) && nextLooks(id) && now - Math.max(lastInput, here.since) > LINGER;
+
+    if (state.kind === 'confirm') {
+      if (answer?.verdict) {
+        answers.delete(marker!);
+        const { verdict } = answer;
+        send({ type: verdict, step: id }, verdict === 'approve' ? 'approved' : 'declined', answer);
+        return true;
+      }
+      if (isFree(id) && (passed || lingered)) {
+        send({ type: 'approve', step: id }, 'skipped');
+        return true;
+      }
+    } else if (state.kind === 'click') {
+      const clicked = click?.step === id ? click : undefined;
+      if (clicked && movedOn(clicked)) {
+        click = undefined;
+        send({ type: 'done', step: id }, 'done', clicked);
+        return true;
+      }
+      if (clicked) {
+        const message = refusal();
+        if (message !== undefined) {
+          if (here.rejected?.cause === clicked) return false;
+          reject(id, clicked, message);
+          return true;
+        }
+        const waited = held !== undefined || now - clicked.at > HOLD;
+        if (nextIsUsable(id) || (nextLooks(id) && (waited || nextShows(id)))) {
+          click = undefined;
+          send({ type: 'done', step: id }, 'done', clicked);
+          return true;
+        }
+        return false;
+      }
+      // The page went on without the button, such as by a key of its own.
+      if (!here.nextWasVisible && nextIsUsable(id)) {
+        send({ type: 'done', step: id }, 'done');
+        return true;
+      }
+    } else {
+      const cause = answer ?? passed;
+      const message = cause && element && isVisible(element) ? rejectionOf(element) : undefined;
+      if (cause && message !== undefined) {
+        const before = here.rejected;
+        if (before?.cause === cause) return false;
+        // The same message after a new answer: many pages only look again at the next submit.
+        if (before?.message !== message) {
+          click = undefined;
+          reject(id, cause, message);
+          return true;
+        }
+      }
+      if (answer) {
+        answers.delete(marker!);
+        send({ type: 'done', step: id }, 'done', answer);
+        return true;
+      }
+      if (passed) {
+        const full = element !== undefined && hasValue(element);
+        if (full || isFree(id) || (click !== undefined && movedOn(click))) {
+          send({ type: 'done', step: id }, isFree(id) ? 'skipped' : 'done', passed);
+          return true;
+        }
+      } else if (lingered) {
+        send({ type: 'done', step: id }, 'skipped');
+        return true;
+      }
+    }
+    checkElement(id, state, here);
+    return false;
+  };
+
+  /** Whether the thing the next step looks for already shows. */
+  const nextShows = (id: string) => {
+    const next = after(id);
+    if (next === undefined) return false;
+    const { marker, cases = [] } = steps.get(next)!;
+    return [marker, ...cases.map((each) => each.marker)].some(
+      (each) => each !== undefined && isMarkerVisible(each),
+    );
+  };
+
+  const look = () => {
+    if (run === undefined) return lookForStart();
+    if (goal.done.marker !== undefined) {
+      const visible = isMarkerVisible(goal.done.marker);
+      if (visible && !goalWasVisible) held ??= { event: { type: 'goal.met' }, at: Date.now() };
+      goalWasVisible = visible;
+    }
+    // Each step sends at most once here, plus its rejection.
+    for (let i = 0; i <= steps.size * 2; i++) {
+      const snapshot = run?.snapshot();
+      if (run === undefined || snapshot?.status !== 'active') return;
+      const id = snapshot.value;
+      const state = steps.get(id);
+      if (state === undefined) {
+        if (held) send(held.event);
+        break;
+      }
+      if (visit?.step !== id) {
+        visit = { step: id, since: Date.now(), seen: false, nextWasVisible: nextIsUsable(id) };
+      }
+      if (judge(id, state, visit)) continue;
+      if (run === undefined) return;
+      if (held) {
+        // A price on its way to the page is worth a short wait. An answer nobody gave is not.
+        const coming = isPassive(state) || click !== undefined || Date.now() < settlesAt;
+        if (!coming || Date.now() - held.at > HOLD) send(held.event);
+      }
+      break;
+    }
+    if (run === undefined) return;
+    const now = Date.now();
+    const state = steps.get(run.snapshot().value);
+    const left = state === undefined ? POLL : timeLeft(state.timeout);
+    soon(Math.min(...[POLL, settlesAt - now, left].filter((wait) => wait > 0)));
+  };
+
+  /** A journey that starts by waiting starts when its start marker appears. */
+  const lookForStart = () => {
+    const visible = isMarkerVisible(goal.start.marker);
+    if (visible && !startWasVisible && startsAlone) begin();
+    startWasVisible = visible;
+  };
+
+  const safely = (body: () => void) => {
+    try {
+      body();
+    } catch (error) {
+      context.report(error);
+    }
+  };
+
+  const soon = (wait: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => safely(look), wait);
+  };
+
+  /** Watches the page for changes only while there is something to see. */
+  const watch = () => {
+    const needed = run !== undefined || startsAlone;
+    if (needed) unwatch ??= page.onChange(() => safely(look));
+    else {
+      unwatch?.();
+      unwatch = undefined;
+    }
+  };
+
+  /** The answer an event gives at a confirmation. `retract` when a box is unticked again. */
+  const verdictOf = (event: Event, target: Element, marker: string) => {
+    const { type } = event;
+    if (type === 'click') {
+      if (within(target, `${marker}-decline`)) return 'decline';
+      if (within(target, `${marker}-approve`)) return 'approve';
+    }
+    const marked = target.closest(withMarker(marker));
+    if (marked === null) return undefined;
+    // Escape, or anything else that cancels a `<dialog>`.
+    if (type === 'cancel') return 'decline';
+    const box = boxOf(target);
+    if (box) return type === box.event ? (box.ticks ? 'approve' : 'retract') : undefined;
+    // A click in a dialog is an answer only on a button with its own marker.
+    return type === 'click' && isButton(marked) ? 'approve' : undefined;
+  };
+
+  const onInput = (event: Event, target: Element) => {
+    const act: Act = { actor: context.actor(), trusted: event.isTrusted };
+    if (run === undefined) {
+      const starts =
+        event.type !== 'focusout' &&
+        event.type !== 'cancel' &&
+        !startsAlone &&
+        (within(target, goal.start.marker) ||
+          (initial.marker !== undefined && within(target, initial.marker)));
+      if (starts) begin();
+      if (run === undefined) return;
+    }
+    if (event.type !== 'focusout') lastInput = Date.now();
+
+    let matters = false;
+    if (
+      typing &&
+      (typing.element === target ? event.type !== 'input' : event.type !== 'focusout')
+    ) {
+      const { element, act: typist } = typing;
+      // A click in the field being typed in only moves the cursor.
+      if (element !== target || event.type !== 'click') {
+        for (const { kind, marker } of steps.values()) {
+          if (kind !== 'fill' || !within(element, marker!)) continue;
+          answers.set(marker!, typist);
+          matters = true;
+        }
+        typing = undefined;
+      }
+    }
+    if (event.type === 'input') typing = { element: target, act };
+
+    for (const state of steps.values()) {
+      const { marker } = state;
+      if (marker === undefined) continue;
+      if (isField(state)) {
+        const element = target.closest(withMarker(marker)) ?? find(marker);
+        if (element === undefined) continue;
+        if (!element.contains(target) && !isOptionOf(target, element)) continue;
+        if (!answersField(event, target, element)) continue;
+        answers.set(marker, act);
+        matters = true;
+      } else if (state.kind === 'confirm' && act.actor === undefined) {
+        // Only the person can answer. A driver that clicks here has answered nothing.
+        const verdict = verdictOf(event, target, marker);
+        if (verdict === undefined) continue;
+        if (verdict === 'retract') answers.delete(marker);
+        else answers.set(marker, { ...act, verdict });
+        matters = true;
+      }
+    }
+
+    if (event.type === 'click' && target.closest(':disabled, [aria-disabled=true]') === null) {
+      for (const [id, { kind, marker }] of path(run.snapshot().value)) {
+        if (kind !== 'click') continue;
+        if (within(target, marker!)) {
+          click = { ...act, step: id, url: location.href, at: Date.now() };
+          matters = true;
+          break;
+        }
+        // A button before it that is still there has yet to be clicked.
+        if (isMarkerVisible(marker!)) break;
+      }
+    }
+    if (matters) {
+      settlesAt = Date.now() + SETTLE;
+      soon(SETTLE);
+    }
+  };
+
+  const remove = page.add({
+    input: (event, target) => safely(() => onInput(event, target)),
+    leave: () => safely(() => run && send({ type: 'abandon' })),
+  });
+  const { response } = goal.done;
+  const unwatchResponses =
+    response &&
+    watchResponses({
+      goal: response,
+      report: context.report,
+      found(event) {
+        if (run === undefined) return;
+        held = { event, at: Date.now() };
+        // The page has yet to show what the response means, such as the fields it refuses.
+        settlesAt = Date.now() + SETTLE;
+        soon(SETTLE);
+      },
+    });
+  watch();
+  safely(() => run === undefined && lookForStart());
+
+  return () => {
+    clearTimeout(timer);
+    remove();
+    unwatch?.();
+    unwatchResponses?.();
+    run = undefined;
+  };
+}
