@@ -1,4 +1,5 @@
 packages:
+  - apps/*
   - packages/*
   - examples/*
 
@@ -9,3 +10,8 @@ catalog:
 # Also holds dependencies' own TypeScript peers to the same version.
 overrides:
   typescript: 'catalog:'
+
+# Dependencies allowed to run install scripts. pnpm blocks all others.
+allowBuilds:
+  esbuild: true
+  sharp: true

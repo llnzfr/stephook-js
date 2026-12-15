@@ -1,0 +1,45 @@
+/* StepHook's brand tokens: midnight and saffron. Headings in Figtree, body text in Public Sans, code
+ * in Atkinson Hyperlegible Mono. */
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/public-sans';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
+
+:root {
+  --sh-font-display: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --sh-font-sans: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --sh-font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+  --background: oklch(0.9695 0.0067 97.35);
+  --foreground: oklch(0.2086 0.0604 275.69);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.2086 0.0604 275.69);
+  --primary-foreground: oklch(1 0 0);
+  --accent: oklch(0.9606 0.0376 86.89);
+  --accent-foreground: oklch(0.4278 0.0899 75.86);
+  --highlight: oklch(0.8034 0.1519 79.6);
+  --muted: oklch(0.9457 0.0096 93.57);
+  --muted-foreground: oklch(0.431 0.0433 277.62);
+  --border: oklch(0.8936 0.0123 96.44);
+  --input: oklch(0.8285 0.0139 97.48);
+  --sidebar: oklch(1 0 0);
+  --sidebar-accent: oklch(0.9606 0.0376 86.89);
+  --sidebar-accent-foreground: oklch(0.4278 0.0899 75.86);
+}
+
+:root[data-theme='dark'] {
+  --background: oklch(0.1724 0.0471 276.53);
+  --foreground: oklch(0.9476 0.0108 280.47);
+  --card: oklch(0.2213 0.0687 275.68);
+  --primary: oklch(0.8034 0.1519 79.6);
+  --primary-foreground: oklch(0.2086 0.0604 275.69);
+  --accent: oklch(0.2665 0.036 83.4);
+  --accent-foreground: oklch(0.8483 0.1252 85.62);
+  --highlight: oklch(0.8034 0.1519 79.6);
+  --muted: oklch(0.2393 0.0712 276.2);
+  --muted-foreground: oklch(0.732 0.0405 280.52);
+  --border: oklch(0.2913 0.0619 276.76);
+  --input: oklch(0.3405 0.0785 276.6);
+  --sidebar: oklch(0.1936 0.0627 276.14);
+  --sidebar-accent: oklch(0.2665 0.036 83.4);
+  --sidebar-accent-foreground: oklch(0.8483 0.1252 85.62);
+}

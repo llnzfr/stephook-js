@@ -1,0 +1,33 @@
+---
+title: StepHook Docs
+description: Describe the tasks on your site once, so people's AI agents can do them through the page.
+template: splash
+hero:
+  tagline: Describe the tasks on your site once, so people's AI agents can do them through the page.
+  actions:
+    - text: Get started
+      link: /get-started/
+      icon: right-arrow
+    - text: See an example
+      link: /examples/get-quote/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+StepHook is in development and nothing is released yet.
+
+<CardGrid>
+  <LinkCard title="SDK" href="/sdk/" description="Describe tasks as journeys in your code." />
+  <LinkCard title="CLI" href="/cli/" description="Check journeys against your real pages." />
+  <LinkCard
+    title="For product teams"
+    href="/product-teams/"
+    description="Decide what agents can do on your site."
+  />
+  <LinkCard
+    title="Security"
+    href="/security/"
+    description="What StepHook can and cannot do on your site."
+  />
+</CardGrid>
