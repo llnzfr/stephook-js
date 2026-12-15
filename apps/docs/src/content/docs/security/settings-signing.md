@@ -6,15 +6,18 @@ sidebar:
 ---
 
 Your settings file changes what agents see on your site without a release. StepHook signs each
-file, and the SDK applies it only if the signature is valid. Someone who changes the file on its way
+file, and the SDK applies it only if its signatures are valid. Someone who changes the file on its way
 to the page, or on the server that hosts it, can't change what your journeys do.
 
 ## How a file is checked
 
-- StepHook signs the exact bytes of the file with ES256 (ECDSA on the P-256 curve with SHA-256).
+- StepHook signs the exact bytes of the file twice: with ES256 (ECDSA on the P-256 curve with
+  SHA-256) and with ML-DSA-65, a post-quantum algorithm.
+- Every browser checks ES256. A browser that supports ML-DSA-65 checks that too, and then both must
+  be valid.
 - The public keys ship inside the SDK. There is no address to fetch keys from, so there is none to
   attack.
-- The browser's own Web Crypto does the check. The SDK ships no cryptography code of its own.
+- The browser's own Web Crypto does the checks. The SDK ships no cryptography code of its own.
 - The file names its site and environment, so a file signed for another site is rejected.
 - Each version has a higher number than the last. The SDK rejects a file older than the one it has.
 
@@ -26,19 +29,18 @@ Web Crypto needs HTTPS, so on a page without it a signed file is never applied.
 ## Post-quantum ready
 
 ES256 is secure against today's computers, but a large enough quantum computer could forge its
-signatures. Settings files do not have a post-quantum signature yet. The format is built so that we
-can add one, such as ML-DSA, without breaking your site:
+signatures. ML-DSA-65 is designed to resist one, so every file carries that signature as well.
 
-1. Each signature names its algorithm, and a file can carry more than one.
-2. We first add the new signature beside ES256. The SDK version you have ignores it and keeps
-   checking ES256.
-3. A later SDK release then requires both signatures, so a forger would have to break both.
+**It protects only visitors whose browser can check it.** As of December 2026, Chrome and Edge
+can, and Firefox and Safari can't. For those visitors, ES256 is the only check. We don't send them a
+JavaScript version of ML-DSA-65 instead.
 
-You move when you update the SDK. Files keep their ES256 signature for as long as SDK versions that
-need it are in use.
+The rest needs nothing from you:
 
-We will add ML-DSA when the browsers your visitors use can check it themselves, or through a library
-with an independent audit.
+- When a browser adds ML-DSA-65, the SDK you already have starts to require it there.
+- Once all the browsers we support have it, an SDK release will require both signatures everywhere.
+- Each signature names its algorithm, and the SDK ignores one it has no key for. We can add another
+  algorithm to files later without breaking your site.
 
 ## Host the file yourself
 
