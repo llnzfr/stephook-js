@@ -73,13 +73,23 @@ and to `branch-<first marker>` for a branch. It must be unique in the journey.
 ## Identity
 
 A journey's `id` is its stable key: settings, events and results are keyed on it, so the
-agent-facing name can change without splitting its history. The developer writes it, and changing
-it makes a new journey.
+tool's name can change without splitting its history. The developer writes it, and changing it makes
+a new journey.
+
+A journey has three names:
+
+| Field      | Example          | What it is                                                                                     |
+| ---------- | ---------------- | ---------------------------------------------------------------------------------------------- |
+| `id`       | `get-quote`      | The stable key. Never changes.                                                                 |
+| `title`    | `Get your quote` | Optional free text for people.                                                                 |
+| `toolName` | `get_quote`      | Optional. What agents call the tool: up to 64 letters, digits and underscores, a letter first. |
+
+Without a `toolName`, the tool is named from the id, with `_` for `-`, and `validateJourney` returns
+a warning that says so. The title is never used.
 
 - `isJourneyId(value)`: kebab-case, 2 to 63 characters, starting with a letter (`journeyIdPattern`).
 - `toolId(journeyId)`: the id of the journey's tool. A journey has one tool, so it is the same id.
-- `defaultToolName(journeyId)`: `get-quote` becomes `get_quote`. The agent-facing name when nothing
-  else gives one. A label, never a key.
+- `toolNameOf(journey)`: its `toolName`, or else `defaultToolName(id)`. A label, never a key.
 - `stepId(step)`: the step's `id`, or its marker or key.
 - `JourneyEventIdentity`: the fields that say which journey, version, run and step an event is about.
 
@@ -189,4 +199,5 @@ import { validateJourney } from '@stephook/protocol/validate';
 
 const result = validateJourney(json);
 if (!result.ok) for (const { path, message } of result.errors) console.error(path, message);
+else for (const { path, message } of result.warnings) console.warn(path, message);
 ```

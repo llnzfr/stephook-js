@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultToolName, isJourneyId, toolId } from '../src';
+import { defaultToolName, isJourneyId, toolId, toolNameOf } from '../src';
 import { validateJourney } from '../src/validate';
 import { getQuote } from './fixtures';
 
@@ -44,5 +44,41 @@ describe('defaultToolName', () => {
     ['a--b', 'a__b'],
   ])('turns %s into %s', (id, name) => {
     expect(defaultToolName(id)).toBe(name);
+  });
+});
+
+describe('toolName', () => {
+  const check = (over: object) => validateJourney({ ...getQuote, ...over });
+
+  it('is used as written, without a warning', () => {
+    expect(toolNameOf({ id: 'get-quote', toolName: 'priceMyCar_2' })).toBe('priceMyCar_2');
+    expect(check({ toolName: 'priceMyCar_2' })).toMatchObject({ ok: true, warnings: [] });
+  });
+
+  it('defaults from the id, never the title, with a warning', () => {
+    const journey = { title: 'Price my car!' };
+    expect(toolNameOf({ ...getQuote, ...journey })).toBe('get_quote');
+    expect(check(journey)).toMatchObject({
+      ok: true,
+      warnings: [{ path: '$.toolName', message: expect.stringContaining('named "get_quote"') }],
+    });
+  });
+
+  it('needs no warning when no driver offers the journey', () => {
+    expect(check({ expose: [] })).toMatchObject({ ok: true, warnings: [] });
+  });
+
+  it.each(['get-quote', 'Get quote', '2quotes', '_quote', '', 'a.b', 'a'.repeat(65), 7])(
+    'rejects %j',
+    (toolName) => {
+      expect(check({ toolName })).toEqual({
+        ok: false,
+        errors: [{ path: '$.toolName', message: expect.stringMatching(/letters, digits and/) }],
+      });
+    },
+  );
+
+  it.each(['a', 'a'.repeat(64)])('accepts %s', (toolName) => {
+    expect(check({ toolName }).ok).toBe(true);
   });
 });

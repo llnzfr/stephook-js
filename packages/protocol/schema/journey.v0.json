@@ -21,6 +21,11 @@
     "title": {
       "$ref": "#/$defs/keyedText"
     },
+    "toolName": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+      "description": "The name agents call the journey's tool by. Defaults to the id with _ for -."
+    },
     "expose": {
       "type": "array",
       "items": {

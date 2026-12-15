@@ -1,6 +1,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { z } from 'zod';
 import { toStepData } from '../data';
+import { defaultToolName } from '../identity';
 import { stepKinds, type JourneyData, type Step, type StepData } from '../journey';
 import { kindsOf } from '../walk';
 import { checkRules, type LocatedStep, type ValidationError } from './rules';
@@ -18,7 +19,13 @@ export {
 export type { ValidationError } from './rules';
 
 export type ValidationResult =
-  { ok: true; journey: JourneyData } | { ok: false; errors: ValidationError[] };
+  | {
+      ok: true;
+      journey: JourneyData;
+      /** The journey is valid, but these are worth fixing. */
+      warnings: ValidationError[];
+    }
+  | { ok: false; errors: ValidationError[] };
 
 const shell = journeyShape(z.unknown(), z.unknown());
 const shallow = stepSchemas(z.unknown());
@@ -61,6 +68,9 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
     return say('Use a string of text.');
   }
   if (field === 'match') return say('Use { path, exists? } or { path, equals }.');
+  if (base === '$' && field === 'toolName') {
+    return say('Use up to 64 letters, digits and underscores, starting with a letter.');
+  }
   if (issue.code === 'invalid_format') {
     return say(
       base === '$' && field === 'id'
@@ -191,7 +201,19 @@ export function validateJourney(value: unknown): ValidationResult {
     if (errors.length === 0) errors.push(...checkRules(out.steps));
   }
 
-  return errors.length === 0
-    ? { ok: true, journey: journey as unknown as JourneyData }
-    : { ok: false, errors };
+  if (errors.length > 0) return { ok: false, errors };
+  const valid = journey as unknown as JourneyData;
+  return { ok: true, journey: valid, warnings: warningsOf(valid) };
+}
+
+function warningsOf({ id, toolName, expose }: JourneyData): ValidationError[] {
+  // Without a driver there is no tool to name.
+  if (toolName !== undefined || expose?.length === 0) return [];
+  const name = defaultToolName(id);
+  return [
+    {
+      path: '$.toolName',
+      message: `No \`toolName\`, so the tool is named "${name}", from the journey's id. Set \`toolName: '${name}'\` to choose the name yourself.`,
+    },
+  ];
 }

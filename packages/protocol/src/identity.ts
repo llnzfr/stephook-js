@@ -1,4 +1,4 @@
-import type { Driver } from './journey';
+import type { Driver, Journey } from './journey';
 
 /** A journey's `id`: kebab-case, 2 to 63 characters, starting with a letter. Unique per site. */
 export const journeyIdPattern = /^[a-z][a-z0-9-]{1,62}$/;
@@ -15,12 +15,20 @@ export function toolId(journeyId: string): string {
   return journeyId;
 }
 
+/** A tool's name: letters, digits and underscores, starting with a letter, at most 64. */
+export const toolNamePattern = /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/;
+
 /**
- * The agent-facing name when neither the journey nor settings give one: `get-quote` becomes
- * `get_quote`. A label, never a key.
+ * The tool name of a journey that doesn't set `toolName`: `get-quote` becomes `get_quote`. Made
+ * from the id, never from the title, so rewording a title can't rename a tool.
  */
 export function defaultToolName(journeyId: string): string {
   return journeyId.replaceAll('-', '_');
+}
+
+/** The name agents call the journey's tool by. A label, never a key: it can change, the id can't. */
+export function toolNameOf(journey: Pick<Journey, 'id' | 'toolName'>): string {
+  return journey.toolName ?? defaultToolName(journey.id);
 }
 
 /**
@@ -30,11 +38,11 @@ export function defaultToolName(journeyId: string): string {
 export interface JourneyEventIdentity {
   /** The journey's `id` in code. The only key. */
   journeyId: string;
-  /** Hash of the compiled journey. */
+  /** Names the version of the journey: `hashJourney`, and the compiled machine's `hash`. */
   journeyVersion: string;
   /** `toolId(journeyId)`, when a driver offers the journey as a tool. */
   toolId?: string;
-  /** The agent-facing name when the event happened. Display only. */
+  /** The tool's name when the event happened. Display only. */
   toolName?: string;
   /** One random UUID per run. */
   runId: string;

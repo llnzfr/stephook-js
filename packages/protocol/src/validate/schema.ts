@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { journeyIdPattern } from '../identity';
+import { journeyIdPattern, toolNamePattern } from '../identity';
 import { intents, type Intent } from '../intent';
 import { confirmLevels, drivers, type StepKind } from '../journey';
 
@@ -118,6 +118,10 @@ export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, 
     intent: intentSchema,
     description: keyedText,
     title: keyedText.optional(),
+    toolName: described(
+      z.string().regex(toolNamePattern),
+      "The name agents call the journey's tool by. Defaults to the id with _ for -.",
+    ).optional(),
     expose: expose.optional(),
     goal: z.strictObject({ start: marked, done }),
     steps: z.array(step).min(1),
