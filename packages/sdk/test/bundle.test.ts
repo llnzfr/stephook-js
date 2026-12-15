@@ -7,6 +7,8 @@ import { quote, settle } from './fakes';
 const BUDGET = 10 * 1024;
 /** The observer loads with the first journey. */
 const OBSERVER_BUDGET = 6 * 1024;
+/** Loaded only on a site that offers a journey to agents. */
+const DRIVER_BUDGET = 7 * 1024;
 
 describe('the built package', () => {
   it('keeps the driver, the validator and the signature check out of the core', async () => {
@@ -26,11 +28,20 @@ describe('the built package', () => {
     follow(chunks.find(({ isEntry }) => isEntry)!.fileName);
 
     const inCore = chunks.filter(({ fileName }) => core.has(fileName));
-    const modules = inCore.flatMap(({ moduleIds }) => moduleIds).join('\n');
+    // Below the repository, whose own folder may have any name.
+    const root = new URL('../../..', import.meta.url).pathname;
+    const below = ({ moduleIds }: { moduleIds: string[] }) =>
+      moduleIds.map((id) => id.replace(root, ''));
+    const modules = inCore.flatMap(below).join('\n');
     const size = gzipSync(inCore.map(({ code }) => code).join('')).length;
     console.info(`SDK core: ${size} bytes gzipped`);
     expect(modules).not.toMatch(/webmcp|observer-|validate|verify|zod|ajv/);
-    expect(chunks.some(({ moduleIds }) => moduleIds.some((id) => /webmcp/.test(id)))).toBe(true);
+    const driver = chunks.find((chunk) => below(chunk).some((id) => /sdk\/dist\/webmcp/.test(id)))!;
+    const driverSize = gzipSync(driver.code).length;
+    console.info(`WebMCP driver: ${driverSize} bytes gzipped`);
+    expect(driverSize).toBeLessThanOrEqual(DRIVER_BUDGET);
+    // Only a browser without WebMCP loads the polyfill.
+    expect(below(driver).join()).not.toMatch(/polyfill/);
     expect(size).toBeLessThanOrEqual(BUDGET);
 
     const observer = chunks.find(({ moduleIds }) => moduleIds.some((id) => /observer-/.test(id)))!;

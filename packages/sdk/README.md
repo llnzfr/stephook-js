@@ -11,8 +11,7 @@ stephook.on('event', (event) => console.log(event.type, event));
 stephook.init({ siteKey: 'sk_live_abc123', journeys: [getQuote] });
 ```
 
-The observer follows each journey. The WebMCP driver is not built yet, so nothing offers a journey to
-agents as a tool.
+The observer follows each journey, whoever acts. The WebMCP driver offers it to agents as a tool.
 
 - **`init(options)`** starts the SDK. Only the first call counts. Options: `journeys`, `siteKey`,
   `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
@@ -95,6 +94,44 @@ No event holds a value, a response body or the site's message.
 
 Not yet: a run ends as `abandoned` when the page unloads, so a journey can't cross full page loads.
 Markers inside a shadow root or an iframe are not found.
+
+## The WebMCP driver
+
+`src/drivers/webmcp` offers each journey to agents as one [WebMCP](https://webmachinelearning.github.io/webmcp/)
+tool. It is its own chunk, loaded when a journey exposes it.
+
+- **The tool is the page.** A call fills, chooses and clicks the marked elements, one step at a
+  time, with the events a person's input fires. It uses a control only when a person could: not while
+  it is missing, hidden, disabled or covered. It never calls the site's API or code, and never
+  changes the page in any other way.
+- **The observer does the rest.** The driver reads the run to know what comes next, and waits for it
+  to move. Without an observer, nothing happens after the first step.
+- **What agents read** is the resolved name, title and descriptions, so settings change them. The
+  tool is offered again when they do. An argument without a description gets its title, or its id.
+- **Every call answers** with a `status`:
+
+  | `status`                                        | What it means                                                                                                           |
+  | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | `succeeded`                                     | The goal was met. `results` has the `read` values and `report` the goal's.                                              |
+  | `rejected`                                      | The site refused a value. `error` names the argument, with the site's own message. A corrected call goes on from there. |
+  | `waiting_for_person`                            | The run is at a `confirm`. The tool never touches that control. A call after the person has answered goes on.           |
+  | `handed_over`                                   | The person finishes the task on the page.                                                                               |
+  | `failed`                                        | `error.kind` is `not_found`, `not_operable`, `timeout` or `unexpected`, with the step.                                  |
+  | `person_declined`, `wrong_outcome`, `abandoned` | How the run ended.                                                                                                      |
+  | `not_run`                                       | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy` or `cancelled`.                 |
+
+- **Events**: `tool_registered` says whether the browser's own WebMCP answers (`native`) or the
+  `polyfill`; `tool_unavailable` has a `reason`; `tool_call` has the `status`, and the `errorKind` and
+  `step` of an error, never its message.
+- **No WebMCP in the browser?** The [official polyfill](https://github.com/w3c-oss/webmcp-polyfill) is
+  loaded, unmodified, as another chunk. Scripts and extensions that read the page's tools can then
+  find them. WebMCP needs HTTPS or localhost.
+
+To try it in Chrome, turn on `chrome://flags/#enable-webmcp-testing`, or start Chrome 159 with
+`--enable-features=WebMCP`.
+
+`src/drivers/connection.ts` is the seam for another protocol: `webmcp/connection.ts` is the only file
+that names WebMCP's API.
 
 ## The statechart interpreter
 

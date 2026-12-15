@@ -5,7 +5,7 @@ import { createStephook } from './shell';
 
 const observer = lazyObserver(() => import('./observer').then((each) => each.createObserver()));
 
-/** The SDK. The WebMCP driver registers no tool yet. */
+/** The SDK. */
 export const stephook = createStephook({
   engine,
   observer,

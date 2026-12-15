@@ -1,0 +1,242 @@
+/**
+ * What a driver does on the page: find a marked element, and act on it as a person would. It only
+ * ever uses a control that a person could use at that moment, and never changes anything else.
+ */
+
+/** Why an element can't be used now. */
+export type Obstacle = { kind: 'not_found' | 'not_operable'; message: string };
+
+const elements = (marker: string) =>
+  [...document.querySelectorAll<HTMLElement>('[data-agent]')].filter(
+    (element) => element.dataset.agent === marker,
+  );
+
+function isVisible(element: Element): boolean {
+  if (typeof element.checkVisibility !== 'function') return element.isConnected;
+  return element.checkVisibility({ visibilityProperty: true });
+}
+
+/** The marked element, the visible one first: a page that is changing can hold two. */
+export function find(marker: string): HTMLElement | undefined {
+  const found = elements(marker);
+  return found.find(isVisible) ?? found[0];
+}
+
+export const isShown = (marker: string) => elements(marker).some(isVisible);
+
+const isDisabled = (element: Element) =>
+  element.matches(':disabled') ||
+  element.closest('[aria-disabled="true"], [inert]') !== null ||
+  (element as HTMLInputElement).readOnly === true;
+
+/** The labels a click on which reaches the element: many sites hide the radio and style its label. */
+const labelsOf = (element: Element): Element[] => [...((element as HTMLInputElement).labels ?? [])];
+
+/** Whether something else, such as a cookie banner, is on top of the element. */
+function isCovered(element: Element): boolean {
+  const hit = () => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    if (width === 0 || height === 0) return undefined;
+    return document.elementFromPoint(left + width / 2, top + height / 2);
+  };
+  const reaches = (at: Element | null | undefined) => {
+    // Inside an open shadow root the page only sees its host.
+    const root = element.getRootNode();
+    const own = root instanceof ShadowRoot ? root.host : element;
+    return (
+      own.contains(at ?? null) || labelsOf(element).some((label) => label.contains(at ?? null))
+    );
+  };
+  if (typeof document.elementFromPoint !== 'function' || reaches(hit())) return false;
+  // Off screen, or under a sticky header: a person would scroll to it.
+  element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  const at = hit();
+  return at !== null && at !== undefined && !reaches(at);
+}
+
+/** What stops a person from using the element now, or nothing. */
+export function obstacle(marker: string): Obstacle | undefined {
+  const element = find(marker);
+  const named = `The element marked "${marker}"`;
+  if (element === undefined) {
+    return { kind: 'not_found', message: `${named} is not on the page.` };
+  }
+  const wrong = (why: string): Obstacle => ({ kind: 'not_operable', message: `${named} ${why}.` });
+  const shown = [element, ...labelsOf(element)].find(isVisible);
+  if (shown === undefined) return wrong('is hidden');
+  if (isDisabled(element)) return wrong('is disabled');
+  if (isCovered(shown)) return wrong('is covered by something else on the page');
+  return undefined;
+}
+
+/** A value the control can't take. The message is for the agent. */
+export class Refused extends Error {}
+/** The marked element is not a control this step can use. */
+export class NotAControl extends Error {}
+
+const squash = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim();
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Runs the events of a press, then the click, which does what the element does. */
+export function click(element: HTMLElement): void {
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0, detail: 1 };
+  const pointer = { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+  element.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  if (element.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }))) {
+    element.focus({ preventScroll: true });
+  }
+  element.dispatchEvent(new PointerEvent('pointerup', pointer));
+  element.dispatchEvent(new MouseEvent('mouseup', init));
+  element.click();
+}
+
+const changed = (element: Element) => element.dispatchEvent(new Event('change', { bubbles: true }));
+
+/** Sets a value past the one a framework such as React puts on the element itself. */
+function setValue(element: HTMLElement, value: string) {
+  const prototype = Object.getPrototypeOf(element) as object;
+  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value);
+}
+
+const isText = (element: Element): element is HTMLInputElement | HTMLTextAreaElement =>
+  element instanceof HTMLTextAreaElement ||
+  (element instanceof HTMLInputElement &&
+    !['checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'image', 'hidden'].includes(
+      element.type,
+    ));
+
+/** Types into a field, or sets a checkbox. */
+export function fill(element: HTMLElement, value: unknown): void {
+  if (element instanceof HTMLInputElement && element.type === 'checkbox') {
+    if (element.checked === (value === true || value === 'true')) changed(element);
+    else click(element);
+    return;
+  }
+  if (element instanceof HTMLSelectElement) return choose(element, value);
+  if (!isText(element)) throw new NotAControl('is not a field that takes a value');
+
+  const wanted = String(value);
+  if (element.maxLength >= 0 && wanted.length > element.maxLength) {
+    throw new Refused(`This field takes at most ${element.maxLength} characters.`);
+  }
+  const before = element.value;
+  element.focus({ preventScroll: true });
+  setValue(element, wanted);
+  if (element.value === '' && wanted !== '') {
+    // A date or number field drops what it can't read. Nothing was sent to the site.
+    setValue(element, before);
+    throw new Refused(
+      `This field takes ${element.type === 'date' ? 'a date as YYYY-MM-DD' : `a ${element.type} value`}.`,
+    );
+  }
+  element.dispatchEvent(
+    new InputEvent('input', {
+      bubbles: true,
+      composed: true,
+      inputType: 'insertText',
+      data: wanted,
+    }),
+  );
+  changed(element);
+  element.blur();
+}
+
+interface Choice {
+  value: string | undefined;
+  label: string;
+  disabled: boolean;
+  isChosen: boolean;
+  pick(): void;
+}
+
+function choices(element: HTMLElement): Choice[] {
+  if (element instanceof HTMLSelectElement) {
+    return [...element.options].map((option) => ({
+      value: option.value,
+      label: squash(option.label),
+      disabled: option.disabled || option.closest('optgroup')?.disabled === true,
+      isChosen: option.selected,
+      pick() {
+        element.focus({ preventScroll: true });
+        setValue(element, option.value);
+        element.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        changed(element);
+        element.blur();
+      },
+    }));
+  }
+  const options = 'input[type="radio"], [role="radio"], [role="option"]';
+  const marked = element.matches(options) ? [element] : [];
+  return [...marked, ...element.querySelectorAll<HTMLElement>(options)].map((option) => {
+    const label = labelsOf(option)[0] as HTMLElement | undefined;
+    const isInput = option instanceof HTMLInputElement;
+    return {
+      value: isInput ? option.value : option.dataset.value,
+      label: squash(option.getAttribute('aria-label') ?? (label ?? option).textContent),
+      disabled: isDisabled(option) || !(isVisible(option) || (label && isVisible(label))),
+      isChosen: isInput
+        ? option.checked
+        : (option.getAttribute('aria-checked') ?? option.getAttribute('aria-selected')) === 'true',
+      pick: () => click(isVisible(option) || !label ? option : label),
+    };
+  });
+}
+
+/** Picks from a select, a radio group or a list of options, by value or by the words it shows. */
+export function choose(element: HTMLElement, value: unknown): void {
+  const all = choices(element);
+  if (all.length === 0 && !(element instanceof HTMLSelectElement)) {
+    throw new NotAControl('has no options to choose from');
+  }
+  const wanted = squash(String(value));
+  const offered = all.filter(({ disabled }) => !disabled);
+  const choice =
+    offered.find((each) => each.value === wanted) ??
+    offered.find((each) => same(each.label, wanted));
+  if (choice === undefined) {
+    const list = offered
+      .filter((each) => each.value !== '')
+      .map((each) => each.value ?? each.label);
+    throw new Refused(
+      `The page doesn't offer "${wanted}".${list.length > 0 ? ` It offers: ${list.slice(0, 50).join(', ')}.` : ''}`,
+    );
+  }
+  if (choice.isChosen) changed(element instanceof HTMLSelectElement ? element : chosenIn(element));
+  else choice.pick();
+}
+
+const chosenIn = (group: HTMLElement) =>
+  group.querySelector<HTMLElement>(
+    'input[type="radio"]:checked, [aria-checked="true"], [aria-selected="true"]',
+  ) ?? group;
+
+/** Whether the control already has this value. */
+export function holds(element: HTMLElement, value: unknown): boolean {
+  const wanted = squash(String(value));
+  if (element instanceof HTMLInputElement && element.type === 'checkbox') {
+    return element.checked === (wanted === 'true');
+  }
+  if (isText(element)) return squash(element.value) === wanted;
+  return choices(element).some(
+    (each) => each.isChosen && (each.value === wanted || same(each.label, wanted)),
+  );
+}
+
+/** The site's message on a field it marks as invalid (WCAG 3.3.1), or nothing if it is not. */
+export function complaint(marker: string): string | undefined {
+  const element = find(marker);
+  const invalid = element?.matches('[aria-invalid]:not([aria-invalid="false"])')
+    ? element
+    : element?.querySelector('[aria-invalid]:not([aria-invalid="false"])');
+  if (!invalid || !isVisible(invalid)) return undefined;
+  for (const attribute of ['aria-errormessage', 'aria-describedby']) {
+    const ids = invalid.getAttribute(attribute)?.split(/\s+/) ?? [];
+    const texts = ids
+      .map((id) => document.getElementById(id))
+      .filter((each) => each !== null && isVisible(each))
+      .map((each) => squash(each!.textContent));
+    const message = texts.filter(Boolean).join(' ');
+    if (message) return message;
+  }
+  return '';
+}
