@@ -175,6 +175,9 @@ state and the final outcomes. There are no parallel or history states and no dep
 - **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in
   code. `refresh()` fetches the file in the background, with 3 seconds to arrive. `source` says
   which is in use: `stephook` (a fetched file), `saved` or `defaults`.
+- **The saved copy is checked too.** Any script on the site can write to its storage, so a signed file
+  is saved with its signatures and checked again on each page. Until then, the copy can only stop
+  journeys: its texts, names and confirmations wait. A copy that fails is ignored, its version too.
 - **Two signatures.** A file is signed over its exact bytes with ES256 and ML-DSA-65. Every browser
   checks ES256. One whose own WebCrypto has ML-DSA-65 checks that too, and then both must verify.
   No cryptography library is loaded. The check is a separate chunk, loaded when a file arrives.
@@ -183,8 +186,9 @@ state and the final outcomes. There are no parallel or history states and no dep
   `onRejected`, and the settings in use stay.
 - **No site key, no request.** Without a `siteKey` or a `settingsUrl` nothing is fetched or read.
 - **Self-hosted.** A file at `settingsUrl` is plain JSON, unless `publicKeys` is given: then it must
-  be signed with them. `@stephook/sdk/sign` makes the keys (`createSettingsKeys`) and signs a file
-  (`signSettings`), on Node 24.7 or later.
+  be signed with them. The saved copy of an unsigned file can't be checked, so it is used as it is
+  until the fetched file replaces it, and its version blocks nothing. `@stephook/sdk/sign` makes the
+  keys (`createSettingsKeys`) and signs a file (`signSettings`), on Node 24.7 or later.
 
 StepHook's own public keys are not in the SDK yet, so a file from StepHook is rejected as
 `unknown_key` for now.
