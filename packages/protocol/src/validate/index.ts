@@ -1,9 +1,9 @@
-import { Ajv2020 } from 'ajv/dist/2020.js';
 import { z } from 'zod';
 import { toStepData } from '../data';
 import { defaultToolName } from '../identity';
 import { stepKinds, type JourneyData, type Step, type StepData } from '../journey';
 import { kindsOf } from '../walk';
+import { metaSchema } from './meta';
 import { checkRules, type LocatedStep, type ValidationError } from './rules';
 import { doneByMarker, doneByResponse, journeyShape, stepSchemas } from './schema';
 
@@ -89,31 +89,16 @@ function check(schema: z.ZodType, value: unknown, base: string): ValidationError
   return result.success ? [] : result.error.issues.map((issue) => explain(issue, value, base));
 }
 
-let metaSchema: Ajv2020 | undefined;
-
 /**
  * Checks an argument's schema against the JSON Schema 2020-12 meta-schema: it becomes the
- * agent's input schema. One error per keyword: the meta-schema's `anyOf` repeats itself.
+ * agent's input schema.
  */
 function checkArgument(schema: unknown, base: string): ValidationError[] {
-  metaSchema ??= new Ajv2020({ allErrors: true });
-  if (metaSchema.validateSchema(schema as object)) return [];
-  const errors = new Map<string, ValidationError>();
-  for (const { instancePath, message } of metaSchema.errors ?? []) {
-    const path = at(
-      base,
-      instancePath
-        .split('/')
-        .slice(1)
-        .map((key) =>
-          /^\d+$/.test(key) ? Number(key) : key.replace(/~1/g, '/').replace(/~0/g, '~'),
-        ),
-    );
-    if (!errors.has(path)) {
-      errors.set(path, { path, message: `Not valid JSON Schema: ${message ?? 'invalid'}.` });
-    }
-  }
-  return [...errors.values()];
+  const { error } = metaSchema.safeParse(schema);
+  return (error?.issues ?? []).map(({ path, message }) => ({
+    path: at(base, path),
+    message: `Not valid JSON Schema: ${message}.`,
+  }));
 }
 
 interface Walk {
