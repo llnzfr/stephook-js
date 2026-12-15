@@ -216,8 +216,14 @@ export interface JourneyOf<S> {
   intent: Intent;
   /** What the journey does, in the person's words. Agents read it to decide when to use it. */
   description: KeyedText;
-  /** The agent-facing name. */
+  /** A short name for people, in free text, such as "Get a quote". Never becomes the tool's name. */
   title?: KeyedText;
+  /**
+   * The name agents call the journey's tool by, such as `get_quote`: letters, digits and
+   * underscores, starting with a letter, at most 64. Defaults to the id with `_` for `-`, and
+   * `validateJourney` warns when it does.
+   */
+  toolName?: string;
   /**
    * The drivers that offer this journey to agents. Defaults to `['webmcp']`; `[]` means the journey
    * is observed only. The product team can change it in settings.

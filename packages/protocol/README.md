@@ -70,6 +70,29 @@ through a driver: StepHook never changes the page.
 Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker or key,
 and to `branch-<first marker>` for a branch. It must be unique in the journey.
 
+## Identity
+
+A journey's `id` is its stable key: settings, events and results are keyed on it, so the
+tool's name can change without splitting its history. The developer writes it, and changing it makes
+a new journey.
+
+A journey has three names:
+
+| Field      | Example          | What it is                                                                                     |
+| ---------- | ---------------- | ---------------------------------------------------------------------------------------------- |
+| `id`       | `get-quote`      | The stable key. Never changes.                                                                 |
+| `title`    | `Get your quote` | Optional free text for people.                                                                 |
+| `toolName` | `get_quote`      | Optional. What agents call the tool: up to 64 letters, digits and underscores, a letter first. |
+
+Without a `toolName`, the tool is named from the id, with `_` for `-`, and `validateJourney` returns
+a warning that says so. The title is never used.
+
+- `isJourneyId(value)`: kebab-case, 2 to 63 characters, starting with a letter (`journeyIdPattern`).
+- `toolId(journeyId)`: the id of the journey's tool. A journey has one tool, so it is the same id.
+- `toolNameOf(journey)`: its `toolName`, or else `defaultToolName(id)`. A label, never a key.
+- `stepId(step)`: the step's `id`, or its marker or key.
+- `JourneyEventIdentity`: the fields that say which journey, version, run and step an event is about.
+
 ## Arguments
 
 `collectArgs(journey)` gathers every `fill` and `choose` into one JSON Schema object, keyed by step
@@ -165,7 +188,7 @@ signatures. Each names its algorithm in `alg`: ES256 and ML-DSA-65 today.
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
-  `listKeys`, `compileJourney` and the intent list. No dependencies are loaded.
+  `listKeys`, `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
 - `@stephook/protocol/validate`: `validateJourney`, `validateSettings` and the Zod schemas, for tools
   and tests.
 - `@stephook/protocol/journey.v0.json`, `machine.v0.json` and `settings.v0.json`: the JSON Schemas
@@ -176,4 +199,5 @@ import { validateJourney } from '@stephook/protocol/validate';
 
 const result = validateJourney(json);
 if (!result.ok) for (const { path, message } of result.errors) console.error(path, message);
+else for (const { path, message } of result.warnings) console.warn(path, message);
 ```

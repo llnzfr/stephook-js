@@ -114,6 +114,16 @@ describe('debug mode', () => {
     expect(String(events[0]!.error)).toContain('$.intent');
     expect(error).toHaveBeenCalledTimes(1);
   });
+
+  it('runs a journey with no tool name, and says which name it gets', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { stephook, names, events } = setup();
+    stephook.init({ debug: true, journeys: [quote, { ...claim, toolName: 'claim_now' }] });
+    await vi.waitFor(() => expect(names.toSorted()).toEqual(['claim_now', 'get_quote']));
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain('"get_quote"');
+    expect(events).toEqual([]);
+  });
 });
 
 describe('settings', () => {

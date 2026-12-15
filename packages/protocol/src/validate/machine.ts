@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { confirmLevels, stepKinds, type StepKind } from '../journey';
 import { MACHINE_FORMAT, outcomes, type StepErrorKind } from '../machine';
-import { argument, JOURNEY_ID, NAME, registry, toPublished } from './schema';
+import { journeyIdPattern } from '../identity';
+import { argument, NAME, registry, toPublished } from './schema';
 
 export const MACHINE_SCHEMA_ID = 'https://stephook.com/schemas/machine/v0.json';
 
@@ -86,7 +87,7 @@ registry.add(state, { id: 'state' });
 /** The schema of a compiled machine. `machine.v0.json` is generated from it. */
 export const machineSchema = z.strictObject({
   format: z.literal(MACHINE_FORMAT),
-  journey: z.string().regex(JOURNEY_ID),
+  journey: z.string().regex(journeyIdPattern),
   hash: z.string().min(1),
   initial: target,
   on: z.strictObject(runExits),

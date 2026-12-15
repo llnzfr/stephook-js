@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { journeyIdPattern, toolNamePattern } from '../identity';
 import { intents, type Intent } from '../intent';
 import { confirmLevels, drivers, type StepKind } from '../journey';
 
@@ -22,7 +23,6 @@ function described<T extends z.ZodType>(schema: T, description: string): T {
 
 /** Markers, keys and step ids. No dots, so text keys stay unambiguous. */
 export const NAME = /^[a-z][a-z0-9-]*$/;
-export const JOURNEY_ID = /^[a-z][a-z0-9-]{1,62}$/;
 
 const name = (description: string) => described(z.string().regex(NAME), description);
 const words = z.string().min(1);
@@ -114,10 +114,14 @@ export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, 
   });
   return z.strictObject({
     $schema: z.string().optional(),
-    id: described(z.string().regex(JOURNEY_ID), 'Never changes once published.'),
+    id: described(z.string().regex(journeyIdPattern), 'Never changes once published.'),
     intent: intentSchema,
     description: keyedText,
     title: keyedText.optional(),
+    toolName: described(
+      z.string().regex(toolNamePattern),
+      "The name agents call the journey's tool by. Defaults to the id with _ for -.",
+    ).optional(),
     expose: expose.optional(),
     goal: z.strictObject({ start: marked, done }),
     steps: z.array(step).min(1),
