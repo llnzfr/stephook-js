@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/docs/src/assets/logo-dark.svg" />
+  <img src="apps/docs/src/assets/logo-light.svg" alt="StepHook" width="240" />
+</picture>
+
 # stephook-js
 
 The open-source packages for StepHook. Nothing is released yet.
