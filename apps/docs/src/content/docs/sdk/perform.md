@@ -63,7 +63,7 @@ The kinds of `not_run`:
 | `busy`              | Another call of the same journey is still running.      |
 | `cancelled`         | The caller stopped the call. The run stays where it is. |
 | `not_registered`    | No journey has this id on the page.                     |
-| `turned_off`        | The journey is turned off in settings.                  |
+| `turned_off`        | The journey is turned off, or stopped by a kill switch. |
 
 ## The channel of a run
 

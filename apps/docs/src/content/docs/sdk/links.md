@@ -123,7 +123,7 @@ The run itself is recorded as any other, with `channel: 'url'`.
 | ----------------- | --------------------------------------------------------------------------- |
 | `unknown_journey` | No journey with this id was registered within 10 seconds.                   |
 | `not_ready`       | The journey is registered but was not ready within 10 seconds.              |
-| `turned_off`      | The journey, or every journey, is turned off in settings.                   |
+| `turned_off`      | The journey, or every journey, is turned off or stopped by a kill switch.   |
 | `not_exposed`     | The journey is not offered by link.                                         |
 | `wrong_page`      | The journey starts on another page.                                         |
 | `no_confirm`      | The journey changes something and has no `confirm`.                         |

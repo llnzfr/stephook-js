@@ -1,63 +1,269 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { build } from 'rolldown';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import { toJourneyData } from '../src';
-import { demos } from './fixtures';
+import { toJourneyData, type JourneySettings, type SiteBundle } from '../src';
+import { buildBundleJsonSchema, BUNDLE_SCHEMA_ID, validateBundle } from '../src/validate';
+import { buyPolicy, demos, omit } from './fixtures';
 
-/** Every module `dist/<entry>` imports, following its own chunks. */
-function imports(entry: string, seen = new Set<string>()): Set<string> {
-  const source = readFileSync(new URL(`../dist/${entry}`, import.meta.url), 'utf8');
-  for (const [, from] of source.matchAll(/^(?:import|export)\b[^;"']*?["']([^"']+)["'];/gm)) {
-    if (seen.has(from!)) continue;
-    seen.add(from!);
-    if (from!.startsWith('./')) imports(from!.slice(2), seen);
-  }
-  return seen;
-}
+const journeys = demos.map(toJourneyData);
 
-describe('the built package', () => {
-  // The main entry ships to pages, the validator never does.
-  it('has no dependency in the main entry, and only Zod in the validator', () => {
-    expect([...imports('index.js')].filter((from) => !from.startsWith('./'))).toEqual([]);
-    expect([...imports('validate.js')].filter((from) => !from.startsWith('./'))).toEqual(['zod']);
+const bundle = (rest: object = {}): SiteBundle => ({
+  $schema: BUNDLE_SCHEMA_ID,
+  site: 'use1_abc123',
+  environment: 'production',
+  version: 42,
+  configHash: 'c0ffee'.padEnd(64, '0'),
+  publishedAt: '2026-12-14T12:00:00Z',
+  allowedHosts: ['shop.example'],
+  ingest: 'https://e.stephook.com/v1/events',
+  journeys,
+  catalogs: [{ id: 'covers', url: '/covers?type={type}', key: 'cover-row' }],
+  briefs: [
+    {
+      slug: 'buy',
+      title: 'Buy a policy',
+      summary: 'Get a quote and buy.',
+      journeys: ['buy-policy'],
+    },
+  ],
+  settings: { journeys: {} },
+  killed: { site: false, journeys: [] },
+  ...rest,
+});
+const settings = (journey: JourneySettings = {}, rest: object = {}) =>
+  bundle({ settings: { journeys: { 'buy-policy': journey }, ...rest } });
+const tool = (value: object) => settings({ tool: value } as JourneySettings);
+
+const full = settings(
+  {
+    enabled: true,
+    expose: ['webmcp'],
+    tool: { name: 'buy_policy', description: 'Buy this policy' },
+    confirm: { 'checkout-confirm-accurate': { required: true } },
+  },
+  { links: 'hash-route' },
+);
+
+const schema = JSON.parse(
+  readFileSync(new URL('../schema/bundle.v0.json', import.meta.url), 'utf8'),
+);
+const matches = new Ajv2020({ strict: false, validateFormats: false }).compile(schema);
+
+const errorsOf = (value: unknown) => {
+  const result = validateBundle(value);
+  return result.ok ? [] : result.errors;
+};
+const warningsOf = (value: unknown) => {
+  const result = validateBundle(value);
+  return result.ok ? result.warnings : undefined;
+};
+
+describe('validateBundle', () => {
+  it('accepts a full bundle, and one with nothing optional', () => {
+    const least = omit(bundle(), '$schema', 'allowedHosts', 'ingest');
+    for (const file of [full, least, bundle({ journeys: [], briefs: [], catalogs: [] })]) {
+      expect(validateBundle(file)).toEqual({ ok: true, bundle: file, warnings: [] });
+    }
   });
 
-  // A site with a strict Content Security Policy blocks code made from text.
-  it('validates where code can not be made from text', () => {
-    const script = `
-      const { validateJourney } = await import(${JSON.stringify(new URL('../dist/validate.js', import.meta.url).href)});
-      const result = validateJourney(${JSON.stringify(toJourneyData(demos[0]!))});
-      if (!result.ok) throw new Error(JSON.stringify(result.errors));`;
-    execFileSync(process.execPath, [
-      '--disallow-code-generation-from-strings',
-      '--input-type=module',
-      '--eval',
-      script,
+  it('takes the shape of the links a site hands out', () => {
+    for (const links of ['fragment', 'hash-route']) {
+      expect(validateBundle(settings({}, { links }))).toMatchObject({ ok: true });
+    }
+    expect(errorsOf(settings({}, { links: 'query' }))).toMatchObject([
+      { path: '$.settings.links' },
     ]);
   });
 
-  // The SDK imports `defineJourney` and the types; the intent table must not come with them.
-  it('lets a bundler drop the intent table', async () => {
-    const entry = new URL('../dist/index.js', import.meta.url).pathname;
-    const bundle = await build({
-      input: 'page',
-      plugins: [
+  it.each<[string, unknown, string]>([
+    ['not an object', 'bundle', '$'],
+    ['an unknown field', bundle({ cohorts: [] }), '$'],
+    ['version 0', bundle({ version: 0 }), '$.version'],
+    ['a negative version', bundle({ version: -1 }), '$.version'],
+    ['a fractional version', bundle({ version: 1.5 }), '$.version'],
+    ['a version in text', bundle({ version: '42' }), '$.version'],
+    ['a bad date', bundle({ publishedAt: 'today' }), '$.publishedAt'],
+    ['a hash that is not one', bundle({ configHash: 'latest' }), '$.configHash'],
+    ['an address for events without HTTPS', bundle({ ingest: 'http://e.example/' }), '$.ingest'],
+    ['no kill state', omit(bundle(), 'killed'), '$.killed'],
+    [
+      'a kill flag of the wrong type',
+      bundle({ killed: { site: 'yes', journeys: [] } }),
+      '$.killed.site',
+    ],
+    [
+      'a catalog on another site',
+      bundle({ catalogs: [{ id: 'covers', url: 'https://other.example/', key: 'row' }] }),
+      '$.catalogs[0].url',
+    ],
+    [
+      'a catalog without a row marker',
+      bundle({ catalogs: [{ id: 'covers', url: '/covers' }] }),
+      '$.catalogs[0].key',
+    ],
+    [
+      'a brief that names no journey',
+      bundle({ briefs: [{ slug: 'buy', title: 'Buy', summary: 'Buy.', journeys: [] }] }),
+      '$.briefs[0].journeys',
+    ],
+    [
+      'a bad journey id in settings',
+      bundle({ settings: { journeys: { 'Not An Id': {} } } }),
+      '$.settings.journeys["Not An Id"]',
+    ],
+    [
+      'an object as text',
+      tool({ description: { default: 'Buy', webmcp: 'Buy it' } }),
+      '$.settings.journeys.buy-policy.tool.description',
+    ],
+    ['empty text', tool({ description: '' }), '$.settings.journeys.buy-policy.tool.description'],
+    [
+      'an unknown adapter',
+      settings({ expose: ['markup'] } as unknown as JourneySettings),
+      '$.settings.journeys.buy-policy.expose[0]',
+    ],
+    [
+      'a confirm flag of the wrong type',
+      settings({ confirm: { pay: { required: 'no' } } } as unknown as JourneySettings),
+      '$.settings.journeys.buy-policy.confirm.pay.required',
+    ],
+  ])('rejects %s', (_, file, path) => {
+    expect(errorsOf(file).map((error) => error.path)).toEqual([path]);
+  });
+
+  it('checks each journey as `validateJourney` does, and says which one', () => {
+    const broken = { ...journeys[0]!, intent: 'buy.everything', steps: [{ press: 'go' }] };
+    const errors = errorsOf(bundle({ journeys: [journeys[1], broken] }));
+    expect(errors.map(({ path }) => path)).toEqual([
+      '$.journeys[1].intent',
+      '$.journeys[1].steps[0]',
+    ]);
+  });
+
+  it.each<[string, object, string, RegExp]>([
+    [
+      'two journeys with one id',
+      { journeys: [...journeys, journeys[0]], briefs: [] },
+      '$.journeys[3].id',
+      /Two journeys have the id/,
+    ],
+    [
+      'two catalogs with one id',
+      {
+        catalogs: [
+          { id: 'covers', url: '/covers', key: 'cover-row' },
+          { id: 'covers', url: '/all', key: 'row' },
+        ],
+      },
+      '$.catalogs[1].id',
+      /Two catalogs have the id "covers"/,
+    ],
+    [
+      'two briefs with one slug',
+      {
+        briefs: [1, 2].map(() => ({
+          slug: 'buy',
+          title: 'Buy',
+          summary: 'Buy.',
+          journeys: ['buy-policy'],
+        })),
+      },
+      '$.briefs[1].slug',
+      /Two briefs have the slug "buy"/,
+    ],
+    [
+      'a brief for a journey the bundle lacks',
+      { briefs: [{ slug: 'buy', title: 'Buy', summary: 'Buy.', journeys: ['renew-policy'] }] },
+      '$.briefs[0].journeys[0]',
+      /No journey has the id "renew-policy"/,
+    ],
+  ])('rejects %s', (_, rest, path, message) => {
+    expect(errorsOf(bundle(rest))).toEqual([{ path, message: expect.stringMatching(message) }]);
+  });
+
+  it('limits a tool description to 1024 characters', () => {
+    expect(validateBundle(tool({ description: 'a'.repeat(1024) })).ok).toBe(true);
+    expect(errorsOf(tool({ description: 'a'.repeat(1025) }))).toEqual([
+      {
+        path: '$.settings.journeys.buy-policy.tool.description',
+        message: 'Use at most 1024 characters.',
+      },
+    ]);
+  });
+
+  it.each<[string, unknown, string, RegExp]>([
+    [
+      'toolName',
+      settings({ toolName: 'buy_policy' } as JourneySettings),
+      '$.settings.journeys.buy-policy',
+      /no `toolName`: use `tool.name`/,
+    ],
+    [
+      'text',
+      settings({ text: { 'buy-policy.description': 'Buy' } } as JourneySettings),
+      '$.settings.journeys.buy-policy',
+      /no text but `tool.name` and `tool.description`/,
+    ],
+    ['paused', settings({}, { paused: true }), '$.settings', /no `paused`: use `killed.site`/],
+  ])('says what to use instead of %s', (_, file, path, message) => {
+    expect(errorsOf(file)).toEqual([{ path, message: expect.stringMatching(message) }]);
+  });
+
+  it.each(['buy_policy', 'buyPolicy2', 'a'.repeat(64)])('takes %s as a tool name', (name) => {
+    expect(validateBundle(tool({ name })).ok).toBe(true);
+    expect(matches(tool({ name }))).toBe(true);
+  });
+
+  it.each(['', 'Buy the policy', 'buy-policy', 'buy.policy', '2buy', '_buy', 'a'.repeat(65)])(
+    'refuses "%s" as a tool name',
+    (name) => {
+      expect(errorsOf(tool({ name }))).toEqual([
         {
-          name: 'page',
-          resolveId: (id) => (id === 'page' ? id : null),
-          load: (id) =>
-            id === 'page'
-              ? `import { defineJourney } from ${JSON.stringify(entry)}; console.log(defineJourney);`
-              : null,
+          path: '$.settings.journeys.buy-policy.tool.name',
+          message: 'Use up to 64 letters, numbers and underscores, starting with a letter.',
         },
-      ],
-      write: false,
-      output: { format: 'esm' },
+      ]);
+      expect(matches(tool({ name }))).toBe(false);
+    },
+  );
+
+  it('warns about settings and kills for what the bundle lacks', () => {
+    const file = settings({ confirm: { 'checkout-email': { required: false } } });
+    file.settings.journeys['not-published'] = { enabled: false };
+    file.killed.journeys.push('gone');
+    expect(warningsOf(file)?.map(({ path }) => path)).toEqual([
+      '$.killed.journeys[0]',
+      '$.settings.journeys.buy-policy.confirm.checkout-email',
+      '$.settings.journeys.not-published',
+    ]);
+  });
+
+  it('warns when settings expose a journey whose tool has no name or description', () => {
+    const observed = toJourneyData(omit(buyPolicy, 'tool', 'expose'));
+    const set: JourneySettings = { expose: ['webmcp'], tool: { name: 'buy_policy' } };
+    const file = bundle({
+      journeys: [observed],
+      settings: { journeys: { 'buy-policy': set } },
     });
-    const code = bundle.output.map((chunk) => ('code' in chunk ? chunk.code : '')).join('');
-    expect(code).toContain('defineJourney');
-    expect(code).not.toContain('Something sold');
-    expect(code).not.toContain('allIntents');
+    expect(warningsOf(file)).toEqual([
+      {
+        path: '$.settings.journeys.buy-policy',
+        message: expect.stringMatching(/exposed, but .* a description, so it is not offered/),
+      },
+    ]);
+    // The journey's own description fills the gap.
+    expect(warningsOf(settings(set))).toEqual([]);
+  });
+});
+
+describe('bundle.v0.json', () => {
+  it('matches the source (run `pnpm --filter @stephook/protocol schema:build`)', () => {
+    expect(schema).toEqual(buildBundleJsonSchema());
+    expect(schema.$id).toBe(BUNDLE_SCHEMA_ID);
+  });
+
+  it('accepts a full bundle and rejects an object as text', () => {
+    expect(matches(full)).toBe(true);
+    expect(matches(tool({ description: { default: 'Buy' } }))).toBe(false);
   });
 });

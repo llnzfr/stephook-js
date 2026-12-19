@@ -8,7 +8,7 @@ import type { EventInput } from './events';
 import type { LinkLeft } from './perform/args';
 import type { CallResult } from './perform/result';
 import type { Resolved } from './resolver';
-import type { SettingsClient, SettingsOptions } from './settings';
+import type { BundleClient, BundleOptions } from './bundle';
 
 /** What the observer and the drivers both get for one journey. */
 export interface JourneyContext {
@@ -157,8 +157,8 @@ export interface Parts {
   links?: LinkSource;
   /** Loaded the first time a journey is performed, as its own chunk. */
   performer?: () => Promise<Performer>;
-  /** Called only with a site key or a settings URL, so without them nothing is fetched. */
-  createSettings: (options: SettingsOptions) => SettingsClient;
+  /** Called only with a site key or a local bundle, so without them nothing is fetched. */
+  createBundle: (options: BundleOptions) => BundleClient;
   /** This visit's experiment variant of a tool's text, by `<journey id>.tool.name` or `.description`. */
   variant?: (key: string) => string | undefined;
   /** `false` where there is no page, such as on a server: `init` then does nothing. */

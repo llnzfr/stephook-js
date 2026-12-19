@@ -2,7 +2,7 @@ import {
   defineJourney,
   type JourneyData,
   type JourneySettings,
-  type Settings,
+  type SiteBundle,
 } from '@stephook/protocol';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
 import type {
@@ -13,20 +13,28 @@ import type {
   Parts,
   PerformRequest,
 } from '../src/seams';
-import type { SettingsClient } from '../src/settings';
+import type { BundleClient } from '../src/bundle';
 
-/** A settings file, with the journeys given. */
+/** A site bundle with these settings for its journeys, and no journey of its own. */
 export const file = (
   journeys: Record<string, JourneySettings> = {},
-  rest: Partial<Settings> = {},
-): Settings => ({
+  rest: Partial<SiteBundle> = {},
+): SiteBundle => ({
   site: 'sk_test',
   environment: 'production',
   version: 1,
+  configHash: '0'.repeat(64),
   publishedAt: '2026-12-15T00:00:00Z',
-  journeys,
+  journeys: [],
+  catalogs: [],
+  briefs: [],
+  settings: { journeys },
+  killed: { site: false, journeys: [] },
   ...rest,
 });
+
+/** What stops every journey of a site. */
+export const killed = { killed: { site: true, journeys: [] } };
 
 export const quote = defineJourney({
   id: 'get-quote',
@@ -90,11 +98,11 @@ export function fakeDriver(log: string[] = [], names: string[] = []) {
   return { driver, attached };
 }
 
-/** A settings client whose file the test sets: `saved` is there at once, as a saved copy is. */
-export function fakeSettings(saved?: Settings) {
+/** A bundle client whose bundle the test sets: `saved` is there at once, as a checked copy is. */
+export function fakeBundle(saved?: SiteBundle) {
   let current = saved;
   const listeners = new Set<() => void>();
-  const client: SettingsClient = {
+  const client: BundleClient = {
     get: () => current,
     subscribe(listener) {
       listeners.add(listener);
@@ -108,8 +116,8 @@ export function fakeSettings(saved?: Settings) {
   };
   return {
     client,
-    /** A fresh file arrives, or with `undefined` the settings are gone. */
-    publish(next: Settings | undefined) {
+    /** A fresh bundle arrives, or with `undefined` it is gone. */
+    publish(next: SiteBundle | undefined) {
       current = next;
       for (const listener of listeners) listener();
     },
@@ -117,13 +125,13 @@ export function fakeSettings(saved?: Settings) {
 }
 
 /** Every part faked, with `log` holding the order things were attached and detached in. */
-export function fakes(saved?: Settings) {
+export function fakes(saved?: SiteBundle) {
   const log: string[] = [];
   const names: string[] = [];
   const { engine, runs } = recordedEngine();
   const { observer, attached: observed } = fakeObserver(log);
   const { driver, attached: driven } = fakeDriver(log, names);
-  const { client, publish } = fakeSettings(saved);
+  const { client, publish } = fakeBundle(saved);
   /** Each call that reached the code that performs, which here does nothing and never answers. */
   const performed: PerformRequest[] = [];
   const parts: Parts = {
@@ -136,7 +144,7 @@ export function fakes(saved?: Settings) {
         return new Promise(() => {});
       },
     }),
-    createSettings: () => client,
+    createBundle: () => client,
   };
   return { performed, parts, log, names, runs, observed, driven, driver, observer, publish };
 }

@@ -15,7 +15,8 @@ free developer tier.
 ## Without a key
 
 With no site key, the SDK makes no network request. Journeys, catalogs and briefs come from local
-test data, served by `stephook dev`. These all work:
+test data, served by `stephook dev`. The SDK reads that local bundle only with `debug` on and only
+on a page on your own machine, such as `localhost`. These all work:
 
 - The observer, which follows a journey on the page whoever acts.
 - `perform`, which runs a journey from code.
@@ -32,7 +33,9 @@ production runs. Don't commit the pulled files. Pull them again for each run.
 
 ## In production
 
-A site key tells the SDK where to fetch your journeys. StepHook is the only production source:
+A site key tells the SDK where to fetch your site bundle: your journeys and their settings, signed
+by StepHook. The SDK saves the last good one in the browser, so your journeys keep working when
+StepHook can't be reached. StepHook is the only production source:
 journeys come from StepHook, and `brief()` on your server serves your briefs from StepHook. There is
 no production mode without an account. The developer tier is free.
 

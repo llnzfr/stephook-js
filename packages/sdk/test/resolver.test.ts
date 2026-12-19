@@ -1,13 +1,13 @@
-import type { JourneyData, Settings } from '@stephook/protocol';
+import type { JourneyData, SiteBundle } from '@stephook/protocol';
 import { describe, expect, it } from 'vitest';
 import { createResolver } from '../src/resolver';
-import { file, omit, quote } from './fakes';
+import { file, killed, omit, quote } from './fakes';
 
 const journey = quote as JourneyData;
 
-function resolver(settings?: Settings, variants: Record<string, string> = {}) {
+function resolver(bundle?: SiteBundle, variants: Record<string, string> = {}) {
   return createResolver(journey, {
-    settings: () => settings,
+    bundle: () => bundle,
     variant: (name) => new Map(Object.entries(variants)).get(name),
   });
 }
@@ -37,7 +37,7 @@ describe('the resolver', () => {
 
   // Never made from the id or the title, so neither can rename a tool.
   it('has no tool name or description when neither the journey nor settings give one', () => {
-    const layers = { settings: () => undefined, variant: () => undefined };
+    const layers = { bundle: () => undefined, variant: () => undefined };
     const bare = omit(journey, 'tool');
     const untitled = createResolver({ ...bare, title: 'Get a price' }, layers);
     expect(untitled.tool('name')).toEqual({ value: undefined, source: 'default' });
@@ -48,7 +48,7 @@ describe('the resolver', () => {
     expect(resolver().expose()).toEqual({ value: ['webmcp'], source: 'default' });
     const hidden = file({ 'get-quote': { expose: [] } });
     expect(resolver(hidden).expose()).toEqual({ value: [], source: 'settings' });
-    const layers = { settings: () => undefined, variant: () => undefined };
+    const layers = { bundle: () => undefined, variant: () => undefined };
     const observed = omit(journey, 'expose');
     expect(createResolver(observed, layers).expose()).toEqual({ value: [], source: 'default' });
   });
@@ -67,7 +67,13 @@ describe('the resolver', () => {
   it('is stopped by the site or by the journey', () => {
     expect(resolver().stopped()).toBe(false);
     expect(resolver(file()).stopped()).toBe(false);
-    expect(resolver(file({}, { paused: true })).stopped()).toBe(true);
+    expect(resolver(file({}, killed)).stopped()).toBe(true);
+    expect(resolver(file({}, { killed: { site: false, journeys: ['get-quote'] } })).stopped()).toBe(
+      true,
+    );
+    expect(resolver(file({}, { killed: { site: false, journeys: ['other'] } })).stopped()).toBe(
+      false,
+    );
     expect(resolver(file({ 'get-quote': { enabled: false } })).stopped()).toBe(true);
   });
 
@@ -75,7 +81,7 @@ describe('the resolver', () => {
     const odd = createResolver(
       { ...journey, id: 'constructor' },
       {
-        settings: () => file(),
+        bundle: () => file(),
         variant: () => undefined,
       },
     );

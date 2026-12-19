@@ -4,7 +4,7 @@
  */
 export type * from '@stephook/protocol';
 export type { EventHandler, SdkErrorEvent, SettingsRejectedEvent, StephookEvent } from './events';
-export type { RejectReason, SettingsPublicKey } from './settings';
+export type { RejectReason } from './bundle';
 export type {
   PerformError,
   PerformErrorKind,

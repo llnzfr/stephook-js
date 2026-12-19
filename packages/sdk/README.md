@@ -7,11 +7,11 @@ helpers for your server. Pre-release: names may change before 1.0.
 npm i @stephook/sdk
 ```
 
-| Import                  | Holds                                                      | Runs in            |
-| ----------------------- | ---------------------------------------------------------- | ------------------ |
-| `@stephook/sdk/browser` | The runtime: observer, statechart, WebMCP driver, settings | The page           |
-| `@stephook/sdk/server`  | Server helpers (the first is still to come)                | Server routes only |
-| `@stephook/sdk`         | Shared types only, no code                                 | Anywhere           |
+| Import                  | Holds                                                    | Runs in            |
+| ----------------------- | -------------------------------------------------------- | ------------------ |
+| `@stephook/sdk/browser` | The runtime: observer, statechart, adapters, site bundle | The page           |
+| `@stephook/sdk/server`  | Server helpers (the first is still to come)              | Server routes only |
+| `@stephook/sdk`         | Shared types only, no code                               | Anywhere           |
 
 Each entry point is its own set of files, so a page bundle never holds server code. The server
 entry throws if it is loaded in a page.
@@ -25,10 +25,10 @@ stephook.init({ siteKey: 'sk_live_abc123' });
 
 The observer follows each journey, whoever acts. The WebMCP driver offers it to agents as a tool.
 
-- **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey`, `journeys` (journey data for local
-  development and tests; the product team builds production journeys in StepHook, and loading them from there is still to come),
-  `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
-  `publicKeys` if you sign them, and `debug`.
+- **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey` (the SDK loads
+  the site's journeys and settings from StepHook with it), `journeys` (journey data for local
+  development and tests; the product team builds production journeys in StepHook), `bundleUrl`
+  (a bundle served on your own machine in development) and `debug`.
 - **`register(journey)`** adds a journey, before or after `init`, and returns a function that
   removes it. Ids are unique: the first journey with an id stays.
 - **`journey(id).perform(args, options)`** does a journey's steps on the page. It is what the WebMCP
@@ -36,16 +36,16 @@ The observer follows each journey, whoever acts. The WebMCP driver offers it to 
 - **`on(type, handler)`** subscribes to one type of event, or to all of them with `event`, and
   returns a function that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
 - **Events** so far: `run_started`, `step` and `run_ended` (below), `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
-  with a `reason`, when a settings file fails a check.
+  with a `reason`, when a site bundle fails a check.
 - **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors and warnings.
 
 On a server, `init` does nothing.
 
 ## Privacy
 
-Without a site key (or a `settingsUrl`), the SDK makes no network request, to StepHook or anyone
-else. Events go only to your `stephook.on` handlers on the page. With a site key, it fetches that
-site's settings from StepHook: data only, never code. A test checks this in Chromium, Firefox and
+Without a site key, the SDK makes no network request, to StepHook or anyone else. Events go only
+to your `stephook.on` handlers on the page. With a site key, it fetches that site's bundle from
+StepHook: data only, never code. A test checks this in Chromium, Firefox and
 WebKit, and fails on any request the SDK makes.
 
 ## Script tag
@@ -84,7 +84,8 @@ npm package.
 - **Tool names** come from settings, then the journey's id with `_` for `-`. When two running
   journeys have the same name, the one registered first keeps its tool. The other is reported as an
   `sdk_error` and is observed without a tool until the names differ.
-- **Settings** can stop the site (`paused`) or a journey (`enabled: false`). A stopped journey is
+- **The bundle** can stop the site (`killed.site`) or a journey (`killed.journeys`, or
+  `enabled: false` in its settings). A stopped journey is
   detached from its drivers, then the observer, and its run stops. It is attached again when
   settings allow it.
 - **Never breaks the page.** Each call into a part or a handler is caught and reported as an
@@ -319,46 +320,59 @@ state and the four final paths. There are no parallel or history states and no d
 - **Snapshots.** `snapshot()` is plain JSON; `restore()` continues a run of the same machine (same
   format and journey hash), its timer with the time it had left.
 
-## Settings
+## Site bundle
 
-`src/settings` fetches the settings file and decides whether to apply it. It is internal, and
-`init` starts it: `createSettingsClient(options)`, then `get`, `subscribe`, `source`,
-`version` and `refresh` on the client, and `isStopped(settings, journeyId)`.
+`src/bundle` fetches the site's bundle and decides whether to use it. It is internal, and `init`
+starts it: `createBundleClient(options)`, then `get`, `subscribe`, `source`, `version` and
+`refresh` on the client, and `isStopped(bundle, journeyId)`.
 
-- **Never waits.** The client starts with the copy saved on an earlier page, or with the defaults in
-  code. `refresh()` fetches the file in the background, with 3 seconds to arrive. `source` says
-  which is in use: `stephook` (a fetched file), `saved` or `defaults`.
-- **The saved copy is checked too.** Any script on the site can write to its storage, so a signed file
+- **Where it comes from.** `https://cdn.stephook.com/v1/<siteKey>/bundle.json`. A site key belongs
+  to one environment of a site, so there is nothing else in the address.
+- **Journeys come with it.** The shell registers the bundle's journeys when it arrives. A later
+  bundle removes the ones it no longer has and replaces the ones that changed. A journey that the
+  page's own code registered first keeps its id, and the bundle's is reported as an `sdk_error`.
+- **Never waits.** The client starts with nothing. `refresh()` checks the copy saved on an earlier
+  page, and fetches the bundle in the background, with 3 seconds to arrive. `source` says which is
+  in use: `stephook` (fetched on this page), `saved`, `local` or `defaults` (none).
+- **The saved copy is checked too.** Any script on the site can write to its storage, so a bundle
   is saved with its signatures and checked again on each page. Until then, the copy can only stop
-  journeys: its texts, names and confirmations wait. A copy that fails is ignored, its version too.
-- **Two signatures.** A file is signed over its exact bytes with ES256 and ML-DSA-65. Every browser
-  checks ES256. One whose own WebCrypto has ML-DSA-65 checks that too, and then both must verify.
-  No cryptography library is loaded. The check is a separate chunk, loaded when a file arrives.
-- **Rejected files change nothing.** A bad or missing signature, an unknown key, another site or
-  environment, a wrong shape or a version lower than one already applied is reported once through
-  `onRejected`, and the settings in use stay.
-- **No site key, no request.** Without a `siteKey` or a `settingsUrl` nothing is fetched or read.
-- **Self-hosted.** A file at `settingsUrl` is plain JSON, unless `publicKeys` is given: then it must
-  be signed with them. The saved copy of an unsigned file can't be checked, so it is used as it is
-  until the fetched file replaces it, and its version blocks nothing. `@stephook/sdk/sign` makes the
-  keys (`createSettingsKeys`) and signs a file (`signSettings`), on Node 24.7 or later.
+  journeys or stop offering them: its journeys, texts, names and confirmations wait. A copy that
+  fails is ignored, its version too.
+- **The last good copy.** When StepHook can't be reached, the page runs on the saved copy.
+- **Two signatures.** A bundle is signed over its exact bytes with ES256 and ML-DSA-65. Every
+  browser checks ES256. One whose own WebCrypto has ML-DSA-65 checks that too, and then both must
+  verify. No cryptography library is loaded. The check is a separate chunk, loaded when a bundle
+  arrives.
+- **Rejected bundles change nothing.** A bad or missing signature, an unknown key, another site, a
+  wrong shape or a version lower than one already applied is reported once through `onRejected`,
+  and the bundle in use stays.
+- **No site key, no request.** Without a `siteKey` nothing is fetched or read.
+- **The browser's cache asks again.** The client sets no `If-None-Match` itself: on a request to
+  another origin that header costs a preflight request on every page. The browser sends it from
+  its own cache, so an unchanged bundle is one short answer.
+- **In development.** `bundleUrl` names a bundle that `stephook dev` serves from this machine.
+  Nobody signed it, so it is used only with `debug` on and on a page that is itself on this
+  machine (`isLoopback`: `localhost`, `*.localhost`, `127.0.0.0/8`, `::1`). Anywhere else it is
+  ignored with one warning, and the signed bundle is loaded. It is never saved.
+- **For tests.** `@stephook/sdk/sign` makes keys (`createBundleKeys`) and signs a bundle
+  (`signBundle`), on Node 24.7 or later.
 
-StepHook's own public keys are not in the SDK yet, so a file from StepHook is rejected as
+StepHook's own public keys are not in the SDK yet, so a bundle from StepHook is rejected as
 `unknown_key` for now.
 
 ### Post-quantum ready
 
 ES256 is not safe against a large quantum computer, and ML-DSA-65 is designed to be. **The
 ML-DSA-65 signature protects only visitors whose browser checks it natively.** In the others, ES256
-is the only check, so a quantum computer that can forge ES256 could forge a file for them.
+is the only check, so a quantum computer that can forge ES256 could forge a bundle for them.
 
-`settingsVerifiers` in `src/settings/verify.ts` maps each `alg` to the code that checks it:
+`bundleVerifiers` in `src/bundle/verify.ts` maps each `alg` to the code that checks it:
 
 - A browser that gains ML-DSA-65 starts to require it by itself, with no new release.
 - Once every browser has it, a release removes its `isSupported`, and ML-DSA-65 is required
-  everywhere. Files already carry both signatures, so nothing else changes.
-- Another algorithm is another entry. A signature that an SDK has no key for is ignored, so files
+  everywhere. Bundles already carry both signatures, so nothing else changes.
+- Another algorithm is another entry. A signature that an SDK has no key for is ignored, so bundles
   can carry it before the release that requires it.
 
-The SDK's keys and the browser decide what is required, never the file, so a file can't ask for
-less. A site that gives only ES256 keys in `publicKeys` needs only that signature.
+The SDK's keys and the browser decide what is required, never the bundle, so a bundle can't ask
+for less.
