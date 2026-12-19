@@ -18,29 +18,37 @@ import { kindsOf, locatorOf, stepId, walkSteps } from './walk';
 /** The name and version of the machine format. A change that breaks readers bumps the version. */
 export const MACHINE_FORMAT = 'stephook.machine/v0';
 
-/** How a run ends: one per run, whoever acted. They are the machine's final states. */
-export const outcomes = [
-  'succeeded',
-  'failed',
-  'person_declined',
-  'handed_over',
-  'abandoned',
-  'wrong_outcome',
-] as const;
+/**
+ * How the journey went, whoever acted. One per run, and the machine's final states.
+ *
+ * - `completed`: every required step on the branch taken was finished, each `confirm` included.
+ * - `declined`: the user said no at a `confirm`.
+ * - `abandoned`: the visit ended, or nothing more happened, before the steps were done.
+ * - `failed`: a step went wrong.
+ */
+export const runPaths = ['completed', 'declined', 'abandoned', 'failed'] as const;
 
-export type Outcome = (typeof outcomes)[number];
+export type RunPath = (typeof runPaths)[number];
+
+/**
+ * Whether the journey's goal was met. Recorded beside the path, and never ends a run early.
+ *
+ * - `met`: the goal's done condition was seen.
+ * - `not_met`: the goal was checked and failed, such as by a response with an error status.
+ * - `unknown`: nothing was seen before the run ended.
+ *
+ * Success is not stored. It is a view of the two: the goal was met, or more strictly the path was
+ * completed and the goal met.
+ */
+export const runGoals = ['met', 'not_met', 'unknown'] as const;
+
+export type RunGoal = (typeof runGoals)[number];
 
 /** The state a run waits in, after its last step, for the goal's done condition. */
 export const GOAL_STATE = 'goal';
 
-/**
- * A waiting state that no step leads to any more. It stays in the format until run results record
- * the path and the goal separately.
- */
-export const HANDOVER_STATE = 'goal_after_handover';
-
 /** State names a step id cannot take. */
-export const reservedStateNames: readonly string[] = [GOAL_STATE, HANDOVER_STATE, ...outcomes];
+export const reservedStateNames: readonly string[] = [GOAL_STATE, ...runPaths];
 
 /**
  * The ways a step can go wrong. The set is closed, and every step has an exit for each.
@@ -61,14 +69,13 @@ export const stepErrorKinds = [
 
 export type StepErrorKind = (typeof stepErrorKinds)[number];
 
-/** The error kinds that end the run as `failed`. */
+/** The error kinds that end the run with the path `failed`. */
 export type FatalStepErrorKind = Exclude<StepErrorKind, 'rejected'>;
 
 export interface Timeouts {
   step: number;
   confirm: number;
   goal: number;
-  handover: number;
 }
 
 /** How long a run waits in a state, in milliseconds. A step's own `timeout` comes first. */
@@ -77,10 +84,8 @@ export const defaultTimeouts: Readonly<Timeouts> = {
   step: 30_000,
   /** The same, at a `confirm`: the user reads the question and decides. */
   confirm: 300_000,
-  /** After the last step, for the goal. Running out ends the run as `wrong_outcome`. */
+  /** After the last step, for the goal. Running out ends the run with the goal `unknown`. */
   goal: 30_000,
-  /** In the handover state, for the goal. Running out ends the run as `handed_over`. */
-  handover: 1_800_000,
 };
 
 /** What a step event says about who acted and where. */
@@ -108,9 +113,15 @@ export type StepEvent =
   | (StepEventBase & { type: 'decline' })
   /** At a `branch`: the `when` markers now visible. List order breaks a tie. */
   | (StepEventBase & { type: 'seen'; markers: readonly string[] })
-  /** The goal's done condition was met, with the `report` fields of the response. */
+  /**
+   * The goal's done condition was met, with the `report` fields of the response. The run records
+   * it and goes on: only a run that is past its last step ends on it.
+   */
   | { type: 'goal.met'; report?: Record<string, unknown> }
-  /** The goal's done check failed: for example the response had an error status. */
+  /**
+   * The goal's done check failed: for example the response had an error status. Recorded like
+   * `goal.met`, which may still follow, such as after a corrected resubmission.
+   */
   | { type: 'goal.failed' }
   /** The visit ended before the run did. */
   | { type: 'abandon' };
@@ -146,7 +157,10 @@ export interface StepState {
   errors: Record<StepErrorKind, string>;
 }
 
-/** The steps are done, and the run waits for the goal. */
+/**
+ * The steps are done, and the run waits for the goal. A run that already knows its goal when it
+ * gets here takes the matching exit at once.
+ */
 export interface WaitState {
   type: 'wait';
   /** Milliseconds in this state before it expires. */
@@ -157,7 +171,7 @@ export interface WaitState {
   on?: Exits;
 }
 
-/** The run is over. Its name is the outcome. */
+/** The run is over. Its name is the run's path. */
 export interface FinalState {
   type: 'final';
 }
@@ -186,7 +200,7 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
   const data = toJourneyData(journey);
   const timeouts = { ...defaultTimeouts, ...options.timeouts };
   // Each step takes its place first, so the states come out in document order, then the goal and
-  // the outcomes: easier to read and to diff.
+  // the paths: easier to read and to diff.
   const states: Record<string, MachineState> = {};
   for (const step of walkSteps(data.steps)) states[stepId(step)] = { type: 'final' };
 
@@ -212,7 +226,7 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
       if (step.confirm !== undefined) {
         if (step.required === false) own.required = false;
         own.level = step.level ?? 'ask';
-        own.on = { approve: next, decline: 'person_declined' };
+        own.on = { approve: next, decline: 'declined' };
       } else {
         if (step.read !== undefined && step.schema !== undefined) own.schema = step.schema;
         own.on = { done: next };
@@ -235,22 +249,22 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
   };
 
   const initial = addList(data.steps, GOAL_STATE);
-  states[GOAL_STATE] = { type: 'wait', timeout: timeouts.goal, expired: 'wrong_outcome' };
-  states[HANDOVER_STATE] = {
+  // Past the last step the path is complete, whatever comes of the goal and even if the visit ends.
+  states[GOAL_STATE] = {
     type: 'wait',
-    timeout: timeouts.handover,
-    expired: 'handed_over',
-    on: { abandon: 'handed_over' },
+    timeout: timeouts.goal,
+    expired: 'completed',
+    on: { 'goal.met': 'completed', 'goal.failed': 'completed', abandon: 'completed' },
   };
-  for (const outcome of outcomes) states[outcome] = { type: 'final' };
+  for (const path of runPaths) states[path] = { type: 'final' };
 
   return {
     format: MACHINE_FORMAT,
     journey: data.id,
     hash: hashJourney(data),
     initial,
-    // The goal can be met, or the visit end, at any step.
-    on: { 'goal.met': 'succeeded', 'goal.failed': 'wrong_outcome', abandon: 'abandoned' },
+    // The visit can end at any step. The goal can be met at any step too, and is only recorded.
+    on: { abandon: 'abandoned' },
     states,
   };
 }

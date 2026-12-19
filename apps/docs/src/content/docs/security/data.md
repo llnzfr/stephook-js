@@ -21,7 +21,8 @@ An event describes where a journey is, not what the person typed.
 - When it happened, and the journey it belongs to.
 - A random id for the run, and a fingerprint of the journey's version.
 - For a step: which step, its status, and for a failure only the kind of failure.
-- For the end of a run: the outcome, the step it ended on, and who acted (a person, or an agent).
+- For the end of a run: how the journey went, whether its goal was met, the step it ended on, and
+  who acted (a person, or an agent).
 
 ## What never leaves the page
 

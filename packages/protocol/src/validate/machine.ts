@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { confirmLevels, stepKinds, type StepKind } from '../journey';
-import { MACHINE_FORMAT, outcomes, type StepErrorKind } from '../machine';
+import { MACHINE_FORMAT, runPaths, type StepErrorKind } from '../machine';
 import { journeyIdPattern } from '../identity';
 import { argument, KEY, markerValue, registry, toPublished } from './schema';
 
@@ -8,7 +8,7 @@ export const MACHINE_SCHEMA_ID = 'https://stephook.com/schemas/machine/v0.json';
 
 const marker = z.string().regex(KEY);
 const value = markerValue.optional();
-/** A state's name: a step id, a waiting state or an outcome. */
+/** A state's name: a step id, the waiting state or a path. */
 const target = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 registry.add(target, { id: 'stateName', description: 'The name of a state in `states`.' });
 
@@ -91,8 +91,8 @@ export const machineSchema = z.strictObject({
   journey: z.string().regex(journeyIdPattern),
   hash: z.string().min(1),
   initial: target,
-  on: z.strictObject(runExits),
-  states: z.object(Object.fromEntries(outcomes.map((outcome) => [outcome, final]))).catchall(state),
+  on: z.strictObject({ abandon: target }),
+  states: z.object(Object.fromEntries(runPaths.map((path) => [path, final]))).catchall(state),
 });
 
 export function buildMachineJsonSchema(): Record<string, unknown> {

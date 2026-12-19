@@ -128,6 +128,9 @@ export function observeJourney(
    * reformats what is typed often gets no `change`.
    */
   let typing: { element: Element; act: Act } | undefined;
+  /**
+   * What the goal last said, already sent to the run. It also tells a click that the page reacted.
+   */
   let held: { event: GoalEvent; at: number } | undefined;
   /** The goal's marker shows from before, so it says nothing about this run. */
   let goalWasVisible = false;
@@ -180,17 +183,27 @@ export function observeJourney(
     );
   };
 
-  const ended = ({ value, context: { step, error, handedOver, actor } }: RunSnapshot) => {
+  /**
+   * Records what the goal says. The run goes on from a step: the goal only verifies, and may still
+   * change, such as when a corrected form is sent again.
+   */
+  const noteGoal = (event: GoalEvent) => {
+    held = { event, at: Date.now() };
+    send(event);
+  };
+
+  const ended = ({ value, context: { goal: met, step, error, actor } }: RunSnapshot) => {
     clearTimeout(timer);
     run = visit = click = held = undefined;
     emit('run_ended', {
-      outcome: value,
+      // Two facts: how the journey went, and whether its goal was met.
+      path: value,
+      goal: met,
       ...(step !== undefined && { step }),
       ...(error && {
         errorKind: error.kind,
         ...(error.marker !== undefined && { marker: error.marker }),
       }),
-      ...(handedOver !== undefined && { handedOver }),
       ...(actor && { actor }),
     });
     startWasVisible = isMarkerVisible(goal.start);
@@ -261,7 +274,7 @@ export function observeJourney(
 
   const reject = (step: string, cause: Act, message: string) => {
     visit!.rejected = { cause, message };
-    // The page refused: an error response to the same input is not the end of the run.
+    // The page refused: the response to that input says nothing about the next one.
     held = undefined;
     send({ type: 'error', kind: 'rejected', step, message }, 'rejected', cause);
   };
@@ -341,7 +354,16 @@ export function observeJourney(
           send({ type: 'done', step: id, ...(value && { value: textOf(element) }) }, 'done');
           return true;
         }
-        if (state.kind === 'read') checkElement(id, state, here);
+        if (state.kind !== 'read') return false;
+        // A read the journey can do without is passed over once the page has moved on without
+        // it, or the step's time is up.
+        const left = timeLeft(state.timeout);
+        const movedOn = run!.snapshot().context.goal !== 'unknown' || nextShows(id);
+        if (state.optional && (left <= 0 || (movedOn && now - here.since > LINGER))) {
+          send({ type: 'done', step: id }, 'skipped');
+          return true;
+        }
+        checkElement(id, state, here);
         return false;
       }
     }
@@ -441,7 +463,7 @@ export function observeJourney(
     if (run === undefined) return lookForStart();
     if (doneMark !== undefined) {
       const visible = isMarkerVisible(doneMark);
-      if (visible && !goalWasVisible) held ??= { event: { type: 'goal.met' }, at: Date.now() };
+      if (visible && !goalWasVisible) noteGoal({ type: 'goal.met' });
       goalWasVisible = visible;
     }
     // Each step sends at most once here, plus its rejection.
@@ -450,20 +472,11 @@ export function observeJourney(
       if (run === undefined || snapshot?.status !== 'active') return;
       const id = snapshot.value;
       const state = steps.get(id);
-      if (state === undefined) {
-        if (held) send(held.event);
-        break;
-      }
+      if (state === undefined) break;
       if (visit?.step !== id) {
         visit = { step: id, since: Date.now(), seen: false, nextWasVisible: nextIsUsable(id) };
       }
       if (judge(id, state, visit)) continue;
-      if (run === undefined) return;
-      if (held) {
-        // A price on its way to the page is worth a short wait. An answer nobody gave is not.
-        const coming = isPassive(state) || click !== undefined || Date.now() < settlesAt;
-        if (!coming || Date.now() - held.at > HOLD) send(held.event);
-      }
       break;
     }
     if (run === undefined) return;
@@ -604,7 +617,8 @@ export function observeJourney(
       report: context.report,
       found(event) {
         if (run === undefined) return;
-        held = { event, at: Date.now() };
+        noteGoal(event);
+        if (run === undefined) return;
         // The page has yet to show what the response means, such as the fields it refuses.
         settlesAt = Date.now() + SETTLE;
         soon(SETTLE);

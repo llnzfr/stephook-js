@@ -37,7 +37,7 @@ describe("a driver's view", () => {
     expect(Object.keys(view).sort()).toEqual(['snapshot', 'subscribe']);
     expect(Object.isFrozen(view)).toBe(true);
     const copy = view.snapshot();
-    copy.value = 'succeeded';
+    copy.value = 'completed';
     copy.context.results.forged = true;
     expect(view.snapshot()).toMatchObject({ value: 'quote-zip', context: { results: {} } });
   });

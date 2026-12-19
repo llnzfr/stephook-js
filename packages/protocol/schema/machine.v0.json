@@ -22,19 +22,11 @@
     "on": {
       "type": "object",
       "properties": {
-        "goal.met": {
-          "$ref": "#/$defs/stateName"
-        },
-        "goal.failed": {
-          "$ref": "#/$defs/stateName"
-        },
         "abandon": {
           "$ref": "#/$defs/stateName"
         }
       },
       "required": [
-        "goal.met",
-        "goal.failed",
         "abandon"
       ],
       "additionalProperties": false
@@ -42,7 +34,7 @@
     "states": {
       "type": "object",
       "properties": {
-        "succeeded": {
+        "completed": {
           "type": "object",
           "properties": {
             "type": {
@@ -55,33 +47,7 @@
           ],
           "additionalProperties": false
         },
-        "failed": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "const": "final"
-            }
-          },
-          "required": [
-            "type"
-          ],
-          "additionalProperties": false
-        },
-        "person_declined": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "const": "final"
-            }
-          },
-          "required": [
-            "type"
-          ],
-          "additionalProperties": false
-        },
-        "handed_over": {
+        "declined": {
           "type": "object",
           "properties": {
             "type": {
@@ -107,7 +73,7 @@
           ],
           "additionalProperties": false
         },
-        "wrong_outcome": {
+        "failed": {
           "type": "object",
           "properties": {
             "type": {
@@ -122,12 +88,10 @@
         }
       },
       "required": [
-        "succeeded",
-        "failed",
-        "person_declined",
-        "handed_over",
+        "completed",
+        "declined",
         "abandoned",
-        "wrong_outcome"
+        "failed"
       ],
       "additionalProperties": {
         "$ref": "#/$defs/state"

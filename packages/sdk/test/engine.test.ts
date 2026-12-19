@@ -2,6 +2,8 @@ import {
   compileJourney,
   defaultTimeouts,
   defineJourney,
+  runGoals,
+  runPaths,
   stepErrorKinds,
   type JsonSchema,
   type FatalStepErrorKind,
@@ -33,12 +35,21 @@ describe('a run', () => {
     expect(start().snapshot()).toMatchObject({
       value: 'quote-zip',
       status: 'active',
-      context: { results: {} },
+      context: { goal: 'unknown', results: {} },
     });
   });
 
-  it.each(scenarios)('ends $name as $value', ({ journey, events, value }) => {
-    expect(play(start(journey), events)).toMatchObject({ value, status: 'done' });
+  it.each(scenarios)('ends $name as $value and $goal', ({ journey, events, value, goal }) => {
+    expect(play(start(journey), events)).toMatchObject({
+      value,
+      status: 'done',
+      context: { goal },
+    });
+  });
+
+  it('is covered for every path and every goal value', () => {
+    expect(new Set(scenarios.map(({ value }) => value))).toEqual(new Set(runPaths));
+    expect(new Set(scenarios.map(({ goal }) => goal))).toEqual(new Set(runGoals));
   });
 });
 
@@ -50,32 +61,42 @@ describe('every exit', () => {
     expect(play(start(small([{ click: 'only' }])), [{ type: 'done' }]).value).toBe('goal');
   });
 
-  it('goal met: succeeds, keeping the reported fields', () => {
+  it('goal met after the last step: completed and met, keeping the reported fields', () => {
     const run = start(small([{ click: 'only' }]));
     run.send({ type: 'done' });
+    expect(run.snapshot()).toMatchObject({ value: 'goal', status: 'active' });
     run.send({ type: 'goal.met', report: { plan: 'standard' } });
     expect(run.snapshot()).toMatchObject({
-      value: 'succeeded',
+      value: 'completed',
       status: 'done',
-      context: { report: { plan: 'standard' } },
+      context: { goal: 'met', report: { plan: 'standard' } },
+    });
+    expect(run.snapshot().context).not.toHaveProperty('step');
+  });
+
+  it('goal failed after the last step: completed and not_met', () => {
+    expect(
+      play(start(small([{ click: 'only' }])), [{ type: 'done' }, { type: 'goal.failed' }]),
+    ).toMatchObject({ value: 'completed', status: 'done', context: { goal: 'not_met' } });
+  });
+
+  it('goal never seen after the last step: completed and unknown when its time runs out', () => {
+    const run = start(small([{ click: 'only' }]));
+    run.send({ type: 'done' });
+    vi.advanceTimersByTime(defaultTimeouts.goal - 1);
+    expect(run.snapshot().status).toBe('active');
+    vi.advanceTimersByTime(1);
+    expect(run.snapshot()).toMatchObject({
+      value: 'completed',
+      status: 'done',
+      context: { goal: 'unknown' },
     });
   });
 
-  it('goal met: succeeds from any step, as a response can come before the last step is done', () => {
-    expect(play(start(), [quoteForm[0]!, { type: 'goal.met' }]).value).toBe('succeeded');
-  });
-
-  it('goal failed: wrong_outcome', () => {
-    expect(play(start(small([{ click: 'only' }])), [{ type: 'goal.failed' }]).value).toBe(
-      'wrong_outcome',
-    );
-  });
-
-  it('goal never met after the last step: wrong_outcome when its time runs out', () => {
-    const run = start(small([{ click: 'only' }]));
-    run.send({ type: 'done' });
-    vi.advanceTimersByTime(defaultTimeouts.goal);
-    expect(run.snapshot()).toMatchObject({ value: 'wrong_outcome', status: 'done' });
+  it('visit ended after the last step: the path is still completed', () => {
+    expect(
+      play(start(small([{ click: 'only' }])), [{ type: 'done' }, { type: 'abandon' }]),
+    ).toMatchObject({ value: 'completed', context: { goal: 'unknown' } });
   });
 
   const fatal = stepErrorKinds.filter((kind): kind is FatalStepErrorKind => kind !== 'rejected');
@@ -129,7 +150,7 @@ describe('every exit', () => {
         ['quote-start', undefined],
       ]);
       expect(run.snapshot()).toMatchObject({ status: 'active' });
-      expect(run.snapshot().context).toEqual({ results: {} });
+      expect(run.snapshot().context).toEqual({ goal: 'unknown', results: {} });
     });
 
     it("starts the step's time again", () => {
@@ -146,7 +167,6 @@ describe('every exit', () => {
       ['the step times out', () => vi.advanceTimersByTime(defaultTimeouts.step)],
       ['the step fails', (run) => run.send({ type: 'error', kind: 'not_found' })],
       ['the visit ends', (run) => run.send({ type: 'abandon' })],
-      ['the goal is met', (run) => run.send({ type: 'goal.met' })],
     ])("drops the site's message when %s", (_, end) => {
       const run = start();
       run.send(refuse('ada@example.com is taken.'));
@@ -170,12 +190,12 @@ describe('every exit', () => {
     expect(run.snapshot().value).toBe('checkout-read-documents');
   });
 
-  it('confirm no: person_declined', () => {
+  it('confirm no: declined', () => {
     const run = start(buyPolicy);
     run.restore({ ...run.snapshot(), value: 'checkout-confirm-accurate' });
     run.send({ type: 'decline' });
     expect(run.snapshot()).toMatchObject({
-      value: 'person_declined',
+      value: 'declined',
       context: { step: 'checkout-confirm-accurate' },
     });
   });
@@ -192,30 +212,95 @@ describe('every exit', () => {
     });
   });
 
-  // No step leads to the handover state any more; it goes with the run-results change.
-  describe('the handover state', () => {
-    const handedOver = () => {
-      const run = start(buyPolicy);
-      run.restore({ ...run.snapshot(), value: 'goal_after_handover', enteredAt: Date.now() });
-      return run;
-    };
+  describe('the goal', () => {
+    const journey = small([
+      { fill: 'zip', schema: { type: 'string' } },
+      { click: 'send' },
+      { confirm: 'sure' },
+    ]);
 
-    it('succeeds when the goal is met', () => {
-      const run = handedOver();
-      vi.advanceTimersByTime(defaultTimeouts.handover - 1);
+    it('never ends a run early: met at a step is recorded, and the run goes on', () => {
+      const run = start(journey);
+      const seen = vi.fn();
+      run.subscribe(seen);
+      run.send({ type: 'goal.met', report: { id: 7 } });
+      expect(run.snapshot()).toMatchObject({
+        value: 'zip',
+        status: 'active',
+        context: { goal: 'met', report: { id: 7 } },
+      });
+      // The run entered no state.
+      expect(seen).not.toHaveBeenCalled();
+    });
+
+    it('ends the run as soon as the path is completed, when it was met on the way', () => {
+      const run = start(journey);
+      play(run, [{ type: 'done' }, { type: 'goal.met' }, { type: 'done' }]);
+      expect(run.snapshot()).toMatchObject({ value: 'sure', status: 'active' });
+      run.send({ type: 'approve' });
+      expect(run.snapshot()).toMatchObject({
+        value: 'completed',
+        status: 'done',
+        context: { goal: 'met' },
+      });
+    });
+
+    it('leaves a run active when it is met while a required confirm is unanswered', () => {
+      const run = start(journey);
+      play(run, [{ type: 'done' }, { type: 'done' }, { type: 'goal.met' }]);
+      expect(run.snapshot()).toMatchObject({ value: 'sure', status: 'active' });
+      // Never answered: the visit ends.
+      run.send({ type: 'abandon' });
+      expect(run.snapshot()).toMatchObject({
+        value: 'abandoned',
+        status: 'done',
+        context: { goal: 'met', step: 'sure' },
+      });
+    });
+
+    it('lets the path go on after a failed request, so a corrected one can still meet it', () => {
+      const run = start(small([{ fill: 'zip', schema: { type: 'string' } }, { click: 'send' }]));
+      run.send({ type: 'done' });
+      // The site answers 422, and shows what it refuses.
+      run.send({ type: 'goal.failed' });
+      expect(run.snapshot()).toMatchObject({
+        value: 'send',
+        status: 'active',
+        context: { goal: 'not_met' },
+      });
+      run.send({ type: 'error', kind: 'rejected', message: 'Enter 5 digits.' });
+      expect(run.snapshot()).toMatchObject({ value: 'send', status: 'active' });
+      // Sent again, corrected: 201.
       run.send({ type: 'goal.met' });
-      expect(run.snapshot().value).toBe('succeeded');
+      run.send({ type: 'done' });
+      expect(run.snapshot()).toMatchObject({
+        value: 'completed',
+        status: 'done',
+        context: { goal: 'met' },
+      });
+      expect(run.snapshot().context).not.toHaveProperty('rejected');
     });
 
-    it('ends as handed_over when the goal is not met in time, or the visit ends', () => {
-      const run = handedOver();
-      vi.advanceTimersByTime(defaultTimeouts.handover);
-      expect(run.snapshot()).toMatchObject({ value: 'handed_over', status: 'done' });
-      expect(play(handedOver(), [{ type: 'abandon' }]).value).toBe('handed_over');
+    it('stays met when a later request fails', () => {
+      const run = start(journey);
+      play(run, [{ type: 'goal.met' }, { type: 'goal.failed' }]);
+      expect(run.snapshot().context.goal).toBe('met');
     });
 
-    it('ends as wrong_outcome when the done check fails', () => {
-      expect(play(handedOver(), [{ type: 'goal.failed' }]).value).toBe('wrong_outcome');
+    it("keeps the site's message for the step while the goal is only recorded", () => {
+      const run = start(journey);
+      run.send({ type: 'error', kind: 'rejected', message: 'Enter 5 digits.' });
+      run.send({ type: 'goal.failed' });
+      expect(run.snapshot().context).toMatchObject({
+        goal: 'not_met',
+        rejected: { message: 'Enter 5 digits.' },
+      });
+    });
+
+    it('is not recorded once the run is over', () => {
+      const run = start(journey);
+      play(run, [{ type: 'abandon' }, { type: 'goal.met' }]);
+      expect(run.snapshot()).toMatchObject({ value: 'abandoned', context: { goal: 'unknown' } });
     });
   });
 
@@ -288,6 +373,30 @@ describe('every exit', () => {
       expect(run.snapshot()).toMatchObject({
         value: 'failed',
         context: { step: 'total', error: { kind: 'unexpected', marker: 'total' }, results: {} },
+      });
+    });
+
+    it('passes over an optional read whose element never appears', () => {
+      const run = start(
+        small([{ click: 'go' }, { read: 'note', optional: true }, { click: 'next' }]),
+      );
+      run.send({ type: 'done' });
+      vi.advanceTimersByTime(defaultTimeouts.step);
+      expect(run.snapshot()).toMatchObject({
+        value: 'next',
+        status: 'active',
+        context: { results: {} },
+      });
+      expect(run.snapshot().context).not.toHaveProperty('error');
+    });
+
+    it('still fails a read the journey needs when its element never appears', () => {
+      const run = reading();
+      run.send({ type: 'done' });
+      vi.advanceTimersByTime(defaultTimeouts.step);
+      expect(run.snapshot()).toMatchObject({
+        value: 'failed',
+        context: { step: 'total', error: { kind: 'timeout' } },
       });
     });
 

@@ -51,7 +51,7 @@ const quote = journey([
   { click: 'send' },
   { read: 'price' },
 ]);
-const all = ['zip done', 'make done', 'plan done', 'send done', 'price done', '= succeeded'];
+const all = ['zip done', 'make done', 'plan done', 'send done', 'price done', '= completed met'];
 
 describe('a person', () => {
   it('completes a journey, and the page is never written to', async () => {
@@ -108,14 +108,14 @@ describe('a person', () => {
     await page.clock.runFor(240_000);
     expect((await run())?.value).toBe('make');
     await page.clock.runFor(120_000);
-    expect(await story()).toEqual(['zip done', '= abandoned']);
+    expect(await story()).toEqual(['zip done', '= abandoned unknown']);
   });
 
   it('abandons the run by leaving', async () => {
     const { page, story } = await open(shop, quote);
     await page.getByLabel('ZIP').fill('94110');
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-    expect(await story()).toEqual(['= abandoned']);
+    expect(await story()).toEqual(['= abandoned unknown']);
   });
 });
 
@@ -140,7 +140,7 @@ describe('a driver', () => {
     const ended = await until('run_ended');
     expect(ended.filter(({ type }) => type !== 'step')).toMatchObject([
       { type: 'run_started' },
-      { type: 'run_ended', outcome: 'succeeded' },
+      { type: 'run_ended', path: 'completed', goal: 'met' },
     ]);
     expect(ended.filter(({ type }) => type === 'step')).toEqual([
       { type: 'step', step: 'zip', status: 'done', trusted: false, actor: 'webmcp' },
@@ -164,7 +164,7 @@ describe('a driver', () => {
     await act(fill);
     await act(`document.querySelector('[data-stephook-key=send]').click()`);
     await until('run_ended');
-    expect(await story()).toEqual(['zip done', 'make skipped', 'send done', '= succeeded']);
+    expect(await story()).toEqual(['zip done', 'make skipped', 'send done', '= completed met']);
   });
 
   it('gets no value read without a call', async () => {
@@ -262,7 +262,8 @@ describe('a step that can not go on', () => {
   }
   const failed = (errorKind: string) => ({
     type: 'run_ended',
-    outcome: 'failed',
+    path: 'failed',
+    goal: 'unknown',
     step: 'second',
     marker: 'second',
     errorKind,
@@ -314,7 +315,8 @@ describe('a step that can not go on', () => {
     await page.locator('[data-stephook-key=first]').blur();
     await page.clock.runFor(4000);
     expect((await events()).at(-1)).toMatchObject({
-      outcome: 'failed',
+      path: 'failed',
+      goal: 'unknown',
       errorKind: 'timeout',
       step: 'ready',
     });
@@ -353,7 +355,7 @@ describe('a confirmation', () => {
     await tab.locator('[data-stephook-key=name]').blur();
     await expect.poll(async () => (await run())?.value).toBe('sure');
     await tab.locator(answer).click();
-    const rest = status === 'approved' ? [] : ['= person_declined'];
+    const rest = status === 'approved' ? [] : ['= declined unknown'];
     await expect.poll(story).toEqual(['name done', `sure ${status}`, ...rest]);
   });
 
@@ -433,7 +435,7 @@ describe('a response goal', () => {
   ])('is met through %s, after the steps that read the page', async (_, how) => {
     const body = { quote: { id: 'secret-7' }, plan: 'full' };
     const { story, run, recorded } = await ended(how, 201, body);
-    expect(await story()).toEqual(['send done', 'price done', '= succeeded']);
+    expect(await story()).toEqual(['send done', 'price done', '= completed met']);
     expect((await run())?.context.report).toEqual({ plan: 'full' });
     expect(JSON.stringify(recorded)).not.toMatch(/secret-7|full/);
   });
@@ -441,9 +443,71 @@ describe('a response goal', () => {
   it.each([
     ['an error status', 422, { quote: { id: 'a' } }],
     ['a body that does not match', 201, { quote: {} }],
-  ])('is a wrong outcome for %s', async (_, status, body) => {
-    const { recorded } = await ended(byXhr, status, body);
-    expect(recorded.at(-1)).toMatchObject({ type: 'run_ended', outcome: 'wrong_outcome' });
+  ])('is not met, with the path completed, for %s', async (_, status, body) => {
+    const { recorded, story } = await ended(byXhr, status, body);
+    expect(recorded.at(-1)).toEqual({ type: 'run_ended', path: 'completed', goal: 'not_met' });
+    expect(await story()).toEqual(['send done', 'price done', '= completed not_met']);
+  });
+
+  it('is unknown when no response comes before the wait for it ends', async () => {
+    const opened = await open(
+      ask(`document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="price">1</p>')`),
+      journey(steps, goal),
+      { clock: true },
+    );
+    await opened.page.locator('button').click();
+    await opened.page.clock.runFor(3000);
+    expect(await opened.story()).toEqual(['send done', 'price done']);
+    expect((await opened.run())?.value).toBe('goal');
+    await opened.page.clock.runFor(30_000);
+    expect(await opened.story()).toEqual(['send done', 'price done', '= completed unknown']);
+  });
+
+  /** A form whose server refuses a short ZIP with 422, and the page marks the field. */
+  const strict = `
+    <form data-stephook-key="form" novalidate>
+      <input data-stephook-key="zip" aria-describedby="zip-error"><p id="zip-error"></p>
+      <button type="button" data-stephook-key="send">Send</button>
+    </form>
+    <script>
+      const zip = document.querySelector('input');
+      document.querySelector('button').onclick = async () => {
+        const response = await fetch('/api/quotes', { method: 'POST', body: zip.value });
+        zip.setAttribute('aria-invalid', String(!response.ok));
+        document.getElementById('zip-error').textContent = response.ok ? '' : 'Enter a 5-digit ZIP code.';
+        if (response.ok) document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="price">$82</p>');
+      };
+    </script>`;
+  const strictSteps = [{ fill: 'zip', schema: text }, ...steps];
+  const answer = (route: import('playwright').Route) => {
+    const ok = /^\d{5}$/.test(route.request().postData() ?? '');
+    return route.fulfill({ status: ok ? 201 : 422, json: ok ? { quote: { id: 1 } } : {} });
+  };
+
+  it('is met by a corrected resubmission after the site refused the first', async () => {
+    const { page, story, run, until } = await open(strict, journey(strictSteps, goal));
+    await page.route('**/api/quotes', answer);
+    await page.locator('input').fill('941');
+    await page.locator('button').click();
+    await expect.poll(async () => (await run())?.context.rejected).toBeDefined();
+    // The 422 is recorded, and the run goes on from the step the site refused.
+    expect(await run()).toMatchObject({ status: 'active', context: { goal: 'not_met' } });
+    await page.locator('input').fill('94110');
+    await page.locator('button').click();
+    await until('run_ended');
+    const told = await story();
+    expect(told.filter((each) => each.endsWith('rejected'))).toHaveLength(1);
+    expect(told.slice(-3)).toEqual(['send done', 'price done', '= completed met']);
+  });
+
+  it('stays not met when the person leaves after the site refused', async () => {
+    const { page, story, run } = await open(strict, journey(strictSteps, goal));
+    await page.route('**/api/quotes', answer);
+    await page.locator('input').fill('941');
+    await page.locator('button').click();
+    await expect.poll(async () => (await run())?.context.rejected).toBeDefined();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    expect((await story()).at(-1)).toBe('= abandoned not_met');
   });
 
   it('works beside another wrapper, and takes its own away', async () => {
@@ -465,6 +529,86 @@ describe('a response goal', () => {
     );
     expect(error).toBe('TypeError');
     expect(await opened.events()).toEqual([]);
+  });
+});
+
+describe('the path and the goal', () => {
+  const pay = `
+    <form data-stephook-key="form">
+      <button type="button" data-stephook-key="send">Send</button>
+      <label><input type="checkbox" data-stephook-key="sure">I am sure</label>
+    </form>`;
+  const show = (marker: string) =>
+    `document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="${marker}">x</p>')`;
+
+  it('keeps a run going when the goal is met while a required confirm is unanswered', async () => {
+    const { page, story, run } = await open(
+      pay,
+      journey([{ click: 'send' }, { confirm: 'sure' }]),
+      {
+        clock: true,
+      },
+    );
+    await page.locator('button').click();
+    await page.evaluate(show('result'));
+    await page.clock.runFor(5000);
+    expect(await run()).toMatchObject({ value: 'sure', context: { goal: 'met' } });
+    expect(await story()).toEqual(['send done']);
+    // Never answered: the person leaves.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    expect(await story()).toEqual(['send done', '= abandoned met']);
+  });
+
+  it('ends completed and met once that confirm is answered', async () => {
+    const { page, story } = await open(pay, journey([{ click: 'send' }, { confirm: 'sure' }]), {
+      clock: true,
+    });
+    await page.locator('button').click();
+    await page.evaluate(show('result'));
+    await page.clock.runFor(5000);
+    await page.getByLabel('I am sure').check();
+    await page.clock.runFor(1000);
+    expect(await story()).toEqual(['send done', 'sure approved', '= completed met']);
+  });
+
+  it('passes over an optional read whose element never appears', async () => {
+    const { page, story } = await open(
+      pay,
+      journey([{ click: 'send' }, { read: 'note', optional: true }, { read: 'price' }]),
+      { clock: true },
+    );
+    await page.locator('button').click();
+    await page.evaluate(show('price'));
+    await page.clock.runFor(5000);
+    expect(await story()).toEqual(['send done', 'note skipped', 'price done']);
+    await page.evaluate(show('result'));
+    await page.clock.runFor(1000);
+    expect((await story()).at(-1)).toBe('= completed met');
+  });
+
+  it('passes over an optional read that is last, once its time is up', async () => {
+    const { page, story, events } = await open(
+      pay,
+      journey([{ click: 'send' }, { read: 'note', optional: true, timeout: 4000 }]),
+      { clock: true },
+    );
+    await page.locator('button').click();
+    await page.clock.runFor(5000);
+    expect(await story()).toEqual(['send done']);
+    await page.clock.runFor(2000);
+    expect(await story()).toEqual(['send done', 'note skipped']);
+    expect((await events()).map(({ type }) => type)).not.toContain('marker_error');
+  });
+
+  it('still fails a read the journey needs', async () => {
+    const { page, story } = await open(
+      pay,
+      journey([{ click: 'send' }, { read: 'note', timeout: 4000 }]),
+      { clock: true },
+    );
+    await page.locator('button').click();
+    await page.clock.runFor(7000);
+    expect((await story()).at(-1)).toBe('= failed unknown');
   });
 });
 
@@ -492,7 +636,7 @@ describe('where the steps go', () => {
     );
     await expect
       .poll(story)
-      .toEqual(['send done', 'branch-price done', 'sorry done', '= succeeded']);
+      .toEqual(['send done', 'branch-price done', 'sorry done', '= completed met']);
   });
 
   it('counts a masked field as filled when it is left', async () => {

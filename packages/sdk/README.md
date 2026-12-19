@@ -126,7 +126,11 @@ chunk, loaded with the first journey, and a driver is attached only once it is l
   makes is never an answer, and neither is a click outside the marked element or on one of two.
 - **The goal** is a marker that appears, or a response to one of the page's own requests. `fetch` and
   `XMLHttpRequest` are wrapped only while a journey with a response goal is attached, and the body
-  stays on the page. A goal waits up to 2 seconds for steps that only read the page.
+  stays on the page. What the goal says is recorded as soon as it is seen, at whatever step the run
+  is at, and the run goes on to its last step. A response that fails the goal is recorded as
+  `not_met`; a later one that meets it, such as a corrected form sent again, makes it `met`.
+- **An optional `read`** whose element never shows is skipped: once the page has moved on to the
+  next step or the goal is known, or when the step's time is up.
 
 It reports these step errors:
 
@@ -146,7 +150,7 @@ input the run is `abandoned`.
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run_started`  | `runId`, `journeyVersion`                                                                                                                                  |
 | `step`         | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), `trusted` (the browser's `isTrusted`) and, when a driver acted, `actor` |
-| `run_ended`    | those two, `outcome`, and where they apply `step`, `errorKind`, `marker` and `handedOver`                                                                  |
+| `run_ended`    | those two, `path` and `goal`, and where they apply `step`, `errorKind` and `marker`                                                                        |
 | `marker_error` | those two when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`      |
 
 No event holds a value, a response body or the site's message.
@@ -175,19 +179,18 @@ tool. It is its own chunk, loaded when a journey exposes it.
   without one gets its title, or its id.
 - **Every call answers** with a `status`:
 
-  | `status`                                        | What it means                                                                                                           |
-  | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-  | `succeeded`                                     | The goal was met. `results` has the `read` values and `report` the goal's.                                              |
-  | `rejected`                                      | The site refused a value. `error` names the argument, with the site's own message. A corrected call goes on from there. |
-  | `waiting_for_person`                            | The run is at a `confirm`. The tool never touches that control. A call after the person has answered goes on.           |
-  | `handed_over`                                   | The person finishes the task on the page.                                                                               |
-  | `failed`                                        | `error.kind` is `not_found`, `not_operable`, `timeout` or `unexpected`, with the step.                                  |
-  | `person_declined`, `wrong_outcome`, `abandoned` | How the run ended.                                                                                                      |
-  | `not_run`                                       | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy` or `cancelled`.                 |
+  | `status`                | What it means                                                                                                           |
+  | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | `completed`             | Every step was done. `goal` says whether the goal was met. `results` has the `read` values and `report` the goal's.     |
+  | `rejected`              | The site refused a value. `error` names the argument, with the site's own message. A corrected call goes on from there. |
+  | `waiting_for_person`    | The run is at a `confirm`. The tool never touches that control. A call after the person has answered goes on.           |
+  | `failed`                | `error.kind` is `not_found`, `not_operable`, `timeout` or `unexpected`, with the step.                                  |
+  | `declined`, `abandoned` | The person said no at a `confirm`, or the visit ended first.                                                            |
+  | `not_run`               | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy` or `cancelled`.                 |
 
 - **Events**: `tool_registered` says whether the browser's own WebMCP answers (`native`) or the
-  `polyfill`; `tool_unavailable` has a `reason`; `tool_call` has the `status`, and the `errorKind` and
-  `step` of an error, never its message.
+  `polyfill`; `tool_unavailable` has a `reason`; `tool_call` has the `status`, the `goal` once the run is over, and the
+  `errorKind` and `step` of an error, never its message.
 - **No WebMCP in the browser?** The [official polyfill](https://github.com/w3c-oss/webmcp-polyfill) is
   loaded, unmodified, as another chunk. Scripts and extensions that read the page's tools can then
   find them. WebMCP needs HTTPS or localhost.
@@ -206,7 +209,7 @@ journey. It is internal: the SDK calls it through the `JourneyEngine` seam (`cre
 stand in.
 
 It reads only `stephook.machine/v0` and runs one fixed shape: one state per step, one timer per
-state and the final outcomes. There are no parallel or history states and no dependencies.
+state and the four final paths. There are no parallel or history states and no dependencies.
 
 - **One writer.** The observer holds the run and is the only one that sends events. A driver gets
   `run.view`, which has `snapshot` and `subscribe` and no way to change the run: it paces itself by
@@ -222,9 +225,14 @@ state and the final outcomes. There are no parallel or history states and no dep
   so the input can be corrected. The message is for the driver to return to the agent: it goes as
   soon as the run moves, and must not be sent in an event. Every other kind ends the run as
   `failed`, with the kind and the marker in `context.error` and the step in `context.step`.
-- **Outcomes.** A run ends in one of `succeeded`, `failed`, `person_declined`, `handed_over`,
-  `abandoned` or `wrong_outcome`. No step leads to `handed_over` any more; it goes when run results
-  record the path and the goal separately.
+- **Path and goal.** A run ends on one path: `completed`, `declined`, `abandoned` or `failed`. Its
+  goal is kept beside it in `context.goal`: `met`, `not_met` or `unknown`. `goal.met` and
+  `goal.failed` are recorded at any step and never end the run there, and nobody is notified, as the
+  run enters no state. `not_met` becomes `met` when the goal is met later; `met` stays. Past the last
+  step the run waits for the goal, and ends as `completed` on either event, when the visit ends or
+  when the wait runs out. A run that knows its goal when it gets there ends at once.
+- **A `read` the journey can do without** (`optional`) is passed over when its time runs out. Any
+  other step fails with `timeout`.
 - **Never breaks the page.** An error inside the interpreter is caught, reported once through the
   `report` option, and ends the run as `failed` with the kind `unexpected` and `internal: true`. A
   subscriber's error is reported, and the other subscribers and the run carry on.

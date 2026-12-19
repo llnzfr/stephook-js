@@ -45,6 +45,7 @@ export function createDriver(
           toolName,
           driver: name,
           status: result.status,
+          ...(result.goal !== undefined && { goal: result.goal }),
           ms: Date.now() - from,
           ...(kind !== undefined && { errorKind: kind }),
           ...(step !== undefined && { step }),

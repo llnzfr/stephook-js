@@ -179,7 +179,8 @@ describe('a call', () => {
     const { call, log, events, runs } = await setup();
     const result = await call('get_quote', args);
     expect(result).toEqual({
-      status: 'succeeded',
+      status: 'completed',
+      goal: 'met',
       results: { price: 89 },
       report: { plan: 'standard' },
     });
@@ -191,7 +192,7 @@ describe('a call', () => {
       'webmcp click next',
     ]);
     expect(runs).toHaveLength(1);
-    expect(events.at(-1)).toMatchObject({ type: 'tool_call', status: 'succeeded' });
+    expect(events.at(-1)).toMatchObject({ type: 'tool_call', status: 'completed', goal: 'met' });
   });
 
   it("returns the site's message for a refused value, and completes when called with a better one", async () => {
@@ -202,7 +203,7 @@ describe('a call', () => {
       error: { kind: 'rejected', step: 'next', argument: 'dob', message: 'Enter a past date.' },
     });
     expect(JSON.stringify(events)).not.toContain('Enter a past date.');
-    expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
+    expect(await call('get_quote', args)).toMatchObject({ status: 'completed', goal: 'met' });
     expect(runs).toHaveLength(1);
     // The second call touched only what it had to.
     expect(log.slice(5)).toEqual(['webmcp click next']);
@@ -237,7 +238,8 @@ describe('a call', () => {
       },
     });
     expect(await call('get_quote', { ...args, cover: 'full cover' })).toMatchObject({
-      status: 'succeeded',
+      status: 'completed',
+      goal: 'met',
     });
   });
 
@@ -245,7 +247,7 @@ describe('a call', () => {
     const { call } = await setup();
     element('cover').toggleAttribute('disabled', true);
     setTimeout(() => element('cover').toggleAttribute('disabled', false), 100);
-    expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
+    expect(await call('get_quote', args)).toMatchObject({ status: 'completed', goal: 'met' });
   });
 
   it.each([
@@ -286,7 +288,7 @@ describe('a call', () => {
     wrapper.append(zip);
     const button = element('next');
     button.innerHTML = '<span data-stephook-key="next">Next</span>';
-    expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
+    expect(await call('get_quote', args)).toMatchObject({ status: 'completed', goal: 'met' });
   });
 
   it('runs one at a time, and stops when the agent cancels or the journey is turned off', async () => {
@@ -320,7 +322,8 @@ describe('a call', () => {
       error: { kind: 'invalid_arguments', argument: 'zip' },
     });
     expect(await call('get_quote', { ...args, zip: undefined })).toMatchObject({
-      status: 'succeeded',
+      status: 'completed',
+      goal: 'met',
     });
     expect(log[0]).toBe('someone change zip');
     expect(log[1]).toBe('webmcp change dob');

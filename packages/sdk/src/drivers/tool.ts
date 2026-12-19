@@ -7,7 +7,9 @@ import {
   walkSteps,
   type JourneyData,
   type JsonSchema,
-  type Outcome,
+  runGoals,
+  type RunGoal,
+  type RunPath,
   type StepErrorKind,
 } from '@stephook/protocol';
 import type { DriverContext } from '../seams';
@@ -16,21 +18,20 @@ import type { AgentTool } from './connection';
 /**
  * How a call ended.
  *
- * - An outcome: the run is over.
+ * - A path (`completed`, `declined`, `abandoned` or `failed`): the run is over, and `goal` says
+ *   whether its goal was met.
  * - `waiting_for_person`: the run is at the site's own confirmation. Call again to go on.
  * - `rejected`: the site refused a value. Call again with a corrected one.
  * - `not_run`: the call did nothing more than `error` says.
  */
-export type CallStatus = Outcome | 'waiting_for_person' | 'rejected' | 'not_run';
+export type CallStatus = RunPath | 'waiting_for_person' | 'rejected' | 'not_run';
 
 const statuses: readonly CallStatus[] = [
-  'succeeded',
+  'completed',
   'waiting_for_person',
-  'handed_over',
   'rejected',
   'failed',
-  'person_declined',
-  'wrong_outcome',
+  'declined',
   'abandoned',
   'not_run',
 ];
@@ -53,6 +54,8 @@ export interface CallError {
 /** What an agent gets back, for every call. */
 export interface CallResult {
   status: CallStatus;
+  /** Whether the journey's goal was met, once the run is over. */
+  goal?: RunGoal;
   /** What to do next, or what the person has to do. */
   message?: string;
   /** The `read` values so far, by step id. */
@@ -92,7 +95,13 @@ export function describeTool(journey: JourneyData, context: DriverContext): Agen
           type: 'string',
           enum: statuses,
           description:
-            'succeeded: done. waiting_for_person or rejected: follow the message, then call again. Any other: the task is not done.',
+            'completed: the steps are done, and goal says whether the task succeeded. waiting_for_person or rejected: follow the message, then call again. Any other: the task is not done.',
+        },
+        goal: {
+          type: 'string',
+          enum: runGoals,
+          description:
+            'Once the task is over. met: the site confirmed it. not_met: the site refused it. unknown: the site gave no sign.',
         },
         message: { ...text, description: 'What to do next, or what the person has to do.' },
         results: {

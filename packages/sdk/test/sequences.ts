@@ -1,5 +1,5 @@
 /** Event sequences for the demo journeys, as the observer would send them. */
-import type { Adapter, StepEvent } from '@stephook/protocol';
+import type { Adapter, RunGoal, RunPath, StepEvent } from '@stephook/protocol';
 import buyPolicy from '../../protocol/test/fixtures/demo/buy-policy';
 import chooseCover from '../../protocol/test/fixtures/demo/choose-cover';
 import getQuote from '../../protocol/test/fixtures/demo/get-quote';
@@ -46,8 +46,10 @@ export interface Scenario {
   name: string;
   journey: typeof getQuote;
   events: StepEvent[];
-  /** The state the run ends in. */
-  value: string;
+  /** How the journey went: the state the run ends in. */
+  value: RunPath;
+  /** Whether its goal was met. */
+  goal: RunGoal;
 }
 
 export const scenarios: Scenario[] = [
@@ -60,10 +62,23 @@ export const scenarios: Scenario[] = [
       { type: 'done', step: 'quote-total', value: ' $82.10 ' },
       { type: 'goal.met', report: { plan: 'standard' } },
     ],
-    value: 'succeeded',
+    value: 'completed',
+    goal: 'met',
   },
   {
-    name: 'a quote that fails on the server',
+    name: 'a quote that fails on the server, whose error the page shows',
+    journey: getQuote,
+    events: [
+      ...quoteForm,
+      { type: 'goal.failed' },
+      { type: 'seen', step: 'branch-quote-total', markers: ['quote-error'] },
+      { type: 'done', step: 'quote-error', value: 'We could not quote this car.' },
+    ],
+    value: 'completed',
+    goal: 'not_met',
+  },
+  {
+    name: 'a quote the site never answers',
     journey: getQuote,
     events: [
       ...quoteForm,
@@ -71,13 +86,15 @@ export const scenarios: Scenario[] = [
       { type: 'done', step: 'quote-error', value: 'We could not quote this car.' },
       { type: 'abandon' },
     ],
-    value: 'abandoned',
+    value: 'completed',
+    goal: 'unknown',
   },
   {
     name: 'a step that errors',
     journey: getQuote,
     events: [done('quote-zip'), { type: 'error', step: 'quote-start', kind: 'not_operable' }],
     value: 'failed',
+    goal: 'unknown',
   },
   {
     name: 'a quote with a date of birth the site refuses once',
@@ -87,14 +104,18 @@ export const scenarios: Scenario[] = [
       { type: 'error', step: 'driver-dob', kind: 'rejected', message: 'Enter a past date.' },
       ...quoteForm.slice(6),
       { type: 'goal.met' },
+      { type: 'seen', step: 'branch-quote-total', markers: ['quote-total'] },
+      { type: 'done', step: 'quote-total' },
     ],
-    value: 'succeeded',
+    value: 'completed',
+    goal: 'met',
   },
   {
     name: 'a purchase the user declines',
     journey: buyPolicy,
     events: [...checkoutForm, { type: 'decline', step: 'checkout-confirm-accurate' }],
-    value: 'person_declined',
+    value: 'declined',
+    goal: 'unknown',
   },
   {
     name: 'a purchase the user reads up on and pays for',
@@ -106,7 +127,8 @@ export const scenarios: Scenario[] = [
       { type: 'approve', step: 'checkout-pay' },
       { type: 'goal.met' },
     ],
-    value: 'succeeded',
+    value: 'completed',
+    goal: 'met',
   },
   {
     name: 'a purchase the user leaves at the payment',
@@ -118,17 +140,54 @@ export const scenarios: Scenario[] = [
       { type: 'abandon' },
     ],
     value: 'abandoned',
+    goal: 'unknown',
   },
   {
     name: 'a visit that ends mid-journey',
     journey: chooseCover,
     events: [{ type: 'abandon' }],
     value: 'abandoned',
+    goal: 'unknown',
   },
   {
-    name: 'a goal whose response is an error',
+    name: 'a visit that ends after the site refused the request',
     journey: getQuote,
-    events: [...quoteForm, { type: 'goal.failed' }],
-    value: 'wrong_outcome',
+    events: [...quoteForm, { type: 'goal.failed' }, { type: 'abandon' }],
+    value: 'abandoned',
+    goal: 'not_met',
+  },
+  {
+    name: 'a purchase that went through, left before the last confirmation',
+    journey: buyPolicy,
+    events: [
+      ...checkoutForm,
+      { type: 'approve', step: 'checkout-confirm-accurate' },
+      { type: 'goal.met' },
+      { type: 'abandon' },
+    ],
+    value: 'abandoned',
+    goal: 'met',
+  },
+  {
+    name: 'a step that errors after the goal was met',
+    journey: getQuote,
+    events: [
+      done('quote-zip'),
+      { type: 'goal.met' },
+      { type: 'error', step: 'quote-start', kind: 'not_operable' },
+    ],
+    value: 'failed',
+    goal: 'met',
+  },
+  {
+    name: 'a purchase the user declines after the site refused it once',
+    journey: buyPolicy,
+    events: [
+      ...checkoutForm,
+      { type: 'goal.failed' },
+      { type: 'decline', step: 'checkout-confirm-accurate' },
+    ],
+    value: 'declined',
+    goal: 'not_met',
   },
 ];

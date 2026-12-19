@@ -128,9 +128,6 @@ export interface Goal {
 export const GOAL_STATE = "goal";
 
 // @public
-export const HANDOVER_STATE = "goal_after_handover";
-
-// @public
 export function hashJourney(journey: JourneyData): string;
 
 // Warning: (ae-forgotten-export) The symbol "OTHER" needs to be exported by the entry point index.d.ts
@@ -424,12 +421,6 @@ export interface ObjectSchema {
 }
 
 // @public (undocumented)
-export type Outcome = (typeof outcomes)[number];
-
-// @public
-export const outcomes: readonly ["succeeded", "failed", "person_declined", "handed_over", "abandoned", "wrong_outcome"];
-
-// @public (undocumented)
 export function parseIntent(intent: Intent): IntentParts;
 
 // @public
@@ -479,6 +470,18 @@ export type ResponseMatch = {
 
 // @public
 export type ResultsSchema = ObjectSchema;
+
+// @public (undocumented)
+export type RunGoal = (typeof runGoals)[number];
+
+// @public
+export const runGoals: readonly ["met", "not_met", "unknown"];
+
+// @public (undocumented)
+export type RunPath = (typeof runPaths)[number];
+
+// @public
+export const runPaths: readonly ["completed", "declined", "abandoned", "failed"];
 
 // @public (undocumented)
 export type SchemaInput = JsonSchema | StandardSchema;
@@ -571,12 +574,18 @@ export type StepEvent =
     markers: readonly string[];
     type: 'seen';
 }) |
-/** The goal's done condition was met, with the `report` fields of the response. */
+/**
+* The goal's done condition was met, with the `report` fields of the response. The run records
+* it and goes on: only a run that is past its last step ends on it.
+*/
     {
     report?: Record<string, unknown>;
     type: 'goal.met';
 } |
-/** The goal's done check failed: for example the response had an error status. */
+/**
+* The goal's done check failed: for example the response had an error status. Recorded like
+* `goal.met`, which may still follow, such as after a corrected resubmission.
+*/
     {
     type: 'goal.failed';
 } |
@@ -625,8 +634,6 @@ export interface Timeouts {
     confirm: number;
     // (undocumented)
     goal: number;
-    // (undocumented)
-    handover: number;
     // (undocumented)
     step: number;
 }

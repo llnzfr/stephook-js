@@ -4,8 +4,6 @@
   "hash": "1fjcsb1fz1",
   "initial": "checkout-first-name",
   "on": {
-    "goal.met": "succeeded",
-    "goal.failed": "wrong_outcome",
     "abandon": "abandoned"
   },
   "states": {
@@ -112,7 +110,7 @@
       "level": "ask",
       "on": {
         "approve": "checkout-read-documents",
-        "decline": "person_declined"
+        "decline": "declined"
       },
       "timeout": 300000,
       "errors": {
@@ -130,7 +128,7 @@
       "level": "ask",
       "on": {
         "approve": "checkout-pay",
-        "decline": "person_declined"
+        "decline": "declined"
       },
       "timeout": 300000,
       "errors": {
@@ -148,7 +146,7 @@
       "level": "ask",
       "on": {
         "approve": "goal",
-        "decline": "person_declined"
+        "decline": "declined"
       },
       "timeout": 300000,
       "errors": {
@@ -162,32 +160,23 @@
     "goal": {
       "type": "wait",
       "timeout": 30000,
-      "expired": "wrong_outcome"
-    },
-    "goal_after_handover": {
-      "type": "wait",
-      "timeout": 1800000,
-      "expired": "handed_over",
+      "expired": "completed",
       "on": {
-        "abandon": "handed_over"
+        "goal.met": "completed",
+        "goal.failed": "completed",
+        "abandon": "completed"
       }
     },
-    "succeeded": {
+    "completed": {
       "type": "final"
     },
-    "failed": {
-      "type": "final"
-    },
-    "person_declined": {
-      "type": "final"
-    },
-    "handed_over": {
+    "declined": {
       "type": "final"
     },
     "abandoned": {
       "type": "final"
     },
-    "wrong_outcome": {
+    "failed": {
       "type": "final"
     }
   }

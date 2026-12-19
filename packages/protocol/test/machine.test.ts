@@ -5,7 +5,8 @@ import {
   defaultTimeouts,
   defineJourney,
   hashJourney,
-  outcomes,
+  runGoals,
+  runPaths,
   stepErrorKinds,
   stepId,
   toJourneyData,
@@ -23,7 +24,7 @@ describe('compileJourney', () => {
     );
   });
 
-  it('keeps the step ids as state names, in document order, then the goal and outcomes', () => {
+  it('keeps the step ids as state names, in document order, then the goal and the paths', () => {
     expect(Object.keys(compileJourney(getQuote).states)).toEqual([
       'quote-zip',
       'quote-start',
@@ -41,8 +42,7 @@ describe('compileJourney', () => {
       'quote-total',
       'quote-error',
       'goal',
-      'goal_after_handover',
-      ...outcomes,
+      ...runPaths,
     ]);
   });
 
@@ -123,11 +123,11 @@ describe('compileJourney', () => {
     expect(states['branch-a']).toMatchObject({ cases: [{ to: 'next' }, { to: 'next' }] });
   });
 
-  it('sends a yes at a confirmation on, and a no to person_declined', () => {
+  it('sends a yes at a confirmation on, and a no to declined', () => {
     expect(compileJourney(buyPolicy).states['checkout-confirm-accurate']).toMatchObject({
       marker: 'checkout-confirm-accurate',
       level: 'ask',
-      on: { approve: 'checkout-read-documents', decline: 'person_declined' },
+      on: { approve: 'checkout-read-documents', decline: 'declined' },
       timeout: defaultTimeouts.confirm,
     });
   });
@@ -146,27 +146,27 @@ describe('compileJourney', () => {
     expect(states.b).toMatchObject({ level: 'passkey', required: false });
   });
 
-  it('leads no step to the handover state', () => {
+  it('has no handover state, and ends only in a path', () => {
     for (const demo of demos) {
       const { states } = compileJourney(demo);
-      const exits = Object.values(states).flatMap((state) =>
-        state.type === 'step'
-          ? [...Object.values(state.on ?? {}), ...(state.cases ?? []).map(({ to }) => to)]
-          : [],
-      );
-      expect(exits).not.toContain('goal_after_handover');
+      expect(states).not.toHaveProperty('goal_after_handover');
+      const finals = Object.keys(states).filter((name) => states[name]!.type === 'final');
+      expect(finals).toEqual([...runPaths]);
     }
+    expect(runPaths).toEqual(['completed', 'declined', 'abandoned', 'failed']);
+    expect(runGoals).toEqual(['met', 'not_met', 'unknown']);
   });
 
-  it('waits for the goal after the last step, and lets the goal end the run at any step', () => {
+  it('waits for the goal after the last step, where everything completes the path', () => {
     const machine = compileJourney(getQuote, { timeouts: { goal: 1000 } });
-    expect(machine.states.goal).toEqual({ type: 'wait', timeout: 1000, expired: 'wrong_outcome' });
-    expect(machine.on).toEqual({
-      'goal.met': 'succeeded',
-      'goal.failed': 'wrong_outcome',
-      abandon: 'abandoned',
+    expect(machine.states.goal).toEqual({
+      type: 'wait',
+      timeout: 1000,
+      expired: 'completed',
+      on: { 'goal.met': 'completed', 'goal.failed': 'completed', abandon: 'completed' },
     });
-    for (const outcome of outcomes) expect(machine.states[outcome]).toEqual({ type: 'final' });
+    // The goal leads nowhere from a step: it is recorded, and the run goes on.
+    expect(machine.on).toEqual({ abandon: 'abandoned' });
   });
 
   it('records the format, the journey and its hash', () => {
