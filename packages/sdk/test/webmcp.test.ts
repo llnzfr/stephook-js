@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** The WebMCP connection against the official polyfill, which follows the same draft as browsers. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentTool } from '../src/drivers/connection';
-import { createWebMcpConnection } from '../src/drivers/webmcp/connection';
+import type { AgentTool } from '../src/adapters/connection';
+import { createWebMcpConnection } from '../src/adapters/webmcp/connection';
 
 interface Tool {
   name: string;

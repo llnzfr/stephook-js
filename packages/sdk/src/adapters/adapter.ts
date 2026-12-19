@@ -1,16 +1,16 @@
 /** Offers journeys to agents over one connection, as one tool each, and answers their calls. */
 import type { Adapter } from '@stephook/protocol';
-import type { AgentDriver } from '../seams';
+import type { AgentAdapter } from '../seams';
 import type { AgentConnection } from './connection';
 import { describeTool } from './tool';
 
-export function createDriver(name: Adapter, connection: AgentConnection): AgentDriver {
+export function createAdapter(name: Adapter, connection: AgentConnection): AgentAdapter {
   const detachers = new Map<string, () => void>();
 
-  const driver: AgentDriver = {
+  const adapter: AgentAdapter = {
     name,
     attach(journey, context) {
-      driver.detach(journey.id);
+      adapter.detach(journey.id);
       const detached = new AbortController();
       const { toolName } = context;
 
@@ -18,7 +18,7 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
         const from = Date.now();
         // The steps are done by the same code whoever asks: the adapter only passes the call on.
         const result = await context.perform(input, AbortSignal.any([cancelled, detached.signal]));
-        // Never the message: it can be the site's own, with what the person typed in it.
+        // Never the message: it can be the site's own, with what the user typed in it.
         const { kind, step } = result.error ?? {};
         context.emit({
           type: 'tool_call',
@@ -78,5 +78,5 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
       detachers.delete(journeyId);
     },
   };
-  return driver;
+  return adapter;
 }

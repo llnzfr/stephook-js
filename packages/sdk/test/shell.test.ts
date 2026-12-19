@@ -26,7 +26,7 @@ function setup(...[saved]: Parameters<typeof fakes>) {
 afterEach(() => void vi.restoreAllMocks());
 
 describe('init and register', () => {
-  it('attaches each journey to the observer and to the drivers it exposes', async () => {
+  it('attaches each journey to the observer and to the adapters it exposes', async () => {
     const { stephook, observed, driven } = setup();
     stephook.init({ journeys: [quote, claim, observedOnly] });
     await settle();
@@ -34,7 +34,7 @@ describe('init and register', () => {
     expect([...driven.keys()]).toEqual(['get-quote', 'file-claim']);
   });
 
-  it('registers and removes a journey after init, drivers first', async () => {
+  it('registers and removes a journey after init, adapters first', async () => {
     const { stephook, log } = setup();
     stephook.init();
     const remove = stephook.register(quote);
@@ -76,7 +76,7 @@ describe('init and register', () => {
     expect(observed.has('get-quote')).toBe(true);
   });
 
-  it('does not attach a driver that loads after the journey was removed', async () => {
+  it('does not attach an adapter that loads after the journey was removed', async () => {
     const { stephook, driven } = setup();
     stephook.init();
     stephook.register(quote)();
@@ -86,10 +86,10 @@ describe('init and register', () => {
     again();
   });
 
-  it('loads a driver once, and only when a journey exposes it', async () => {
-    const { parts, driver } = fakes();
-    const webmcp = vi.fn(() => Promise.resolve(driver));
-    const stephook = createStephook({ ...parts, drivers: { webmcp } });
+  it('loads an adapter once, and only when a journey exposes it', async () => {
+    const { parts, adapter } = fakes();
+    const webmcp = vi.fn(() => Promise.resolve(adapter));
+    const stephook = createStephook({ ...parts, adapters: { webmcp } });
     stephook.init({ journeys: [observedOnly] });
     await settle();
     expect(webmcp).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe('debug mode', () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
-  it('observes a journey with neither expose nor tool, and offers it to no driver', async () => {
+  it('observes a journey with neither expose nor tool, and offers it to no adapter', async () => {
     const plain = omit(claim, 'tool', 'expose');
     const { stephook, observed, driven, events } = setup();
     stephook.init({ debug: true, journeys: [quote, plain] });
@@ -162,16 +162,16 @@ describe('settings', () => {
     const { stephook, driven, publish } = setup(text('Saved'));
     stephook.init({ siteKey, journeys: [quote] });
     await settle();
-    const driver = driven.get('get-quote')!;
+    const adapter = driven.get('get-quote')!;
     const changed = vi.fn();
-    driver.subscribe(changed);
+    adapter.subscribe(changed);
 
-    expect(driver.toolDescription()).toBe('Saved');
+    expect(adapter.toolDescription()).toBe('Saved');
     publish(text('Fresh'));
-    expect(driver.toolDescription()).toBe('Fresh');
+    expect(adapter.toolDescription()).toBe('Fresh');
     expect(changed).toHaveBeenCalledTimes(1);
     publish(undefined);
-    expect(driver.toolDescription()).toBe('Get a quote');
+    expect(adapter.toolDescription()).toBe('Get a quote');
   });
 
   it('offers a journey that settings expose, and takes it away again', async () => {
@@ -355,7 +355,7 @@ describe('tool names', () => {
     file(Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { tool: { name } }])));
   const clash = named({ 'file-claim': 'get_quote' });
 
-  it('reach the driver, and a new name attaches it again', async () => {
+  it('reach the adapter, and a new name attaches it again', async () => {
     const { stephook, log, names, publish } = setup();
     stephook.init({ siteKey, journeys: [quote] });
     await settle();
@@ -423,7 +423,7 @@ describe('tool names', () => {
     expect(events).toEqual([]);
   });
 
-  it('do not matter for a journey that no driver offers', async () => {
+  it('do not matter for a journey that no adapter offers', async () => {
     const { stephook, driven, events } = setup(named({ 'observed-only': 'get_quote' }));
     stephook.init({ siteKey, journeys: [observedOnly, quote] });
     await settle();
@@ -439,16 +439,16 @@ describe('runs', () => {
     await settle();
     void driven.get('get-quote')!.perform({}, new AbortController().signal);
     await settle();
-    const driver = performed[0]!.context;
+    const adapter = performed[0]!.context;
     const changed = vi.fn();
-    driver.subscribe(changed);
-    expect(driver.run()).toBeUndefined();
+    adapter.subscribe(changed);
+    expect(adapter.run()).toBeUndefined();
 
     const run = observed.get('get-quote')!.startRun()!;
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(driver.run()).not.toHaveProperty('send');
+    expect(adapter.run()).not.toHaveProperty('send');
     run.send({ type: 'done' });
-    expect(driver.run()!.snapshot().value).toBe('share');
+    expect(adapter.run()!.snapshot().value).toBe('share');
   });
 
   it('stops a run when the next one starts, and when the journey is detached', () => {
@@ -510,17 +510,17 @@ describe('an error never reaches the page', () => {
     ]);
   });
 
-  it('from a driver', async () => {
-    const driver = { name: 'webmcp' as const, attach: boom, detach: boom };
-    expect(await during(() => ({ drivers: { webmcp: async () => driver } }))).toEqual([
+  it('from an adapter', async () => {
+    const adapter = { name: 'webmcp' as const, attach: boom, detach: boom };
+    expect(await during(() => ({ adapters: { webmcp: async () => adapter } }))).toEqual([
       'webmcp.attach',
       'webmcp.detach',
     ]);
   });
 
-  it('from a driver that does not load', async () => {
+  it('from an adapter that does not load', async () => {
     expect(
-      await during(() => ({ drivers: { webmcp: () => Promise.reject(new Error('offline')) } })),
+      await during(() => ({ adapters: { webmcp: () => Promise.reject(new Error('offline')) } })),
     ).toEqual(['webmcp.load']);
   });
 
@@ -599,7 +599,7 @@ describe('what a run keeps', () => {
 });
 
 describe('who is acting', () => {
-  it("tells every journey's observer about a driver's action, only while it happens", async () => {
+  it("tells every journey's observer about an adapter's action, only while it happens", async () => {
     const { stephook, observed, driven, performed } = setup();
     stephook.init({ journeys: [quote, claim] });
     await settle();

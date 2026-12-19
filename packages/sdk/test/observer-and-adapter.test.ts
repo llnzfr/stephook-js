@@ -1,6 +1,6 @@
 /**
- * The seam the observer and the drivers are built against. The observer is the only sender of
- * events. A driver acts on the page and paces itself by the run's read-only view.
+ * The seam the observer and the adapters are built against. The observer is the only sender of
+ * events. An adapter acts on the page and paces itself by the run's read-only view.
  */
 import { compileJourney, type Adapter, type StepEvent, type StepState } from '@stephook/protocol';
 import { describe, expect, it } from 'vitest';
@@ -36,7 +36,7 @@ describe('whoever acts', () => {
   });
 });
 
-describe("a driver's view", () => {
+describe("an adapter's view", () => {
   it('has no way to change the run', () => {
     const { view } = createMachine(compileJourney(getQuote));
     expect(Object.keys(view).sort()).toEqual(['snapshot', 'subscribe']);
@@ -64,7 +64,7 @@ describe("a driver's view", () => {
       );
     };
 
-    // The driver: it only has the view and the page.
+    // The adapter: it only has the view and the page.
     const messages: string[] = [];
     const drive = (view: RunView) => {
       const next = () => {

@@ -3930,7 +3930,7 @@ export const eventBatchSchema: z.ZodObject<{
             failed: "failed";
             not_run: "not_run";
             rejected: "rejected";
-            waiting_for_person: "waiting_for_person";
+            waiting_for_confirmation: "waiting_for_confirmation";
         }>;
         goal: z.ZodOptional<z.ZodEnum<{
             met: "met";
@@ -4333,7 +4333,7 @@ export const eventBatchSchema: z.ZodObject<{
             failed: "failed";
             not_run: "not_run";
             rejected: "rejected";
-            waiting_for_person: "waiting_for_person";
+            waiting_for_confirmation: "waiting_for_confirmation";
         }>;
         goal: z.ZodOptional<z.ZodEnum<{
             met: "met";
@@ -8937,7 +8937,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         failed: "failed";
         not_run: "not_run";
         rejected: "rejected";
-        waiting_for_person: "waiting_for_person";
+        waiting_for_confirmation: "waiting_for_confirmation";
     }>;
     goal: z.ZodOptional<z.ZodEnum<{
         met: "met";
@@ -9340,7 +9340,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         failed: "failed";
         not_run: "not_run";
         rejected: "rejected";
-        waiting_for_person: "waiting_for_person";
+        waiting_for_confirmation: "waiting_for_confirmation";
     }>;
     goal: z.ZodOptional<z.ZodEnum<{
         met: "met";

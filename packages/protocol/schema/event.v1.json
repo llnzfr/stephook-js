@@ -1367,9 +1367,9 @@
             "failed",
             "rejected",
             "not_run",
-            "waiting_for_person"
+            "waiting_for_confirmation"
           ],
-          "description": "How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_person at a confirmation."
+          "description": "How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_confirmation at a confirmation."
         },
         "goal": {
           "type": "string",
@@ -1525,9 +1525,9 @@
             "failed",
             "rejected",
             "not_run",
-            "waiting_for_person"
+            "waiting_for_confirmation"
           ],
-          "description": "How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_person at a confirmation."
+          "description": "How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_confirmation at a confirmation."
         },
         "goal": {
           "type": "string",

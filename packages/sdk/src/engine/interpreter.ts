@@ -38,7 +38,7 @@ export interface RunContext {
   /** The channel that performed the latest step event. Absent when it was done on the page. */
   actor?: PerformChannel;
   /**
-   * The site refused the input of the current step, with the site's own message. For the driver
+   * The site refused the input of the current step, with the site's own message. For the adapter
    * to return to the agent. Cleared as soon as the run moves, so a finished run never has it.
    */
   rejected?: { message: string };
@@ -75,7 +75,7 @@ export interface RunSnapshot {
 
 export type RunListener = (snapshot: RunSnapshot) => void;
 
-/** What a driver gets: it paces itself by the run's state and has no way to change it. */
+/** What an adapter gets: it paces itself by the run's state and has no way to change it. */
 export interface RunView {
   snapshot(): RunSnapshot;
   /**
@@ -87,7 +87,7 @@ export interface RunView {
 
 /** What the observer holds. It is the only one that sends events. */
 export interface Run extends RunView {
-  /** The same run, read-only. Hand this to a driver, never the run itself. */
+  /** The same run, read-only. Hand this to an adapter, never the run itself. */
   readonly view: RunView;
   send(event: StepEvent): void;
   /**

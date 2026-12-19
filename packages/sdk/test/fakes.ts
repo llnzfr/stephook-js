@@ -6,8 +6,8 @@ import {
 } from '@stephook/protocol';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
 import type {
-  AgentDriver,
-  DriverContext,
+  AgentAdapter,
+  AdapterContext,
   Observer,
   ObserverContext,
   Parts,
@@ -49,7 +49,7 @@ export const quote = defineJourney({
   ],
 });
 
-/** Lets pending promises settle: a driver loads in a few microtasks. */
+/** Lets pending promises settle: an adapter loads in a few microtasks. */
 export const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 /** The real engine, keeping each run it starts. */
@@ -82,8 +82,8 @@ export function fakeObserver(log: string[] = []) {
 }
 
 export function fakeDriver(log: string[] = [], names: string[] = []) {
-  const attached = new Map<string, DriverContext>();
-  const driver: AgentDriver = {
+  const attached = new Map<string, AdapterContext>();
+  const adapter: AgentAdapter = {
     name: 'webmcp',
     attach(journey, context) {
       log.push(`webmcp+${journey.id}`);
@@ -95,7 +95,7 @@ export function fakeDriver(log: string[] = [], names: string[] = []) {
       attached.delete(id);
     },
   };
-  return { driver, attached };
+  return { adapter, attached };
 }
 
 /** A bundle client whose bundle the test sets: `saved` is there at once, as a checked copy is. */
@@ -136,14 +136,14 @@ export function fakes(saved?: SiteBundle) {
   const names: string[] = [];
   const { engine, runs } = recordedEngine();
   const { observer, attached: observed } = fakeObserver(log);
-  const { driver, attached: driven } = fakeDriver(log, names);
+  const { adapter, attached: driven } = fakeDriver(log, names);
   const { client, publish } = fakeBundle(saved);
   /** Each call that reached the code that performs, which here does nothing and never answers. */
   const performed: PerformRequest[] = [];
   const parts: Parts = {
     engine,
     observer,
-    drivers: { webmcp: () => Promise.resolve(driver) },
+    adapters: { webmcp: () => Promise.resolve(adapter) },
     performer: async () => ({
       perform: (request) => {
         performed.push(request);
@@ -152,7 +152,7 @@ export function fakes(saved?: SiteBundle) {
     }),
     createBundle: () => client,
   };
-  return { performed, parts, log, names, runs, observed, driven, driver, observer, publish };
+  return { performed, parts, log, names, runs, observed, driven, adapter, observer, publish };
 }
 
 /** A copy of `value` without the given fields. */

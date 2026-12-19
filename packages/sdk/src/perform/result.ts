@@ -55,9 +55,9 @@ export interface PerformResult {
 
 /**
  * How a call ended for an adapter that returns at a confirmation instead of waiting there:
- * `waiting_for_person` says the run is at the site's own control. Call again to go on.
+ * `waiting_for_confirmation` says the run is at the site's own control. Call again to go on.
  */
-export type CallStatus = PerformStatus | 'waiting_for_person';
+export type CallStatus = PerformStatus | 'waiting_for_confirmation';
 
 /** What an adapter gets back. */
 export interface CallResult extends Omit<PerformResult, 'status'> {

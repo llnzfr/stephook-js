@@ -6,7 +6,7 @@
 import { walkSteps, type JourneyData } from '@stephook/protocol';
 import { isPath } from '../path';
 import type { LinkLeft } from '../perform/args';
-import type { AgentDriver, DriverContext } from '../seams';
+import type { AgentAdapter, AdapterContext } from '../seams';
 
 /** The intents that change nothing. A journey with one may run to its end from a link. */
 export const READ_ONLY = /^(search|view|check)\./;
@@ -23,16 +23,16 @@ const fill = ({ missing, invalid, sensitive, unknown }: LinkLeft) => ({
   unknown,
 });
 
-export function createLinkDriver(): AgentDriver {
+export function createLinkAdapter(): AgentAdapter {
   const attached = new Map<
     string,
-    { journey: JourneyData; context: DriverContext; detached: AbortController }
+    { journey: JourneyData; context: AdapterContext; detached: AbortController }
   >();
 
-  const driver: AgentDriver = {
+  const adapter: AgentAdapter = {
     name: 'url',
     attach(journey, context) {
-      driver.detach(journey.id);
+      adapter.detach(journey.id);
       attached.set(journey.id, { journey, context, detached: new AbortController() });
     },
     detach(id) {
@@ -89,7 +89,7 @@ export function createLinkDriver(): AgentDriver {
         });
     },
   };
-  return driver;
+  return adapter;
 }
 
-export const driver = createLinkDriver();
+export const adapter = createLinkAdapter();

@@ -238,7 +238,7 @@ export interface LinkIgnoredEvent extends EventEnvelope {
 }
 
 /**
- * How a call from an adapter ended: a path, `rejected`, `not_run`, or `waiting_for_person` at a
+ * How a call from an adapter ended: a path, `rejected`, `not_run`, or `waiting_for_confirmation` at a
  * confirmation. Stored: never rename one.
  */
 export const callStatuses = [
@@ -248,7 +248,7 @@ export const callStatuses = [
   'failed',
   'rejected',
   'not_run',
-  'waiting_for_person',
+  'waiting_for_confirmation',
 ] as const;
 
 /** What stops a call beside a step error. Stored: never rename one. */

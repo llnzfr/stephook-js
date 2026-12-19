@@ -135,7 +135,7 @@ describe('a person', () => {
   });
 });
 
-describe('a driver', () => {
+describe('an adapter', () => {
   const fill = `
     const zip = document.querySelector('[data-stephook-key=zip]');
     zip.value = '94110';
@@ -148,7 +148,7 @@ describe('a driver', () => {
       journey([{ fill: 'zip', schema: text }, { click: 'send' }, { read: 'price' }]),
     );
     await page.evaluate(
-      () => void (window as never as { driver: { startCall(): void } }).driver.startCall(),
+      () => void (window as never as { adapter: { startCall(): void } }).adapter.startCall(),
     );
     await act(fill);
     await expect.poll(async () => (await run())?.value).toBe('send');
@@ -411,7 +411,7 @@ describe('a confirmation', () => {
     await expect.poll(async () => (await run())?.value).not.toBe('sure');
   });
 
-  it('can not be answered by a driver', async () => {
+  it('can not be answered by an adapter', async () => {
     const {
       page: tab,
       act,
@@ -707,7 +707,7 @@ describe('a read for an agent', () => {
       journey([{ click: 'go' }, { read: 'price' }]),
     );
     await tab.evaluate(() =>
-      (window as never as { driver: { startCall(): void } }).driver.startCall(),
+      (window as never as { adapter: { startCall(): void } }).adapter.startCall(),
     );
     await tab.getByText('Go').click();
     await tab.waitForTimeout(400);

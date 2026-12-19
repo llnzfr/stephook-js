@@ -74,7 +74,7 @@ export const bundleSources: readonly ["stephook", "saved", "local", "defaults"];
 export const callErrorKinds: readonly ["not_found", "not_operable", "rejected", "timeout", "unexpected", "invalid_arguments", "not_started", "busy", "cancelled", "not_registered", "turned_off"];
 
 // @public
-export const callStatuses: readonly ["completed", "declined", "abandoned", "failed", "rejected", "not_run", "waiting_for_person"];
+export const callStatuses: readonly ["completed", "declined", "abandoned", "failed", "rejected", "not_run", "waiting_for_confirmation"];
 
 // @public
 export interface Catalog {

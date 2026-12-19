@@ -15,7 +15,7 @@ import { createEventBus, type EventHandler, type StephookEvent } from './events'
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
 import { createResolver, type Resolver } from './resolver';
 import type {
-  AgentDriver,
+  AgentAdapter,
   JourneyContext,
   Link,
   RunKeep,
@@ -111,10 +111,10 @@ interface Attachment {
 /** How long a link waits for its journey to be registered and ready. */
 const LINK_WAIT = 10_000;
 
-/** A journey's place with its drivers. A new one is made each time, so a late driver can tell. */
+/** A journey's place with its adapters. A new one is made each time, so a late adapter can tell. */
 interface Tool {
   name: string;
-  drivers: Set<AgentDriver>;
+  adapters: Set<AgentAdapter>;
 }
 
 interface Registered {
@@ -155,7 +155,7 @@ export function createStephook(parts: Parts): Stephook {
     intent: journeyId === undefined ? undefined : registry.get(journeyId)?.journey.intent,
   }));
   const { guard, report } = bus;
-  const loading = new Map<Adapter, Promise<AgentDriver | undefined>>();
+  const loading = new Map<Adapter, Promise<AgentAdapter | undefined>>();
   let options: InitOptions | undefined;
   let bundle: BundleClient | undefined;
   /** The journeys of the bundle in use: each one's text, and what removes it. */
@@ -175,19 +175,19 @@ export function createStephook(parts: Parts): Stephook {
     bundle: () => guard('bundle.get', () => bundle?.get()),
   };
 
-  /** Loads a driver once, however many journeys need it. */
+  /** Loads an adapter once, however many journeys need it. */
   const load = (name: Adapter) => {
-    let driver = loading.get(name);
-    if (driver === undefined) {
-      driver = Promise.resolve()
-        .then(() => parts.drivers[name]?.())
+    let adapter = loading.get(name);
+    if (adapter === undefined) {
+      adapter = Promise.resolve()
+        .then(() => parts.adapters[name]?.())
         .catch((error: unknown) => {
           report(`${name}.load`, error);
           return undefined;
         });
-      loading.set(name, driver);
+      loading.set(name, adapter);
     }
-    return driver;
+    return adapter;
   };
 
   const notify = (entry: Registered) => {
@@ -373,11 +373,11 @@ export function createStephook(parts: Parts): Stephook {
     const { id } = entry.journey;
     if (entry.resolver.stopped()) return ignoreLink('turned_off', id);
     if (!entry.resolver.expose().value.includes('url')) return ignoreLink('not_exposed', id);
-    const driver = [...(entry.attachment?.tool?.drivers ?? [])].find(({ open }) => open);
-    if (driver === undefined) return;
+    const adapter = [...(entry.attachment?.tool?.adapters ?? [])].find(({ open }) => open);
+    if (adapter === undefined) return;
     const opened = link;
     link = undefined;
-    guard('url.open', () => driver.open?.(id, opened), id);
+    guard('url.open', () => adapter.open?.(id, opened), id);
   };
 
   const takeLink = (taken: Link | 'framed') => {
@@ -398,17 +398,17 @@ export function createStephook(parts: Parts): Stephook {
 
   const attachDrivers = (entry: Registered, attachment: Attachment, name: string) => {
     const { journey } = entry;
-    const tool: Tool = { name, drivers: new Set() };
+    const tool: Tool = { name, adapters: new Set() };
     attachment.tool = tool;
     for (const driverName of entry.resolver.expose().value) {
-      void load(driverName).then((driver) => {
-        // The journey may have been stopped, removed or renamed while the driver loaded.
-        if (driver === undefined || entry.attachment?.tool !== tool) return;
-        tool.drivers.add(driver);
+      void load(driverName).then((adapter) => {
+        // The journey may have been stopped, removed or renamed while the adapter loaded.
+        if (adapter === undefined || entry.attachment?.tool !== tool) return;
+        tool.adapters.add(adapter);
         guard(
           `${driverName}.attach`,
           () =>
-            driver.attach(journey, {
+            adapter.attach(journey, {
               ...attachment.context,
               toolName: name,
               toolDescription: () => entry.resolver.tool('description').value ?? '',
@@ -422,13 +422,13 @@ export function createStephook(parts: Parts): Stephook {
             }),
           journey.id,
         );
-        if (!driver.open) return;
+        if (!adapter.open) return;
         // A link from the page before, whose run goes on here.
         const rest = attachment.keep.link;
         if (rest && attachment.run?.snapshot().status === 'active') {
           guard(
             'url.open',
-            () => driver.open?.(journey.id, { journey: journey.id, args: rest, resumed: true }),
+            () => adapter.open?.(journey.id, { journey: journey.id, args: rest, resumed: true }),
             journey.id,
           );
         }
@@ -441,8 +441,8 @@ export function createStephook(parts: Parts): Stephook {
     const tool = attachment?.tool;
     if (attachment === undefined || tool === undefined) return;
     attachment.tool = undefined;
-    for (const driver of tool.drivers) {
-      guard(`${driver.name}.detach`, () => driver.detach(journey.id), journey.id);
+    for (const adapter of tool.adapters) {
+      guard(`${adapter.name}.detach`, () => adapter.detach(journey.id), journey.id);
     }
   };
 
@@ -451,7 +451,7 @@ export function createStephook(parts: Parts): Stephook {
     if (attachment === undefined) return;
     attachment.listeners.clear();
     attachment.ended.abort();
-    // Drivers first, so no agent can act on a journey that nothing observes.
+    // Adapters first, so no agent can act on a journey that nothing observes.
     detachDrivers(entry);
     entry.attachment = undefined;
     guard('observer.detach', () => parts.observer?.detach(journey.id), journey.id);

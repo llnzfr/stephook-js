@@ -11,7 +11,7 @@ const journey = (steps: unknown[]): Journey =>
   ({
     id: 'book',
     intent: 'check.quote',
-    // The test reads the run as a driver would.
+    // The test reads the run as an adapter would.
     tool: { name: 'book', description: 'Book' },
     expose: ['webmcp'],
     goal: { start: { marker: 'form' }, done: { marker: 'result' } },
