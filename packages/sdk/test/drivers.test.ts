@@ -3,7 +3,7 @@ import { defineJourney, type Journey } from '@stephook/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDriver } from '../src/drivers/driver';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import { createPerformer } from '../src/perform';
 import type { Parts } from '../src/seams';
 import { createStephook } from '../src/shell';
@@ -98,8 +98,8 @@ async function setup(
   };
   openSite(meetGoal);
   const stephook = createStephook(parts);
-  const events: StephookEvent[] = [];
-  stephook.on('event', (event) => events.push(event));
+  const events: SentEvent[] = [];
+  stephook.on('event', (event) => events.push(event as never));
   stephook.init({ siteKey: 'sk_test' });
   const remove = stephook.register(the);
   stops.push(remove);
@@ -130,7 +130,7 @@ describe('the tool', () => {
         },
       },
     });
-    expect(events).toMatchObject([{ type: 'tool_registered', toolName: 'get_quote' }]);
+    expect(events).toMatchObject([{ type: 'connection', ok: true, toolName: 'get_quote' }]);
   });
 
   it('is offered again, with no second tool, when settings change its description', async () => {
@@ -141,7 +141,7 @@ describe('the tool', () => {
     expect(tools.get('get_quote')!.tool.description).toBe('Price your car');
     publish(file({ 'get-quote': { tool: { description: 'Price your car' } } }));
     await settle();
-    expect(events.filter(({ type }) => type === 'tool_registered')).toHaveLength(2);
+    expect(events.filter(({ type }) => type === 'connection')).toHaveLength(2);
   });
 
   it('goes when the journey is turned off or removed', async () => {
@@ -171,7 +171,7 @@ describe('the tool', () => {
       perform: async () => ({ status: 'not_run' }),
     });
     await settle();
-    expect(events).toMatchObject([{ type: 'tool_unavailable', reason: 'insecure_context' }]);
+    expect(events).toMatchObject([{ type: 'connection', ok: false, reason: 'insecure_context' }]);
   });
 });
 
@@ -430,13 +430,13 @@ describe('perform, by id', () => {
   });
 
   it('answers for a build that can not perform, and reports it', async () => {
-    const events: StephookEvent[] = [];
+    const events: SentEvent[] = [];
     const bare = createStephook({
       engine: { createMachine },
       drivers: {},
       createBundle: vi.fn(),
     });
-    bare.on('sdk_error', (event) => events.push(event));
+    bare.on('sdk_error', (event) => events.push(event as never));
     bare.init({ journeys: [journey] });
     expect(await bare.journey('get-quote').perform(args)).toMatchObject({
       status: 'failed',

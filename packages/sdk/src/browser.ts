@@ -16,6 +16,7 @@ export const stephook = createStephook({
   engine,
   observer,
   createBundle: createBundleClient,
+  createBeacon: async (target) => (await import('./beacon')).createBeacon(target),
   drivers: {
     async webmcp() {
       // No agent can act on a journey before something observes it.

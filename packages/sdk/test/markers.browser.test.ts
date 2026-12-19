@@ -38,7 +38,7 @@ async function left(html: string, step: unknown) {
   expect((await run())?.value).toBe('k');
   await page.clock.runFor(12_000);
   const all = await events();
-  return [all.find(({ type }) => type === 'marker_error'), all.at(-1)];
+  return [all.find(({ type }) => type === 'step_error'), all.at(-1)];
 }
 
 const failed = (errorKind: string) => ({
@@ -46,9 +46,10 @@ const failed = (errorKind: string) => ({
   channel: 'page',
   path: 'failed',
   goal: 'unknown',
-  step: 'k',
+  stepId: 'k',
   marker: 'k',
   errorKind,
+  ms: expect.any(Number) as number,
 });
 
 describe('a step whose element is of the wrong kind', () => {
@@ -60,11 +61,12 @@ describe('a step whose element is of the wrong kind', () => {
   ])('fails a %s, and says what was found', async (stepKind, step, html, found) => {
     expect(await left(html, step)).toEqual([
       {
-        type: 'marker_error',
+        type: 'step_error',
         channel: 'page',
-        step: 'k',
+        stepId: 'k',
         stepKind,
-        key: 'k',
+        errorKind: 'not_operable',
+        marker: 'k',
         problem: 'wrong_kind',
         found,
       },
@@ -88,7 +90,7 @@ describe('a step whose element is of the right kind', () => {
     const { page, events, run } = await begin(html, step);
     await page.clock.runFor(12_000);
     expect((await run())?.value).toBe('k');
-    expect((await events()).map(({ type }) => type)).not.toContain('marker_error');
+    expect((await events()).map(({ type }) => type)).not.toContain('step_error');
   });
 
   it.each([
@@ -104,11 +106,12 @@ describe('a key that is not on the page', () => {
   it('fails the step as not found, and names the key', async () => {
     expect(await left('', { click: 'k' })).toEqual([
       {
-        type: 'marker_error',
+        type: 'step_error',
         channel: 'page',
-        step: 'k',
+        stepId: 'k',
         stepKind: 'click',
-        key: 'k',
+        errorKind: 'not_found',
+        marker: 'k',
         problem: 'missing',
         found: 'no element',
       },
@@ -119,7 +122,7 @@ describe('a key that is not on the page', () => {
   it('names the value too, when the key is there with other values', async () => {
     const rows = '<button type="button" data-stephook-key="row" data-stephook-value="a">A</button>';
     const [error, end] = await left(rows, { id: 'k', click: { key: 'row', value: 'b' } });
-    expect(error).toMatchObject({ key: 'row', value: 'b', problem: 'missing' });
+    expect(error).toMatchObject({ marker: 'row', value: 'b', problem: 'missing' });
     expect(end).toMatchObject({ path: 'failed', errorKind: 'not_found', marker: 'row' });
   });
 });
@@ -146,11 +149,12 @@ describe('a key that repeats', () => {
   it('fails a step that needs one element and gives no value', async () => {
     const [error, end] = await left(rows, { id: 'k', click: 'row' });
     expect(error).toEqual({
-      type: 'marker_error',
+      type: 'step_error',
       channel: 'page',
-      step: 'k',
+      stepId: 'k',
       stepKind: 'click',
-      key: 'row',
+      errorKind: 'not_operable',
+      marker: 'row',
       problem: 'repeated',
       found: '3 elements',
     });
@@ -168,6 +172,6 @@ describe('a key that repeats', () => {
     await page.getByLabel('full').check();
     await page.clock.runFor(2500);
     expect(await story()).toEqual(['begin done', 'k done']);
-    expect((await events()).map(({ type }) => type)).not.toContain('marker_error');
+    expect((await events()).map(({ type }) => type)).not.toContain('step_error');
   });
 });

@@ -16,6 +16,16 @@ export {
   settingsSchema,
   type BundleValidation,
 } from './bundle';
+export {
+  buildEventJsonSchema,
+  EVENT_SCHEMA_ID,
+  eventBatchSchema,
+  eventSchema,
+  validateEvent,
+  validateEventBatch,
+  type BatchValidation,
+  type EventValidation,
+} from './event';
 export type { ValidationError } from './rules';
 
 export type ValidationResult =

@@ -5,9 +5,10 @@
 import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import { browserType } from './engine.browser';
 import { bundleUrl, createSigner, served, settingsFor } from './signed';
+import { expectValid } from './valid';
 
 const ORIGIN = 'https://shop.example';
 const SAVED = 'stephook.run.book-table';
@@ -79,7 +80,19 @@ const pages: Record<string, string> = {
     </form>`,
 };
 
-type Recorded = StephookEvent & Record<string, unknown>;
+type Recorded = SentEvent & Record<string, unknown>;
+
+/** What every event carries, which these tests do not look at. */
+const ENVELOPE = [
+  'at',
+  'schemaVersion',
+  'eventId',
+  'source',
+  'sdkVersion',
+  'install',
+  'intent',
+  'site',
+];
 
 let browser: Browser;
 let script: string;
@@ -147,17 +160,20 @@ async function visit({ journey: given = journey(), settings, clock = false }: Vi
         <script>${script}</script></body>`,
     });
   });
-  const events = (type?: string) =>
-    page.evaluate(
-      (wanted) =>
-        (JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[]).filter(
-          (event) => wanted === undefined || event.type === wanted,
-        ),
-      type,
+  const events = async (type?: string) => {
+    const all = await page.evaluate(
+      () => JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[],
     );
+    expectValid(all);
+    return all.filter((event) => type === undefined || event.type === type);
+  };
   const heard = async (type: string) => {
     await expect.poll(() => events(type), { timeout: 8000 }).not.toHaveLength(0);
-    return (await events(type)).map(({ at: _, ...event }) => event);
+    return (await events(type)).map((event) => {
+      const own: Record<string, unknown> = { ...event };
+      for (const name of ENVELOPE) delete own[name];
+      return own;
+    });
   };
   const value = (marker: string) =>
     page.evaluate((key) => {
@@ -177,15 +193,15 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(`${ORIGIN}/book#${LINK}&sh.via=Example%20Agent`);
     await page.getByText('Book it').waitFor();
     expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
-    expect(await heard('link_opened')).toEqual([
+    expect(await heard('partial_fill')).toEqual([
       {
-        type: 'link_opened',
+        type: 'partial_fill',
         journeyId: 'book-table',
         missing: [],
         invalid: [],
-        sensitive: [],
+        ignored: [],
         unknown: 0,
-        declaredAgent: 'Example Agent',
+        via: 'Example Agent',
       },
     ]);
     expect(await heard('run_started')).toMatchObject([{ channel: 'url' }]);
@@ -199,13 +215,18 @@ describe('a link', { timeout: 30_000 }, () => {
     expect(await heard('run_ended')).toMatchObject([
       { channel: 'url', path: 'completed', goal: 'met' },
     ]);
-    const steps = (await events('step')).map(({ step, status, actor }) => [step, status, actor]);
+    const steps = (await events('transition')).map(({ stepId, cause, isTrusted }) => [
+      stepId,
+      cause,
+      isTrusted,
+    ]);
     expect(steps).toEqual([
-      ['date', 'done', 'url'],
-      ['guests', 'done', 'url'],
-      ['email', 'done', 'url'],
-      ['review', 'done', 'url'],
-      ['book', 'approved', 'page'],
+      // The link's own input is not a person's. The press of the button is.
+      ['date', 'done', false],
+      ['guests', 'done', false],
+      ['email', 'done', false],
+      ['review', 'done', false],
+      ['book', 'approved', true],
     ]);
 
     // The values were in no request, and no event holds one, or the link.
@@ -225,7 +246,7 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.reload();
     await page.waitForTimeout(700);
     expect(await value('date')).toBe('');
-    expect(await heard('link_opened')).toHaveLength(1);
+    expect(await heard('partial_fill')).toHaveLength(1);
     expect(await events('link_performed')).toHaveLength(1);
   });
 
@@ -274,8 +295,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(
       `${ORIGIN}/book#sh.journey=book-table&sh.date=2027-03-01&sh.guests=zz9&sh.colour=crimson`,
     );
-    expect(await heard('link_opened')).toMatchObject([
-      { missing: ['email'], invalid: ['guests'], sensitive: [], unknown: 1 },
+    expect(await heard('partial_fill')).toMatchObject([
+      { missing: ['email'], invalid: ['guests'], ignored: [], unknown: 1 },
     ]);
     await expect.poll(() => value('date')).toBe('2027-03-01');
     expect(await value('guests')).toBe('');
@@ -287,13 +308,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.getByLabel('Email').fill('ana@mail.example');
     await page.getByLabel('Email').blur();
     await page.getByText('Book it').waitFor();
-    const steps = async () => (await events('step')).map(({ step, actor }) => [step, actor]);
-    await expect.poll(steps).toEqual([
-      ['date', 'url'],
-      ['guests', 'page'],
-      ['email', 'page'],
-      ['review', 'url'],
-    ]);
+    const steps = async () => (await events('transition')).map(({ stepId }) => stepId);
+    await expect.poll(steps).toEqual(['date', 'guests', 'email', 'review']);
     const all = JSON.stringify(await events());
     for (const text of ['2027-03-01', 'zz9', 'crimson', 'colour', 'ana@']) {
       expect(all).not.toContain(text);
@@ -318,8 +334,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(
       `${ORIGIN}/secrets#sh.journey=book-table&sh.date=2027-03-01&sh.password=hunter2&sh.card=card-number-x&sh.code=one-time-x`,
     );
-    expect(await heard('link_opened')).toMatchObject([
-      { missing: [], invalid: [], sensitive: ['password', 'card', 'code'], unknown: 0 },
+    expect(await heard('partial_fill')).toMatchObject([
+      { missing: [], invalid: [], ignored: ['password', 'card', 'code'], unknown: 0 },
     ]);
     await expect.poll(() => value('date')).toBe('2027-03-01');
     await page.waitForTimeout(300);
@@ -376,7 +392,7 @@ describe('a link', { timeout: 30_000 }, () => {
     const crossed = (await saved()) ?? kept;
     expect(crossed).not.toContain('s3cret');
     expect(await value('member')).toBe('');
-    expect(await heard('link_opened')).toMatchObject([{ sensitive: ['member'] }]);
+    expect(await heard('partial_fill')).toMatchObject([{ ignored: ['member'] }]);
 
     // The user types the one the link left, and the link goes on to the confirmation.
     await page.getByLabel('Member code').fill('s3cret');
@@ -394,8 +410,8 @@ describe('a link is left alone', { timeout: 30_000 }, () => {
     const { page, heard, events } = await visit({ clock: true });
     await page.goto(`${ORIGIN}/book#sh.journey=book-room&sh.date=2027-03-01`);
     await page.clock.fastForward(11_000);
-    expect(await heard('link_ignored')).toEqual([
-      { type: 'link_ignored', reason: 'unknown_journey' },
+    expect(await heard('unknown_journey')).toEqual([
+      { type: 'unknown_journey', name: 'book-room' },
     ]);
     expect(await events('run_started')).toEqual([]);
     // Its names are gone from the address bar all the same.
@@ -408,7 +424,7 @@ describe('a link is left alone', { timeout: 30_000 }, () => {
     expect(await heard('link_ignored')).toEqual([
       { type: 'link_ignored', journeyId: 'book-table', reason: 'wrong_page' },
     ]);
-    expect(await events('link_opened')).toEqual([]);
+    expect(await events('partial_fill')).toEqual([]);
   });
 
   it('when the journey is turned off, or no longer offered by link', async () => {

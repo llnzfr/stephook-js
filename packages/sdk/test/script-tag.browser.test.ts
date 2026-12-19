@@ -75,7 +75,7 @@ describe('the script tag', () => {
       .poll(() => tab.evaluate(() => (window as never as { events: unknown[] }).events))
       .toEqual([
         { type: 'run_started' },
-        { type: 'step' },
+        { type: 'transition' },
         { type: 'run_ended', path: 'completed', goal: 'met' },
       ]);
     const code = requests.filter(({ type }) => type === 'script');

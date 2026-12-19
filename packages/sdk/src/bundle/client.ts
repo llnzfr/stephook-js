@@ -1,4 +1,4 @@
-import type { SignedBundle, SiteBundle } from '@stephook/protocol';
+import type { BundleSource, SignedBundle, SiteBundle } from '@stephook/protocol';
 import { isBundle } from './guard';
 import type { BundlePublicKey } from './keys';
 import { isLoopback } from './loopback';
@@ -7,7 +7,7 @@ import { isLoopback } from './loopback';
  * Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a
  * local file in development, or nowhere. A saved copy counts once its signatures are checked.
  */
-export type BundleSource = 'stephook' | 'saved' | 'local' | 'defaults';
+export type { BundleSource };
 
 /** Why a fetched bundle was not applied. */
 export type RejectReason =
@@ -46,6 +46,10 @@ export interface BundleClient {
   get(): SiteBundle | undefined;
   readonly source: BundleSource;
   readonly version: number | undefined;
+  /** The hash of the content of the bundle in use, once its signatures are checked. */
+  readonly configHash: string | undefined;
+  /** Where the bundle in use says events go. Only a signed bundle can say. */
+  readonly ingest: string | undefined;
   /** Called each time the bundle in use changes. Returns the function that stops it. */
   subscribe(listener: () => void): () => void;
   /** Checks the saved copy, then fetches the bundle and applies it if it passes too. Never rejects. */
@@ -127,9 +131,7 @@ export function createBundleClient(options: BundleOptions): BundleClient {
   const local =
     options.localUrl !== undefined && isLoopback(location.hostname) ? options.localUrl : undefined;
   if (options.localUrl !== undefined && local === undefined) {
-    console.warn(
-      `[stephook] The local bundle is ignored on ${location.hostname}: it is used only on localhost.`,
-    );
+    console.warn(`[stephook] bundleUrl is ignored: ${location.hostname} is not localhost.`);
   }
   const url = local ?? (siteKey && `${CDN}/${encodeURIComponent(siteKey)}/bundle.json`);
   const signed = local === undefined;
@@ -272,6 +274,12 @@ export function createBundleClient(options: BundleOptions): BundleClient {
     },
     get version() {
       return current?.version;
+    },
+    get configHash() {
+      return current?.configHash;
+    },
+    get ingest() {
+      return signed ? current?.ingest : undefined;
     },
     subscribe(listener) {
       listeners.add(listener);

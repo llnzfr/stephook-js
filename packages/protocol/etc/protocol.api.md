@@ -11,7 +11,19 @@ export type Adapter = (typeof adapters)[number];
 export const adapters: readonly ["webmcp", "url"];
 
 // @public
+export type AnyEvent = EventMap[EventType];
+
+// @public
 export type ArgsSchema = ObjectSchema;
+
+// @public (undocumented)
+export const BATCH_MAX_BYTES: number;
+
+// @public (undocumented)
+export const BATCH_MAX_EVENTS = 50;
+
+// @public
+export const bindings: readonly ["native", "polyfill", "other"];
 
 // @public (undocumented)
 export interface BranchCase<S = SchemaInput> {
@@ -42,12 +54,27 @@ export interface Brief {
     title: string;
 }
 
+// @public
+export const bundleRejections: readonly ["bad_shape", "missing_alg", "unknown_key", "bad_signature", "unverifiable", "wrong_site", "rollback"];
+
 // @public (undocumented)
 export interface BundleSignature {
     alg: string;
     kid: string;
     sig: string;
 }
+
+// @public (undocumented)
+export type BundleSource = (typeof bundleSources)[number];
+
+// @public
+export const bundleSources: readonly ["stephook", "saved", "local", "defaults"];
+
+// @public
+export const callErrorKinds: readonly ["not_found", "not_operable", "rejected", "timeout", "unexpected", "invalid_arguments", "not_started", "busy", "cancelled", "not_registered", "turned_off"];
+
+// @public
+export const callStatuses: readonly ["completed", "declined", "abandoned", "failed", "rejected", "not_run", "waiting_for_person"];
 
 // @public
 export interface Catalog {
@@ -87,6 +114,24 @@ export interface CompileOptions {
     timeouts?: Partial<Timeouts>;
 }
 
+// @public (undocumented)
+export type ConfirmAnswer = (typeof confirmAnswers)[number];
+
+// @public
+export const confirmAnswers: readonly ["confirmed", "declined", "stale"];
+
+// Warning: (ae-forgotten-export) The symbol "OfStep" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "OfRun" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type ConfirmEvent = EventEnvelope & OfStep<OfRun & {
+    answer: ConfirmAnswer;
+    isTrusted?: boolean;
+    level: ConfirmLevel;
+    stepKind?: StepKind;
+    type: 'confirm';
+}>;
+
 // @public
 export type ConfirmLevel = (typeof confirmLevels)[number];
 
@@ -99,6 +144,23 @@ export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level'> & {
     level?: ConfirmLevel;
     required?: boolean;
 };
+
+// Warning: (ae-forgotten-export) The symbol "OfJourney" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type ConnectionEvent = EventEnvelope & OfJourney<{
+    binding?: (typeof bindings)[number];
+    ok: boolean;
+    protocol: string;
+    protocolVersion?: string;
+    reason?: (typeof connectionFailures)[number];
+    thrown?: string;
+    toolName: string;
+    type: 'connection';
+}>;
+
+// @public
+export const connectionFailures: readonly ["insecure_context", "blocked_by_permissions_policy", "polyfill_error", "tool_rejected", "invalid_schema", "connection_error"];
 
 // @public
 export const defaultMaxGaps: Readonly<Partial<Record<StepKind, number>>>;
@@ -114,6 +176,86 @@ export type Driver = Adapter;
 
 // @public @deprecated (undocumented)
 export const drivers: readonly ["webmcp", "url"];
+
+// @public
+export const EVENT_SCHEMA_VERSION = 1;
+
+// @public
+export interface EventBatch {
+    // (undocumented)
+    events: AnyEvent[];
+}
+
+// @public
+export interface EventEnvelope {
+    at: number;
+    // (undocumented)
+    bundleVersion?: number;
+    // (undocumented)
+    channel?: RunChannel;
+    configHash?: string;
+    eventId: string;
+    // (undocumented)
+    install: Install;
+    // (undocumented)
+    intent?: Intent;
+    journeyId?: string;
+    // (undocumented)
+    journeyVersion?: string;
+    // (undocumented)
+    personId?: string;
+    runId?: string;
+    // (undocumented)
+    schemaVersion: number;
+    // (undocumented)
+    sdkVersion: string;
+    sessionId?: string;
+    site?: string;
+    // (undocumented)
+    source: BundleSource;
+    // (undocumented)
+    type: string;
+    variant?: string;
+}
+
+// @public
+export type EventJourneyId = [keyof JourneySteps] extends [never] ? string : keyof JourneySteps & string;
+
+// @public
+export interface EventMap {
+    // (undocumented)
+    confirm: ConfirmEvent;
+    // (undocumented)
+    connection: ConnectionEvent;
+    // (undocumented)
+    link_ignored: LinkIgnoredEvent;
+    // (undocumented)
+    link_performed: LinkPerformedEvent;
+    // (undocumented)
+    partial_fill: PartialFillEvent;
+    // (undocumented)
+    run_ended: RunEndedEvent;
+    // (undocumented)
+    run_started: RunStartedEvent;
+    // (undocumented)
+    sdk_error: SdkErrorEvent;
+    // (undocumented)
+    settings_rejected: SettingsRejectedEvent;
+    // (undocumented)
+    step_error: StepErrorEvent;
+    // (undocumented)
+    tool_call: ToolCallEvent;
+    // (undocumented)
+    transition: TransitionEvent;
+    // (undocumented)
+    unknown_journey: UnknownJourneyEvent;
+}
+
+// @public (undocumented)
+export type EventType = keyof EventMap;
+
+// @public
+export const eventTypes: readonly ["run_started", "transition", "step_error", "confirm", "run_ended", "partial_fill", "unknown_journey", "link_ignored", "link_performed", "tool_call", "connection", "settings_rejected", "sdk_error"];
 
 // @public
 export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen' | 'activity'>;
@@ -158,6 +300,12 @@ export const GOAL_STATE = "goal";
 
 // @public
 export function hashJourney(journey: JourneyData): string;
+
+// @public (undocumented)
+export type Install = (typeof installs)[number];
+
+// @public
+export const installs: readonly ["npm", "script"];
 
 // Warning: (ae-forgotten-export) The symbol "OTHER" needs to be exported by the entry point index.d.ts
 //
@@ -377,6 +525,9 @@ export interface JourneySettings {
 }
 
 // @public
+export interface JourneySteps {}
+
+// @public
 export interface JourneyTool {
     description: string;
     name: string;
@@ -414,6 +565,28 @@ export interface Killed {
     site: boolean;
 }
 
+// @public
+export interface LinkIgnoredEvent extends EventEnvelope {
+    // (undocumented)
+    reason: LinkIgnoredReason;
+    // (undocumented)
+    type: 'link_ignored';
+}
+
+// @public (undocumented)
+export type LinkIgnoredReason = (typeof linkIgnoredReasons)[number];
+
+// @public
+export const linkIgnoredReasons: readonly ["framed", "not_ready", "turned_off", "not_exposed", "wrong_page", "no_confirm"];
+
+// Warning: (ae-forgotten-export) The symbol "OfOptionalStep" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "CallFields" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type LinkPerformedEvent = EventEnvelope & OfOptionalStep<CallFields & {
+    type: 'link_performed';
+}>;
+
 // @public (undocumented)
 export type LinkShape = (typeof linkShapes)[number];
 
@@ -444,6 +617,12 @@ export type MachineState = StepState | WaitState | FinalState;
 // @public
 export type Marker = [keyof Markers] extends [never] ? string : keyof Markers & string;
 
+// @public (undocumented)
+export type MarkerProblem = (typeof markerProblems)[number];
+
+// @public
+export const markerProblems: readonly ["missing", "wrong_kind", "repeated"];
+
 // @public
 export interface MarkerRef {
     // (undocumented)
@@ -473,6 +652,16 @@ export interface PageRef {
 
 // @public (undocumented)
 export function parseIntent(intent: Intent): IntentParts;
+
+// @public
+export type PartialFillEvent = EventEnvelope & OfJourney<{
+    ignored: string[];
+    invalid: string[];
+    missing: string[];
+    type: 'partial_fill';
+    unknown: number;
+    via?: string;
+}>;
 
 // @public
 export type PerformChannel = Exclude<RunChannel, 'page'>;
@@ -534,6 +723,24 @@ export type RunChannel = (typeof runChannels)[number];
 // @public
 export const runChannels: readonly ["page", "webmcp", "url", "bot", "test"];
 
+// @public
+export type RunEndedEvent = EventEnvelope & OfOptionalStep<OfRun & {
+    errorKind?: StepErrorKind;
+    goal: RunGoal;
+    marker?: string;
+    ms: number;
+    path: RunPath;
+    reason?: RunEndReason;
+    report?: Record<string, unknown>;
+    type: 'run_ended';
+}>;
+
+// @public (undocumented)
+export type RunEndReason = (typeof runEndReasons)[number];
+
+// @public
+export const runEndReasons: readonly ["stale", "journey_changed"];
+
 // @public (undocumented)
 export type RunGoal = (typeof runGoals)[number];
 
@@ -546,13 +753,34 @@ export type RunPath = (typeof runPaths)[number];
 // @public
 export const runPaths: readonly ["completed", "declined", "abandoned", "failed"];
 
+// @public
+export type RunStartedEvent = EventEnvelope & OfJourney<OfRun & {
+    type: 'run_started';
+}>;
+
 // @public (undocumented)
 export type SchemaInput = JsonSchema | StandardSchema;
+
+// @public
+export interface SdkErrorEvent extends EventEnvelope {
+    during: string;
+    thrown: string;
+    // (undocumented)
+    type: 'sdk_error';
+}
 
 // @public
 export interface Settings {
     journeys: Record<string, JourneySettings>;
     links?: LinkShape;
+}
+
+// @public
+export interface SettingsRejectedEvent extends EventEnvelope {
+    // (undocumented)
+    reason: (typeof bundleRejections)[number];
+    // (undocumented)
+    type: 'settings_rejected';
 }
 
 // @public
@@ -606,6 +834,18 @@ export type Step = StepOf<SchemaInput>;
 
 // @public
 export type StepData = StepOf<JsonSchema>;
+
+// @public
+export type StepErrorEvent = EventEnvelope & OfStep<Partial<OfRun> & {
+    errorKind: StepErrorKind;
+    found?: string;
+    isTrusted?: boolean;
+    marker?: string;
+    problem?: MarkerProblem;
+    stepKind?: StepKind;
+    type: 'step_error';
+    value?: string;
+}>;
 
 // @public (undocumented)
 export type StepErrorKind = (typeof stepErrorKinds)[number];
@@ -723,10 +963,41 @@ export interface Timeouts {
 export function toJourneyData(journey: Journey): JourneyData;
 
 // @public
+export type ToolCallEvent = EventEnvelope & OfOptionalStep<CallFields & {
+    channel: RunChannel;
+    toolName: string;
+    type: 'tool_call';
+}>;
+
+// @public
 export function toolId(journeyId: string): string;
 
 // @public
 export const toolNamePattern: RegExp;
+
+// @public (undocumented)
+export type TransitionCause = (typeof transitionCauses)[number];
+
+// @public
+export const transitionCauses: readonly ["done", "skipped", "approved", "declined"];
+
+// @public
+export type TransitionEvent = EventEnvelope & OfStep<OfRun & {
+    cause: TransitionCause;
+    from: string;
+    isTrusted?: boolean;
+    offPath?: true;
+    stepKind?: StepKind;
+    to: string;
+    type: 'transition';
+}>;
+
+// @public
+export interface UnknownJourneyEvent extends EventEnvelope {
+    name: string;
+    // (undocumented)
+    type: 'unknown_journey';
+}
 
 // @public (undocumented)
 export type WaitForStep = StepBase & Only<'waitFor'> & {

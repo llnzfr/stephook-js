@@ -13,14 +13,18 @@ give it, and that is all.
 
 ## With a site key
 
-With a site key, the SDK fetches your site bundle from `cdn.stephook.com`. Allow that host in
-`connect-src`:
+With a site key, the SDK fetches your site bundle from `cdn.stephook.com`, and sends journey
+events to `e.stephook.com`. Allow both hosts in `connect-src`:
 
 ```text
-connect-src 'self' https://cdn.stephook.com
+connect-src 'self' https://cdn.stephook.com https://e.stephook.com
 ```
 
-The request carries no cookies. It waits three seconds, and then the page carries on without it.
+The request for the bundle carries no cookies. It waits three seconds, and then the page carries
+on without it.
+
+Events are sent with `navigator.sendBeacon`, to the address your site bundle names. Nothing waits
+for an answer. If your policy blocks the host, the events are lost and the page carries on.
 
 ## Loading the runtime from a CDN
 
@@ -29,5 +33,4 @@ in `script-src`, and add the Subresource Integrity hash for the version you pin.
 
 ## Planned
 
-Sending results to StepHook, and fetching briefs, aren't built yet. This page will list
-any further hosts when they are.
+Fetching briefs isn't built yet. This page will list any further hosts when it is.

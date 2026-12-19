@@ -1,5 +1,6 @@
 export * from './args';
 export * from './bundle';
+export * from './event';
 export { toJourneyData } from './data';
 export * from './identity';
 export * from './intent';

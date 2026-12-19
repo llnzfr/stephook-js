@@ -261,8 +261,8 @@ The journey here is cut short: each one is a whole journey, as above.
   description, it is not offered to agents and the SDK reports an error.
 - **`killed`** stops things at once, whatever the settings say: every journey with `site`, or the
   ones listed in `journeys`.
-- **`allowedHosts`** and **`ingest`** are the hosts the site runs on and where pages send events.
-  The SDK does not use them yet.
+- **`allowedHosts`** are the hosts the site runs on. The SDK does not use them yet.
+- **`ingest`** is where pages send their events. Without it, no event is sent.
 
 `validateBundle(value)` returns `{ ok: true, bundle, warnings }` or `{ ok: false, errors }`. It
 checks the shape, each journey as `validateJourney` does, and that ids are unique. Settings or a
@@ -272,14 +272,76 @@ and an exposed journey with no tool name or description are warnings.
 A bundle is served as `SignedBundle`: its exact bytes in base64url, and their signatures. Each
 names its algorithm in `alg`: ES256 and ML-DSA-65 today.
 
+## Events
+
+A journey raises events as it is walked: on the page for the site's own code, and to StepHook when
+the page has a site key. `EventMap` has the type of each one by its `type`, `AnyEvent` is any of
+them, and `event.v1.json` is the JSON Schema of one event.
+
+```json
+{
+  "type": "transition",
+  "schemaVersion": 1,
+  "eventId": "0b0e1c1e-6f0e-4d5b-9d53-1f3c5a8f2c11",
+  "at": 1797700000000,
+  "site": "use1_abc123",
+  "configHash": "9f2c…",
+  "bundleVersion": 42,
+  "source": "stephook",
+  "sdkVersion": "0.2.0",
+  "install": "npm",
+  "journeyId": "get-quote",
+  "intent": "check.quote",
+  "runId": "6a8d5c0e-93b1-4b83-a1df-0a4de2f6b7d0",
+  "journeyVersion": "f3a9c1",
+  "channel": "webmcp",
+  "stepId": "zip",
+  "stepKind": "fill",
+  "from": "zip",
+  "to": "plan",
+  "cause": "done",
+  "isTrusted": false
+}
+```
+
+- **What every event carries.** Its `schemaVersion`, a random `eventId` so that an event received
+  twice is counted once, the page's time, the site key, the bundle in use (`configHash`,
+  `bundleVersion` and `source`), the SDK (`sdkVersion` and `install`), and the site's own analytics
+  ids when its code gives them. When and where an event was received is for whoever stores it.
+- **The types.** `run_started`, `transition`, `step_error`, `confirm` and `run_ended` tell a run.
+  `partial_fill`, `link_performed`, `link_ignored` and `unknown_journey` tell a link. `connection`
+  and `tool_call` tell an agent interface. `settings_rejected` and `sdk_error` tell what went wrong.
+- **No values.** No field holds what a person typed, what the page showed, or a link. The one
+  exception is `report` on `run_ended`: the fields of a response that the journey's goal names.
+  What was thrown is told by its name only, as `thrown`.
+- **Nothing rides along.** `validateEvent(value)` and `validateEventBatch(value)` refuse an event
+  with a field its type does not have.
+- **A batch** is `{ "events": [...] }`: at most `BATCH_MAX_EVENTS` (50) events in at most
+  `BATCH_MAX_BYTES` (32 KB) of JSON.
+- **Names stay.** Event types, field names and their values are stored. A released one is never
+  renamed or removed. `EVENT_SCHEMA_VERSION` goes up when a field's meaning changes or a field
+  goes, and a test compares the format with a recorded copy so that this can't happen unnoticed.
+  After a change that needs no new version, such as a new optional field, record it with
+  `pnpm --filter @stephook/protocol events:record`.
+
+To have events name your own journeys and steps, augment `JourneySteps`:
+
+```ts
+declare module '@stephook/protocol' {
+  interface JourneySteps {
+    'get-quote': 'zip' | 'plan' | 'send';
+  }
+}
+```
+
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
   `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
-- `@stephook/protocol/validate`: `validateJourney`, `validateBundle` and the Zod schemas, for tools
-  and tests.
-- `@stephook/protocol/journey.v0.json`, `machine.v0.json` and `bundle.v0.json`: the JSON Schemas
-  (2020-12) of a journey, of a compiled machine and of a site bundle.
+- `@stephook/protocol/validate`: `validateJourney`, `validateBundle`, `validateEvent`,
+  `validateEventBatch` and the Zod schemas, for tools and tests.
+- `@stephook/protocol/journey.v0.json`, `machine.v0.json`, `bundle.v0.json` and `event.v1.json`:
+  the JSON Schemas (2020-12) of a journey, of a compiled machine, of a site bundle and of an event.
 
 ```ts
 import { validateJourney } from '@stephook/protocol/validate';

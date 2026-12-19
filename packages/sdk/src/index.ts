@@ -3,7 +3,7 @@
  * `@stephook/sdk/browser` and server helpers from `@stephook/sdk/server`.
  */
 export type * from '@stephook/protocol';
-export type { EventHandler, SdkErrorEvent, SettingsRejectedEvent, StephookEvent } from './events';
+export type { EventHandler, EventOf, StephookEvent } from './events';
 export type { RejectReason } from './bundle';
 export type {
   PerformError,

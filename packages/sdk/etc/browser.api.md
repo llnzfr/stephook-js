@@ -4,13 +4,22 @@
 
 ```ts
 
+import { EventMap } from '@stephook/protocol';
+import { EventType } from '@stephook/protocol';
 import { Journey } from '@stephook/protocol';
 import { RunGoal } from '@stephook/protocol';
 import { RunPath } from '@stephook/protocol';
 import { StepErrorKind } from '@stephook/protocol';
 
 // @public (undocumented)
-export type EventHandler = (event: StephookEvent) => void;
+export type EventHandler<Type extends EventType = EventType> = (event: EventOf<Type>) => void;
+
+// Warning: (ae-forgotten-export) The symbol "Thrower" needs to be exported by the entry point browser.d.ts
+//
+// @public
+export type EventOf<Type extends EventType> = Type extends Thrower ? EventMap[Type] & {
+    error?: unknown;
+} : EventMap[Type];
 
 // @public (undocumented)
 export interface InitOptions {
@@ -77,43 +86,25 @@ export type RejectReason = 'bad_shape' |
 /** Its version is lower than one already applied. */
 'rollback';
 
-// @public
-export interface SdkErrorEvent extends StephookEvent {
-    during: string;
-    error: unknown;
-    // (undocumented)
-    type: 'sdk_error';
-}
-
-// @public
-export interface SettingsRejectedEvent extends StephookEvent {
-    // (undocumented)
-    reason: RejectReason;
-    // (undocumented)
-    type: 'settings_rejected';
-}
-
 // @public (undocumented)
 export interface Stephook {
+    identify(ids: {
+        personId?: string;
+        sessionId?: string;
+    }): void;
     init(options?: InitOptions): void;
     journey(id: string): JourneyHandle;
-    on(type: 'sdk_error', handler: (event: SdkErrorEvent) => void): () => void;
+    on<Type extends EventType>(type: Type, handler: EventHandler<Type>): () => void;
     // (undocumented)
-    on(type: 'settings_rejected', handler: (event: SettingsRejectedEvent) => void): () => void;
-    // (undocumented)
-    on(type: string, handler: EventHandler): () => void;
+    on(type: 'event', handler: (event: StephookEvent) => void): () => void;
     register(journey: Journey): () => void;
 }
 
 // @public
 export const stephook: Stephook;
 
-// Warning: (ae-forgotten-export) The symbol "EventInput" needs to be exported by the entry point browser.d.ts
-//
 // @public
-export interface StephookEvent extends EventInput {
-    at: number;
-}
+export type StephookEvent = { [Type in EventType]: EventOf<Type>; }[EventType];
 
 
 export * from "@stephook/protocol";

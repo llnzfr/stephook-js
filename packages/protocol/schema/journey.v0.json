@@ -311,7 +311,8 @@
                     "value": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 256
+                      "maxLength": 256,
+                      "description": "The data-stephook-value that narrows the marker: a public id."
                     }
                   },
                   "required": [
@@ -380,7 +381,8 @@
                     "value": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 256
+                      "maxLength": 256,
+                      "description": "The data-stephook-value that narrows the marker: a public id."
                     }
                   },
                   "required": [
@@ -449,7 +451,8 @@
                     "value": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 256
+                      "maxLength": 256,
+                      "description": "The data-stephook-value that narrows the marker: a public id."
                     }
                   },
                   "required": [
@@ -503,7 +506,8 @@
                         "value": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 256
+                          "maxLength": 256,
+                          "description": "The data-stephook-value that narrows the marker: a public id."
                         }
                       },
                       "required": [
@@ -572,7 +576,8 @@
                     "value": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 256
+                      "maxLength": 256,
+                      "description": "The data-stephook-value that narrows the marker: a public id."
                     }
                   },
                   "required": [
@@ -696,7 +701,8 @@
                     "value": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 256
+                      "maxLength": 256,
+                      "description": "The data-stephook-value that narrows the marker: a public id."
                     }
                   },
                   "required": [

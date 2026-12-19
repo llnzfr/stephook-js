@@ -2,8 +2,9 @@
 import { defineJourney, type Journey } from '@stephook/protocol';
 import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import { browserType } from './engine.browser';
+import { expectValid } from './valid';
 
 const ORIGIN = 'https://shop.example';
 const source = (path: string) =>
@@ -15,6 +16,7 @@ const entry = `
   import { createObserver } from ${source('observer/index.ts')};
   import { createStephook } from ${source('shell.ts')};
   window.events = [];
+  window.sent = [];
   window.start = (journey) => {
     // The test is the code that performs: it gets what a call gets, and never answers.
     const driver = {
@@ -32,7 +34,9 @@ const entry = `
       performer: async () => performer,
       createBundle() {},
     });
-    stephook.on('event', ({ at, journeyId, journeyVersion, runId, ...event }) =>
+    // As they are, to check each against the event format.
+    stephook.on('event', ({ error, ...event }) => window.sent.push(event));
+    stephook.on('event', ({ at, journeyId, journeyVersion, runId, schemaVersion, eventId, source, sdkVersion, install, intent, ...event }) =>
       window.events.push({ ...event, ...(event.error && { error: String(event.error) }) }));
     stephook.init();
     window.stop = stephook.register(journey);
@@ -63,7 +67,7 @@ export async function launch() {
 
 export const close = () => browser?.close();
 
-export type Recorded = Omit<StephookEvent, 'at'>;
+export type Recorded = Omit<SentEvent, 'at'>;
 
 /** A page with this body, the journey attached. */
 export async function open(
@@ -80,7 +84,10 @@ export async function open(
   await page.addScriptTag({ content: script! });
   await page.evaluate((each) => (window as unknown as Shop).start(each), journey as never);
 
-  const events = () => page.evaluate(() => (window as unknown as Shop).events);
+  const events = async () => {
+    expectValid(await page.evaluate(() => (window as unknown as Shop).sent));
+    return page.evaluate(() => (window as unknown as Shop).events);
+  };
   const until = async (type: string) => {
     await page.waitForFunction(
       (wanted) => (window as unknown as Shop).events.some((event) => event.type === wanted),
@@ -93,10 +100,12 @@ export async function open(
     page,
     events,
     until,
-    /** Each step event as `step status`, then the run's path and goal. */
+    /** Each step as `step cause`, then the run's path and goal. */
     async story() {
       return (await events()).flatMap((event) => {
-        if (event.type === 'step') return [`${event.step} ${event.status}`];
+        if (event.type === 'transition') return [`${event.stepId} ${event.cause}`];
+        if (event.type === 'step_error' && event.errorKind === 'rejected')
+          return [`${event.stepId} rejected`];
         if (event.type === 'run_ended') return [`= ${event.path} ${event.goal}`];
         return event.type === 'sdk_error' ? [`! ${event.error}`] : [];
       });
@@ -118,6 +127,7 @@ interface Shop {
   start(journey: Journey): void;
   stop(): void;
   events: Recorded[];
+  sent: unknown[];
   driver: {
     run(): { snapshot(): unknown } | undefined;
     act(action: () => void): void;

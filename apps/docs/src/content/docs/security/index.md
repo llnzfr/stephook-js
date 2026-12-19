@@ -24,7 +24,9 @@ answer, or to report a vulnerability, follow the policy in
 ## No network request without a site key
 
 Without a site key, the SDK makes no network request: not to StepHook, and not to anyone else.
-Every event goes only to the handlers you add with `stephook.on`, on the page.
+Every event goes only to the handlers you add with `stephook.on`, on the page. With a site key,
+events also go to StepHook, in batches, to the address your site bundle names. No event holds what
+a person typed or what the page showed.
 
 - **In production** you always have a site key. The SDK then fetches your site's bundle from
   StepHook. That request is data only: StepHook never sends code to your page.

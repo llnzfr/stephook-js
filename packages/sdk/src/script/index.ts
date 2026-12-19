@@ -9,6 +9,7 @@
  *
  * `window.stephook` is the same object `@stephook/sdk/browser` exports.
  */
+import { createBeacon } from '../beacon';
 import { createBundleClient } from '../bundle';
 import { driver } from '../drivers/webmcp';
 import { engine } from '../engine';
@@ -23,6 +24,8 @@ const stephook = createStephook({
   engine,
   observer: createObserver(),
   createBundle: createBundleClient,
+  createBeacon,
+  install: 'script',
   drivers: { webmcp: () => Promise.resolve(driver), url: () => Promise.resolve(link) },
   links,
   performer: () => Promise.resolve(performer),

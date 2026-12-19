@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { BATCH_MAX_BYTES, BATCH_MAX_EVENTS } from '@stephook/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBeacon } from '../src/beacon';
+import type { SentEvent } from '../src/events';
+
+const TARGET = 'https://e.stephook.example/v1/events';
+
+const event = (rest: Record<string, unknown> = {}): SentEvent => ({
+  type: 'run_started',
+  schemaVersion: 1,
+  eventId: crypto.randomUUID(),
+  at: 1,
+  source: 'stephook',
+  sdkVersion: '0.0.0',
+  install: 'npm',
+  ...rest,
+});
+
+let sendBeacon: ReturnType<typeof vi.fn<(url: string, body: string) => boolean>>;
+const batches = () =>
+  sendBeacon.mock.calls.map(([, body]) => (JSON.parse(body) as { events: SentEvent[] }).events);
+const leave = () => window.dispatchEvent(new Event('pagehide'));
+
+beforeEach(() => {
+  sendBeacon = vi.fn<(url: string, body: string) => boolean>(() => true);
+  Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true });
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('the beacon', () => {
+  it('sends what waits when the page is left, or is hidden, and each event once', () => {
+    const beacon = createBeacon(() => TARGET);
+    beacon.add(event());
+    beacon.add(event());
+    expect(sendBeacon).not.toHaveBeenCalled();
+    leave();
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+    expect(sendBeacon.mock.calls[0]![0]).toBe(TARGET);
+    expect(batches()[0]).toHaveLength(2);
+
+    leave();
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+
+    beacon.add(event());
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+
+  it(`sends a batch as soon as it holds ${BATCH_MAX_EVENTS} events`, () => {
+    const beacon = createBeacon(() => TARGET);
+    for (let index = 0; index < BATCH_MAX_EVENTS - 1; index++) beacon.add(event());
+    expect(sendBeacon).not.toHaveBeenCalled();
+    beacon.add(event());
+    expect(batches().map((each) => each.length)).toEqual([BATCH_MAX_EVENTS]);
+  });
+
+  it('never sends more bytes than a batch may hold', () => {
+    const beacon = createBeacon(() => TARGET);
+    // Ten events of about 5 KB each: more than one batch takes.
+    for (let index = 0; index < 10; index++) beacon.add(event({ during: 'x'.repeat(5000) }));
+    leave();
+    expect(sendBeacon.mock.calls.length).toBeGreaterThan(1);
+    for (const [, body] of sendBeacon.mock.calls) {
+      expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(BATCH_MAX_BYTES);
+    }
+    expect(batches().flat()).toHaveLength(10);
+  });
+
+  it('drops an event too big to send alone, and sends the rest', () => {
+    const beacon = createBeacon(() => TARGET);
+    beacon.add(event({ during: 'x'.repeat(BATCH_MAX_BYTES) }));
+    beacon.add(event());
+    leave();
+    expect(batches()).toEqual([[expect.objectContaining({ type: 'run_started' })]]);
+  });
+
+  it('waits while there is no address, and sends nowhere that is not https', () => {
+    let target: string | undefined;
+    const beacon = createBeacon(() => target);
+    beacon.add(event());
+    leave();
+    target = 'http://e.stephook.example/v1/events';
+    leave();
+    expect(sendBeacon).not.toHaveBeenCalled();
+    target = TARGET;
+    leave();
+    expect(batches()).toEqual([[expect.objectContaining({ type: 'run_started' })]]);
+  });
+
+  it('never sends what was thrown, only its name', () => {
+    const beacon = createBeacon(() => TARGET);
+    const error = new TypeError('The value 94110 is wrong');
+    beacon.add(event({ type: 'sdk_error', during: 'on', thrown: 'TypeError', error }));
+    leave();
+    expect(batches()[0]).toEqual([expect.objectContaining({ thrown: 'TypeError' })]);
+    expect(sendBeacon.mock.calls[0]![1]).not.toContain('94110');
+    expect(batches()[0]![0]).not.toHaveProperty('error');
+  });
+
+  it('throws nothing into the page when the browser refuses', () => {
+    sendBeacon.mockImplementation(() => {
+      throw new Error('no');
+    });
+    const beacon = createBeacon(() => TARGET);
+    beacon.add(event());
+    expect(leave).not.toThrow();
+  });
+});

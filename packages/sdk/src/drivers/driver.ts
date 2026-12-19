@@ -23,12 +23,12 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
         context.emit({
           type: 'tool_call',
           toolName,
-          driver: name,
+          channel: name,
           status: result.status,
           ...(result.goal !== undefined && { goal: result.goal }),
           ms: Date.now() - from,
           ...(kind !== undefined && { errorKind: kind }),
-          ...(step !== undefined && { step }),
+          ...(step !== undefined && { stepId: step }),
         });
         return result;
       };
@@ -48,11 +48,18 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
         if (signal.aborted) return;
         context.emit(
           result.ok
-            ? { type: 'tool_registered', toolName, driver: name, binding: result.binding }
-            : {
-                type: 'tool_unavailable',
+            ? {
+                type: 'connection',
                 toolName,
-                driver: name,
+                protocol: name,
+                ok: true,
+                binding: result.binding,
+              }
+            : {
+                type: 'connection',
+                toolName,
+                protocol: name,
+                ok: false,
                 reason: result.reason,
                 ...(result.error !== undefined && { error: result.error }),
               },

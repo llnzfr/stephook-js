@@ -112,6 +112,12 @@ export function fakeBundle(saved?: SiteBundle) {
     get version() {
       return current?.version;
     },
+    get configHash() {
+      return current?.configHash;
+    },
+    get ingest() {
+      return current?.ingest;
+    },
     refresh: async () => {},
   };
   return {

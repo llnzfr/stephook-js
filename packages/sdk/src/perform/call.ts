@@ -331,10 +331,11 @@ class Performance {
     // With a run, the observer reports the same when the step fails. Without one, nothing would.
     if (blocked?.marking && this.pacer.active() === undefined) {
       this.call.context.emit({
-        type: 'marker_error',
-        step,
+        type: 'step_error',
+        stepId: step,
         stepKind: state.kind,
-        key: mark.marker,
+        errorKind: blocked.marking.problem === 'missing' ? 'not_found' : 'not_operable',
+        marker: mark.marker,
         ...(mark.value !== undefined && { value: mark.value }),
         ...blocked.marking,
       });

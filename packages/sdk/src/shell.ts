@@ -1,19 +1,17 @@
 import {
   compileJourney,
+  EVENT_SCHEMA_VERSION,
+  isJourneyId,
   toJourneyData,
   type Adapter,
+  type EventType,
   type Journey,
   type JourneyData,
   type MachineDefinition,
   type PerformChannel,
 } from '@stephook/protocol';
 import type { Run } from './engine';
-import {
-  createEventBus,
-  type EventHandler,
-  type SdkErrorEvent,
-  type SettingsRejectedEvent,
-} from './events';
+import { createEventBus, type EventHandler, type StephookEvent } from './events';
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
 import { createResolver, type Resolver } from './resolver';
 import type {
@@ -27,6 +25,7 @@ import type {
   PerformRequest,
 } from './seams';
 import type { BundleClient } from './bundle';
+import { sdkVersion } from './version';
 
 export interface InitOptions {
   /**
@@ -79,12 +78,18 @@ export interface Stephook {
   /** The journey with this id, to perform it. */
   journey(id: string): JourneyHandle;
   /**
-   * Calls `handler` for each event of a type, or for every event with `event`. Returns a function
-   * that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
+   * Gives the ids your own analytics uses for this visit and person, so that results can be joined
+   * with it. Every event from then on carries them. Give an id you already send to your analytics,
+   * never a name or an email address.
    */
-  on(type: 'sdk_error', handler: (event: SdkErrorEvent) => void): () => void;
-  on(type: 'settings_rejected', handler: (event: SettingsRejectedEvent) => void): () => void;
-  on(type: string, handler: EventHandler): () => void;
+  identify(ids: { sessionId?: string; personId?: string }): void;
+  /**
+   * Calls `handler` for each event of a type, or for every event with `event`. Returns a function
+   * that unsubscribes. Subscribe before `init` to hear what goes wrong in it. A handler only
+   * listens: what it returns is ignored, and what it throws is reported as an `sdk_error`.
+   */
+  on<Type extends EventType>(type: Type, handler: EventHandler<Type>): () => void;
+  on(type: 'event', handler: (event: StephookEvent) => void): () => void;
 }
 
 /** A journey while it is attached. */
@@ -123,10 +128,33 @@ interface Registered {
   attachment?: Attachment | undefined;
 }
 
+/** An analytics id as an event carries it: a string of at most 128 characters, or nothing. */
+const idOf = (id: unknown) =>
+  typeof id === 'string' && id !== '' && id.length <= 128 ? id : undefined;
+
+/**
+ * One per event, so that an event received twice is counted once. `randomUUID` is only there on a
+ * secure page. Elsewhere the time and a random number tell two events apart well enough.
+ */
+const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${String(Math.random()).slice(2)}`;
+
 export function createStephook(parts: Parts): Stephook {
-  const bus = createEventBus();
-  const { guard, report } = bus;
   const registry = new Map<string, Registered>();
+  let ids: { sessionId?: string | undefined; personId?: string | undefined } = {};
+  // The bus leaves out what is not there.
+  const bus = createEventBus(({ journeyId }) => ({
+    schemaVersion: EVENT_SCHEMA_VERSION,
+    eventId: newId(),
+    site: options?.siteKey,
+    configHash: bundle?.configHash,
+    bundleVersion: bundle?.version,
+    source: bundle?.source ?? 'defaults',
+    sdkVersion,
+    install: parts.install ?? 'npm',
+    ...ids,
+    intent: journeyId === undefined ? undefined : registry.get(journeyId)?.journey.intent,
+  }));
+  const { guard, report } = bus;
   const loading = new Map<Adapter, Promise<AgentDriver | undefined>>();
   let options: InitOptions | undefined;
   let bundle: BundleClient | undefined;
@@ -239,8 +267,7 @@ export function createStephook(parts: Parts): Stephook {
     status: 'not_run',
     error: { kind, message },
   });
-  const turnedOff = (id: string) =>
-    notRun('turned_off', `The journey "${id}" is turned off, so it is not performed.`);
+  const turnedOff = (id: string) => notRun('turned_off', `The journey "${id}" is turned off.`);
 
   /** Performs a journey for one call, on any channel. Never rejects. */
   const perform = async (
@@ -256,7 +283,7 @@ export function createStephook(parts: Parts): Stephook {
     const { ended } = attachment;
     try {
       const loading = (performer ??= Promise.resolve().then(() => {
-        if (!parts.performer) throw new Error('This build of the SDK can not perform a journey.');
+        if (!parts.performer) throw new Error('This build can not perform a journey.');
         return parts.performer();
       }));
       // A chunk that did not load is asked for again by the next call.
@@ -322,7 +349,7 @@ export function createStephook(parts: Parts): Stephook {
     if (options === undefined || entry === undefined || registry.get(id) !== entry) {
       return notRun(
         'not_registered',
-        `No journey "${id}" is registered${options === undefined ? ', and init has not been called' : ''}, so it is not performed.`,
+        `No journey "${id}" is registered${options === undefined ? ': call init first' : ''}.`,
       );
     }
     const { attachment } = entry;
@@ -336,7 +363,7 @@ export function createStephook(parts: Parts): Stephook {
 
   const ignoreLink = (reason: string, journeyId?: string) => {
     link = undefined;
-    bus.emit({ type: 'link_ignored', reason, ...(journeyId !== undefined && { journeyId }) });
+    bus.emit({ type: 'link_ignored', reason, journeyId });
   };
 
   /** Hands the waiting link to the link adapter, once its journey is attached there. */
@@ -359,8 +386,13 @@ export function createStephook(parts: Parts): Stephook {
     openLink();
     setTimeout(() => {
       if (link !== taken) return;
-      const known = registry.has(taken.journey);
-      ignoreLink(known ? 'not_ready' : 'unknown_journey', known ? taken.journey : undefined);
+      if (registry.has(taken.journey)) return ignoreLink('not_ready', taken.journey);
+      link = undefined;
+      // The name goes on only if it could be a journey's: a link can say anything.
+      bus.emit({
+        type: 'unknown_journey',
+        name: isJourneyId(taken.journey) ? taken.journey : 'invalid',
+      });
     }, LINK_WAIT);
   };
 
@@ -447,9 +479,8 @@ export function createStephook(parts: Parts): Stephook {
         report(
           'tool',
           new Error(
-            `The journey "${id}" is exposed to ${expose.join(', ')}, but has no tool ` +
-              `${missing.join(' or ')} in the journey or in settings, so agents are not offered it. ` +
-              'Give it `tool: { name, description }`.',
+            `The journey "${id}" is exposed to ${expose.join(', ')} but has no tool ` +
+              `${missing.join(' or ')}, so agents are not offered it.`,
           ),
           id,
         );
@@ -467,8 +498,8 @@ export function createStephook(parts: Parts): Stephook {
       report(
         'toolName',
         new Error(
-          `The journeys "${owner}" and "${id}" have the same tool name, "${name}", so agents ` +
-            `are not offered "${id}". Give one of them another name.`,
+          `The journeys "${owner}" and "${id}" share the tool name "${name}", so agents ` +
+            `are not offered "${id}".`,
         ),
         id,
       );
@@ -584,7 +615,7 @@ export function createStephook(parts: Parts): Stephook {
         report(
           'register',
           new Error(
-            `The page's code registered a journey with the id "${journey.id}", so the one StepHook published is not used. Remove it from the page's code.`,
+            `The page's code registered the journey "${journey.id}", so the published one is not used.`,
           ),
           journey.id,
         );
@@ -599,14 +630,27 @@ export function createStephook(parts: Parts): Stephook {
       guard('init', () => {
         if (parts.hasPage?.() === false) return;
         if (options !== undefined) {
-          if (options.debug)
-            console.warn('[stephook] init was already called. Ignoring this call.');
+          if (options.debug) console.warn('[stephook] init was already called.');
           return;
         }
         options = { ...input };
         const { siteKey, bundleUrl, journeys = [], debug } = options;
         if (debug) {
           bus.on('sdk_error', ({ during, error }) => console.error(`[stephook] ${during}:`, error));
+        }
+        if (siteKey !== undefined && parts.createBeacon) {
+          // The code that sends is loaded apart. Each event goes to it once it is there, in order.
+          const { createBeacon } = parts;
+          const made = Promise.resolve().then(() => createBeacon(() => bundle?.ingest));
+          made.catch((error: unknown) => report('beacon', error));
+          bus.on(
+            'event',
+            (event) =>
+              void made.then(
+                (beacon) => beacon.add(event),
+                () => undefined,
+              ),
+          );
         }
         const localUrl = debug ? bundleUrl : undefined;
         if (siteKey !== undefined || localUrl !== undefined) {
@@ -634,6 +678,10 @@ export function createStephook(parts: Parts): Stephook {
     },
     register: add,
     journey: (id) => ({ id, perform: (args, given) => performById(id, args, given) }),
-    on: (type: string, handler: (event: never) => void) => bus.on(type, handler as EventHandler),
+    identify(given) {
+      ids = { sessionId: idOf(given?.sessionId), personId: idOf(given?.personId) };
+    },
+    on: (type: string, handler: (event: never) => void) =>
+      bus.on(type, handler as (event: unknown) => void),
   };
 }
