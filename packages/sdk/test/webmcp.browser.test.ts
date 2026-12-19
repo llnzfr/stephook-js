@@ -67,6 +67,8 @@ beforeAll(async () => {
   });
   script = output[0].code;
   browser = await browserType.launch();
+  // The first page in an engine is the slow one. Pay for it here, not in the first test.
+  await (await browser.newPage()).close();
 }, 60_000);
 afterAll(() => browser?.close());
 
