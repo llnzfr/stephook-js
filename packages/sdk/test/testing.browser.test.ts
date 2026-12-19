@@ -33,8 +33,8 @@ const journeys: JourneyData[] = [
     },
     steps: [
       { fill: 'zip', schema: { type: 'string', pattern: '^\\d{5}$' } },
-      { choose: 'cover', schema: { type: 'string', enum: ['basic', 'full'] } },
-      { click: 'next' },
+      { timeout: 500, choose: 'cover', schema: { type: 'string', enum: ['basic', 'full'] } },
+      { timeout: 500, click: 'next' },
       { confirm: 'quote-confirm' },
       { read: 'price' },
     ],

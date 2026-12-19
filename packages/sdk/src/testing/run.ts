@@ -178,8 +178,17 @@ export async function runJourney(
     }
     await page.waitForTimeout(50);
   }
-  const { events } = seen;
   const result = seen.result;
+  // The call can answer a moment before the event that says why is heard.
+  for (let waited = 0; result.status === 'failed' && waited < 1000; waited += 50) {
+    if (seen.events.some((event) => event.type === 'step_error')) break;
+    await page.waitForTimeout(50);
+    seen = (await page.evaluate((start) => {
+      const store = (window as unknown as Held).__stephookTest;
+      return { result: store.result, events: store.events.slice(start) };
+    }, from)) as typeof seen;
+  }
+  const { events } = seen;
 
   const fault = events.findLast((event) => event.type === 'step_error');
   const declined = events.findLast(
