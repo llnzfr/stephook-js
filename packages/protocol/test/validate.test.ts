@@ -296,6 +296,19 @@ describe('validateJourney', () => {
     );
   });
 
+  it('takes a gap on a step, and no timeout for the whole journey', () => {
+    const [first, ...rest] = getQuote.steps;
+    const withGap = { ...getQuote, steps: [{ ...first, maxGap: 60_000 }, ...rest] };
+    expect(validateJourney(withGap).ok).toBe(true);
+    for (const maxGap of [0, -5, 1.5, '60s']) {
+      const bad = { ...getQuote, steps: [{ ...first, maxGap }, ...rest] };
+      expect(validateJourney(bad).ok).toBe(false);
+    }
+    for (const field of ['timeout', 'maxGap']) {
+      expect(validateJourney({ ...getQuote, [field]: 60_000 }).ok).toBe(false);
+    }
+  });
+
   it('rejects something that is not an object', () => {
     expect(validateJourney(null).ok).toBe(false);
   });

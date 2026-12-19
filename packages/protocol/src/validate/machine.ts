@@ -29,6 +29,7 @@ registry.add(errors, {
 const base = {
   type: z.literal('step'),
   timeout: milliseconds,
+  maxGap: milliseconds.optional(),
   errors,
 };
 const optional = z.literal(true).optional();

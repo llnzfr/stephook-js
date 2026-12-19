@@ -340,6 +340,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [
@@ -403,6 +409,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [
@@ -450,6 +462,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [
@@ -496,6 +514,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [
@@ -554,6 +578,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [
@@ -608,6 +638,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [
@@ -670,6 +706,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind."
             }
           },
           "required": [

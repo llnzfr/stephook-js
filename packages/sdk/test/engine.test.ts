@@ -1,5 +1,6 @@
 import {
   compileJourney,
+  defaultMaxGaps,
   defaultTimeouts,
   defineJourney,
   runGoals,
@@ -418,6 +419,125 @@ describe('every exit', () => {
         context: { step: 'total', error: { kind: 'timeout' } },
       });
     });
+  });
+});
+
+describe('the gap', () => {
+  const HOUR = 3_600_000;
+  const text = { type: 'string' } as const;
+  /** Steps whose own timeouts never run out, as when the observer holds them for a person. */
+  const patient = (steps: Parameters<typeof small>[0]) =>
+    start(small(steps.map((step) => ({ timeout: HOUR, ...step })) as never));
+  const stale = (step: string) => ({
+    value: 'abandoned',
+    status: 'done',
+    context: { reason: 'stale', step },
+  });
+
+  it.each([
+    ['fill', { fill: 'a', schema: text }, 120_000],
+    ['choose', { choose: 'a', schema: text }, 120_000],
+    ['click', { click: 'a' }, 120_000],
+    ['confirm', { confirm: 'a' }, 300_000],
+    ['waitFor', { waitFor: 'a' }, 600_000],
+  ] as const)('of a %s ends the run as stale after its default', (_, step, gap) => {
+    expect(defaultMaxGaps[_]).toBe(gap);
+    const run = patient([step]);
+    vi.advanceTimersByTime(gap - 1);
+    expect(run.snapshot().status).toBe('active');
+    vi.advanceTimersByTime(1);
+    expect(run.snapshot()).toMatchObject(stale('a'));
+  });
+
+  it("is the step's own when it has one", () => {
+    const run = patient([{ click: 'a', maxGap: 5000 }, { click: 'b' }]);
+    vi.advanceTimersByTime(4999);
+    run.send({ type: 'done', step: 'a' });
+    // The next step has the default of its kind again.
+    vi.advanceTimersByTime(5000);
+    expect(run.snapshot()).toMatchObject({ value: 'b', status: 'active' });
+    vi.advanceTimersByTime(115_000);
+    expect(run.snapshot()).toMatchObject(stale('b'));
+  });
+
+  it('carries through a read and a branch, which have none of their own', () => {
+    const run = patient([
+      { click: 'a', maxGap: 5000 },
+      { read: 'b' },
+      { id: 'c', branch: [{ when: { marker: 'd' }, steps: [{ click: 'e' }] }] },
+    ]);
+    run.send({ type: 'done', step: 'a' });
+    expect(run.snapshot()).toMatchObject({ value: 'b', gap: 5000 });
+    vi.advanceTimersByTime(4000);
+    run.send({ type: 'done', step: 'b' });
+    expect(run.snapshot()).toMatchObject({ value: 'c', gap: 5000 });
+    vi.advanceTimersByTime(4999);
+    expect(run.snapshot().status).toBe('active');
+    vi.advanceTimersByTime(1);
+    expect(run.snapshot()).toMatchObject(stale('c'));
+  });
+
+  it('has no clock at a first step that only looks', () => {
+    const run = patient([{ read: 'a' }, { click: 'b' }]);
+    vi.advanceTimersByTime(HOUR - 1);
+    expect(run.snapshot()).toMatchObject({ value: 'a', status: 'active' });
+  });
+
+  it('starts again with anything that happens, part of the journey or not', () => {
+    const run = patient([{ click: 'a' }]);
+    const changed = vi.fn();
+    run.subscribe(changed);
+    vi.advanceTimersByTime(100_000);
+    run.send({ type: 'activity' });
+    vi.advanceTimersByTime(100_000);
+    expect(run.snapshot()).toMatchObject({ value: 'a', status: 'active' });
+    // It moved nothing, so nobody is told.
+    expect(changed).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20_000);
+    expect(run.snapshot()).toMatchObject(stale('a'));
+  });
+
+  it('counts an event for another step as off the path, and as a sign of life', () => {
+    const run = patient([{ click: 'a' }, { click: 'b' }]);
+    vi.advanceTimersByTime(100_000);
+    run.send({ type: 'done', step: 'b' });
+    expect(run.snapshot()).toMatchObject({ value: 'a', context: { offPath: 1 } });
+    vi.advanceTimersByTime(100_000);
+    expect(run.snapshot().status).toBe('active');
+    vi.advanceTimersByTime(20_000);
+    expect(run.snapshot()).toMatchObject(stale('a'));
+  });
+
+  it('keeps the goal a stale run had, and no later event brings the run back', () => {
+    const run = patient([{ click: 'a' }, { click: 'b' }]);
+    run.send({ type: 'goal.met' });
+    vi.advanceTimersByTime(120_000);
+    expect(run.snapshot()).toMatchObject({ ...stale('a'), context: { goal: 'met' } });
+    const ended = run.snapshot();
+    play(run, [{ type: 'done', step: 'a' }, { type: 'activity' }, { type: 'done', step: 'b' }]);
+    expect(run.snapshot()).toEqual(ended);
+  });
+
+  it('does not run past the last step, where only the goal is waited for', () => {
+    const run = patient([{ click: 'a', maxGap: 1000 }]);
+    run.send({ type: 'done', step: 'a' });
+    vi.advanceTimersByTime(defaultTimeouts.goal);
+    expect(run.snapshot()).toMatchObject({ value: 'completed', context: { goal: 'unknown' } });
+    expect(run.snapshot().context).not.toHaveProperty('reason');
+  });
+
+  it('resumes from a snapshot with the time it had left', () => {
+    const journey = small([{ click: 'a', timeout: HOUR }]);
+    const first = start(journey);
+    vi.advanceTimersByTime(100_000);
+    const saved = first.snapshot();
+    first.stop();
+    vi.advanceTimersByTime(10_000);
+    const second = createMachine(compileJourney(journey), { snapshot: saved });
+    vi.advanceTimersByTime(9_999);
+    expect(second.snapshot().status).toBe('active');
+    vi.advanceTimersByTime(1);
+    expect(second.snapshot()).toMatchObject(stale('a'));
   });
 });
 

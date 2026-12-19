@@ -75,6 +75,9 @@ export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level'> & {
 };
 
 // @public
+export const defaultMaxGaps: Readonly<Partial<Record<StepKind, number>>>;
+
+// @public
 export const defaultTimeouts: Readonly<Timeouts>;
 
 // @public
@@ -87,7 +90,7 @@ export type Driver = Adapter;
 export const drivers: readonly ["webmcp"];
 
 // @public
-export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen'>;
+export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen' | 'activity'>;
 
 // @public
 export type Exits = Partial<Record<ExitEvent, string>>;
@@ -602,6 +605,13 @@ export type StepEvent =
 /** The visit ended before the run did. */
     {
     type: 'abandon';
+} |
+/**
+* Something happened on the page, part of the journey or not. It moves nothing: it only says the
+* visit is still alive, as every other event does too.
+*/
+    {
+    type: 'activity';
 };
 
 // @public
@@ -627,6 +637,7 @@ export interface StepState {
     kind: StepKind;
     level?: ConfirmLevel;
     marker?: string;
+    maxGap?: number;
     // (undocumented)
     on?: Exits;
     optional?: true;

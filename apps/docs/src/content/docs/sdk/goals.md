@@ -50,6 +50,30 @@ After the last step, the run waits up to 30 seconds for the goal. If nothing com
 A journey can end on a branch that reads the site's own error message. That run ends `completed`
 and `not_met`: the steps were done, and the site said no.
 
+## When nobody comes back
+
+A journey has no overall time limit. A long form may take a visitor twenty minutes, and that is
+fine while they are at it. What ends a run is a gap: nothing has happened on the page for too long
+while the run is at one step.
+
+| Step                      | The gap that ends the run             |
+| ------------------------- | ------------------------------------- |
+| `fill`, `choose`, `click` | 2 minutes                             |
+| `confirm`                 | 5 minutes                             |
+| `waitFor`                 | 10 minutes                            |
+| `read`, `branch`          | The gap of the step before carries on |
+
+- **Anything the visitor does starts the gap again**, whether or not it is part of the journey.
+- **One step can have its own gap.** Your product team sets `maxGap`, in milliseconds, on that
+  step. There is no setting for the whole journey.
+- **A stale run is over.** It ends `abandoned`, the `run_ended` event has `reason: 'stale'` and the
+  step it stopped at, and its goal stays what it was. Coming back later does not continue it. Doing
+  the journey's first step starts a new run.
+
+```json
+{ "confirm": "pay", "maxGap": 600000 }
+```
+
 ## Success is a view
 
 StepHook stores no "success" field. Read it from the two facts, in the way that suits the question:

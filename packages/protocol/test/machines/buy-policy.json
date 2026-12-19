@@ -15,6 +15,7 @@
         "done": "checkout-last-name"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -31,6 +32,7 @@
         "done": "checkout-email"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -47,6 +49,7 @@
         "done": "checkout-phone"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -63,6 +66,7 @@
         "done": "checkout-start-date"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -79,6 +83,7 @@
         "done": "checkout-plan"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -95,6 +100,7 @@
         "done": "checkout-confirm-accurate"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -113,6 +119,7 @@
         "decline": "declined"
       },
       "timeout": 300000,
+      "maxGap": 300000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -131,6 +138,7 @@
         "decline": "declined"
       },
       "timeout": 300000,
+      "maxGap": 300000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -149,6 +157,7 @@
         "decline": "declined"
       },
       "timeout": 300000,
+      "maxGap": 300000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",

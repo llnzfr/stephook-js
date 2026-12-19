@@ -156,6 +156,11 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
             "errors": {
               "$ref": "#/$defs/errors"
             }
@@ -211,6 +216,11 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
             "errors": {
               "$ref": "#/$defs/errors"
             }
@@ -262,6 +272,11 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
             "errors": {
               "$ref": "#/$defs/errors"
             }
@@ -309,6 +324,11 @@
               "const": "step"
             },
             "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maxGap": {
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
@@ -380,6 +400,11 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
+            "maxGap": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
             "errors": {
               "$ref": "#/$defs/errors"
             }
@@ -428,6 +453,11 @@
               "const": "step"
             },
             "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maxGap": {
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
@@ -495,6 +525,11 @@
               "const": "step"
             },
             "timeout": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maxGap": {
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991

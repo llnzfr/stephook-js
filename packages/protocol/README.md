@@ -83,7 +83,7 @@ it by (up to 64 letters, digits and underscores, a letter first) and what it doe
 words. They are the only texts settings can change. Each argument's `description` is written in
 code. StepHook never changes the page.
 
-Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the step's key, and
+Every step can have an `id`, a `timeout` and a `maxGap`, both in milliseconds. The id defaults to the step's key, and
 to `branch-<first marker>` for a branch. It must be unique in the journey and start with a letter,
 so a step whose key starts with a digit or a hyphen needs an `id` of its own.
 
@@ -175,6 +175,21 @@ journey, `webmcp`, `url`, `bot` or `test` (`runChannels`). The channel is never 
   time running out all end the run as `completed`. A run that already knows its goal doesn't wait.
 - Success is not stored. It is a view of the two facts: the goal was met, or more strictly the
   path was completed and the goal met.
+
+A journey has no overall time limit. What counts is how long nothing has happened, and that
+depends on the step. Each step has a `maxGap`: when nothing happens on the page for that long while
+the run is at the step, the run ends `abandoned`, as stale, at that step.
+
+| Step kind                 | Default `maxGap` (`defaultMaxGaps`)         |
+| ------------------------- | ------------------------------------------- |
+| `fill`, `choose`, `click` | 2 minutes                                   |
+| `confirm`                 | 5 minutes                                   |
+| `waitFor`                 | 10 minutes                                  |
+| `read`, `branch`          | none: the gap of the step before carries on |
+
+A step's own `maxGap` replaces the default for that step only. There is no setting for the whole
+journey. Anything that happens on the page starts the gap again, whether or not it is part of the
+journey.
 
 A step without a `timeout` waits 30 seconds, a `confirm` 5 minutes and `goal` 30 seconds
 (`defaultTimeouts`; `compileJourney` takes others). The machine

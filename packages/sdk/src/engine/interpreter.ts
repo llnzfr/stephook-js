@@ -44,6 +44,10 @@ export interface RunContext {
   rejected?: { message: string };
   /** The step a finished run ended at. Absent when the steps were done. */
   step?: string;
+  /** Why a run was abandoned, when it was for nothing happening at a step for too long. */
+  reason?: 'stale';
+  /** How many events came for a step the run was not at. They move nothing. */
+  offPath?: number;
   error?: RunError;
 }
 
@@ -61,6 +65,10 @@ export interface RunSnapshot {
   context: RunContext;
   /** When the run entered the current state, in ms since the epoch. Timers resume from it. */
   enteredAt: number;
+  /** When something last happened: an event of any kind. The gap is counted from it. */
+  activeAt: number;
+  /** The gap in force, in ms: the current step's, or the one carried from the step before. */
+  gap?: number;
 }
 
 export type RunListener = (snapshot: RunSnapshot) => void;
@@ -113,7 +121,10 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
   let status: RunSnapshot['status'] = 'active';
   let context: RunContext = { goal: 'unknown', results: {} };
   let enteredAt = Date.now();
+  let activeAt = enteredAt;
+  let gap: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let idle: ReturnType<typeof setTimeout> | undefined;
 
   const report = (error: unknown) => {
     try {
@@ -124,7 +135,16 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
   };
 
   const snapshot = (): RunSnapshot => {
-    const current = { format, hash, value, status, context, enteredAt };
+    const current = {
+      format,
+      hash,
+      value,
+      status,
+      context,
+      enteredAt,
+      activeAt,
+      ...(gap !== undefined && { gap }),
+    };
     try {
       return clone(current);
     } catch (error) {
@@ -152,6 +172,7 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
       report(error);
       if (status !== 'active') return;
       clearTimeout(timer);
+      clearTimeout(idle);
       context = { ...context, step: value, error: { kind: 'unexpected', internal: true } };
       delete context.rejected;
       value = 'failed';
@@ -184,11 +205,28 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     );
   };
 
+  /**
+   * Starts the clock of the gap from the last activity. At a step with no gap of its own the one
+   * before carries on, and past the last step there is nothing left to be idle at.
+   */
+  const watch = () => {
+    clearTimeout(idle);
+    const state = stateOf(value);
+    if (status !== 'active' || state.type !== 'step') return;
+    gap = state.maxGap ?? gap;
+    if (gap === undefined) return;
+    idle = setTimeout(
+      () => safely(() => move(definition.on.abandon ?? 'abandoned', { reason: 'stale' })),
+      Math.max(0, activeAt + gap - Date.now()),
+    );
+  };
+
   const enter = (name: string) => {
     if (stateOf(name).type === 'final') status = 'done';
     value = name;
-    enteredAt = Date.now();
+    enteredAt = activeAt = Date.now();
     arm(0);
+    watch();
   };
 
   /** Where a run that already knows its goal goes from a state that waits for it. */
@@ -223,7 +261,7 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     );
   };
 
-  const handle = (event: StepEvent) => {
+  const handle = (event: Exclude<StepEvent, { type: 'activity' }>) => {
     const state = stateOf(value);
     const added: Added = { actor: 'actor' in event ? event.actor : undefined };
 
@@ -274,10 +312,12 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
   const restore = (saved: RunSnapshot): boolean => {
     if (saved.format !== format || saved.hash !== hash) return false;
     if (!Object.hasOwn(definition.states, saved.value)) return false;
-    ({ value, status, enteredAt } = saved);
+    ({ value, status, enteredAt, gap } = saved);
+    ({ activeAt } = saved);
     context = clone(saved.context);
     clearTimeout(timer);
     if (status === 'active') arm(Date.now() - enteredAt);
+    watch();
     return true;
   };
 
@@ -302,8 +342,15 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     send(event) {
       safely(() => {
         if (status !== 'active') return;
-        // An event for a step the run has left (or not reached) is stale.
-        if ('step' in event && event.step !== undefined && event.step !== value) return;
+        // Every event says the visit is alive, whatever else it does.
+        activeAt = Date.now();
+        watch();
+        if (event.type === 'activity') return;
+        // An event for a step the run has left (or not reached) moves nothing. It is counted.
+        if ('step' in event && event.step !== undefined && event.step !== value) {
+          context = { ...context, offPath: (context.offPath ?? 0) + 1 };
+          return;
+        }
         handle(event);
       });
     },
@@ -316,6 +363,7 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     },
     stop() {
       clearTimeout(timer);
+      clearTimeout(idle);
       if (status === 'active') status = 'stopped';
     },
   };

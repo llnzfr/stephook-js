@@ -103,6 +103,19 @@ export type RunChannel = (typeof runChannels)[number];
 /** The channels that perform a journey: every one but `page`. */
 export type PerformChannel = Exclude<RunChannel, 'page'>;
 
+/**
+ * How long nothing may happen on the page while a run is at a step of each kind, in milliseconds.
+ * After that the run ends `abandoned`, as stale. A step's own `maxGap` comes first. A `read` and a
+ * `branch` have none of their own: nobody acts at them, so the gap of the step before carries on.
+ */
+export const defaultMaxGaps: Readonly<Partial<Record<StepKind, number>>> = {
+  fill: 120_000,
+  click: 120_000,
+  choose: 120_000,
+  confirm: 300_000,
+  waitFor: 600_000,
+};
+
 /** What a step event says about who acted and where. */
 interface StepEventBase {
   /** The step the event is for. An event for a step the run is not at is ignored. */
@@ -139,10 +152,15 @@ export type StepEvent =
    */
   | { type: 'goal.failed' }
   /** The visit ended before the run did. */
-  | { type: 'abandon' };
+  | { type: 'abandon' }
+  /**
+   * Something happened on the page, part of the journey or not. It moves nothing: it only says the
+   * visit is still alive, as every other event does too.
+   */
+  | { type: 'activity' };
 
 /** The events that lead straight to a state. `error` and `seen` pick theirs. */
-export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen'>;
+export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen' | 'activity'>;
 
 /** For each event, the name of the state it leads to. */
 export type Exits = Partial<Record<ExitEvent, string>>;
@@ -168,6 +186,11 @@ export interface StepState {
   cases?: { marker: string; to: string }[];
   /** Milliseconds in this state before the step's `timeout` error. */
   timeout: number;
+  /**
+   * Milliseconds with nothing happening before the run is abandoned as stale. Without one, the gap
+   * of the step before carries on.
+   */
+  maxGap?: number;
   /** Where each kind of error leads: `rejected` back to this step, the others to `failed`. */
   errors: Record<StepErrorKind, string>;
 }
@@ -252,6 +275,9 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
       kind,
       ...own,
       timeout: step.timeout ?? (kind === 'confirm' ? timeouts.confirm : timeouts.step),
+      ...((step.maxGap ?? defaultMaxGaps[kind]) !== undefined && {
+        maxGap: step.maxGap ?? defaultMaxGaps[kind],
+      }),
       errors: {
         not_found: 'failed',
         not_operable: 'failed',
