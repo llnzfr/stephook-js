@@ -17,36 +17,7 @@ export function buildSettingsJsonSchema(): Record<string, unknown>;
 
 // @public (undocumented)
 export const intentSchema: z.ZodEnum<{
-    [x: `search.product.${string}`]: `search.product.${string}`;
-    [x: `search.cart.${string}`]: `search.cart.${string}`;
-    [x: `search.list.${string}`]: `search.list.${string}`;
-    [x: `search.order.${string}`]: `search.order.${string}`;
-    [x: `search.return.${string}`]: `search.return.${string}`;
-    [x: `search.reservation.${string}`]: `search.reservation.${string}`;
-    [x: `search.appointment.${string}`]: `search.appointment.${string}`;
-    [x: `search.account.${string}`]: `search.account.${string}`;
-    [x: `search.subscription.${string}`]: `search.subscription.${string}`;
-    [x: `search.quote.${string}`]: `search.quote.${string}`;
-    [x: `search.enquiry.${string}`]: `search.enquiry.${string}`;
-    [x: `search.application.${string}`]: `search.application.${string}`;
-    [x: `search.content.${string}`]: `search.content.${string}`;
-    [x: `search.location.${string}`]: `search.location.${string}`;
-    [x: `search.record.${string}`]: `search.record.${string}`;
-    [x: `view.product.${string}`]: `view.product.${string}`;
-    [x: `view.cart.${string}`]: `view.cart.${string}`;
-    [x: `view.list.${string}`]: `view.list.${string}`;
-    [x: `view.order.${string}`]: `view.order.${string}`;
-    [x: `view.return.${string}`]: `view.return.${string}`;
-    [x: `view.reservation.${string}`]: `view.reservation.${string}`;
-    [x: `view.appointment.${string}`]: `view.appointment.${string}`;
-    [x: `view.account.${string}`]: `view.account.${string}`;
-    [x: `view.subscription.${string}`]: `view.subscription.${string}`;
-    [x: `view.quote.${string}`]: `view.quote.${string}`;
-    [x: `view.enquiry.${string}`]: `view.enquiry.${string}`;
-    [x: `view.application.${string}`]: `view.application.${string}`;
-    [x: `view.content.${string}`]: `view.content.${string}`;
-    [x: `view.location.${string}`]: `view.location.${string}`;
-    [x: `view.record.${string}`]: `view.record.${string}`;
+    [x: `check.record.${string}`]: `check.record.${string}`;
     [x: `check.product.${string}`]: `check.product.${string}`;
     [x: `check.cart.${string}`]: `check.cart.${string}`;
     [x: `check.list.${string}`]: `check.list.${string}`;
@@ -61,7 +32,37 @@ export const intentSchema: z.ZodEnum<{
     [x: `check.application.${string}`]: `check.application.${string}`;
     [x: `check.content.${string}`]: `check.content.${string}`;
     [x: `check.location.${string}`]: `check.location.${string}`;
-    [x: `check.record.${string}`]: `check.record.${string}`;
+    [x: `search.record.${string}`]: `search.record.${string}`;
+    [x: `search.product.${string}`]: `search.product.${string}`;
+    [x: `search.cart.${string}`]: `search.cart.${string}`;
+    [x: `search.list.${string}`]: `search.list.${string}`;
+    [x: `search.order.${string}`]: `search.order.${string}`;
+    [x: `search.return.${string}`]: `search.return.${string}`;
+    [x: `search.reservation.${string}`]: `search.reservation.${string}`;
+    [x: `search.appointment.${string}`]: `search.appointment.${string}`;
+    [x: `search.account.${string}`]: `search.account.${string}`;
+    [x: `search.subscription.${string}`]: `search.subscription.${string}`;
+    [x: `search.quote.${string}`]: `search.quote.${string}`;
+    [x: `search.enquiry.${string}`]: `search.enquiry.${string}`;
+    [x: `search.application.${string}`]: `search.application.${string}`;
+    [x: `search.content.${string}`]: `search.content.${string}`;
+    [x: `search.location.${string}`]: `search.location.${string}`;
+    [x: `view.record.${string}`]: `view.record.${string}`;
+    [x: `view.product.${string}`]: `view.product.${string}`;
+    [x: `view.cart.${string}`]: `view.cart.${string}`;
+    [x: `view.list.${string}`]: `view.list.${string}`;
+    [x: `view.order.${string}`]: `view.order.${string}`;
+    [x: `view.return.${string}`]: `view.return.${string}`;
+    [x: `view.reservation.${string}`]: `view.reservation.${string}`;
+    [x: `view.appointment.${string}`]: `view.appointment.${string}`;
+    [x: `view.account.${string}`]: `view.account.${string}`;
+    [x: `view.subscription.${string}`]: `view.subscription.${string}`;
+    [x: `view.quote.${string}`]: `view.quote.${string}`;
+    [x: `view.enquiry.${string}`]: `view.enquiry.${string}`;
+    [x: `view.application.${string}`]: `view.application.${string}`;
+    [x: `view.content.${string}`]: `view.content.${string}`;
+    [x: `view.location.${string}`]: `view.location.${string}`;
+    [x: `add.record.${string}`]: `add.record.${string}`;
     [x: `add.product.${string}`]: `add.product.${string}`;
     [x: `add.cart.${string}`]: `add.cart.${string}`;
     [x: `add.list.${string}`]: `add.list.${string}`;
@@ -76,7 +77,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `add.application.${string}`]: `add.application.${string}`;
     [x: `add.content.${string}`]: `add.content.${string}`;
     [x: `add.location.${string}`]: `add.location.${string}`;
-    [x: `add.record.${string}`]: `add.record.${string}`;
+    [x: `remove.record.${string}`]: `remove.record.${string}`;
     [x: `remove.product.${string}`]: `remove.product.${string}`;
     [x: `remove.cart.${string}`]: `remove.cart.${string}`;
     [x: `remove.list.${string}`]: `remove.list.${string}`;
@@ -91,7 +92,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `remove.application.${string}`]: `remove.application.${string}`;
     [x: `remove.content.${string}`]: `remove.content.${string}`;
     [x: `remove.location.${string}`]: `remove.location.${string}`;
-    [x: `remove.record.${string}`]: `remove.record.${string}`;
+    [x: `create.record.${string}`]: `create.record.${string}`;
     [x: `create.product.${string}`]: `create.product.${string}`;
     [x: `create.cart.${string}`]: `create.cart.${string}`;
     [x: `create.list.${string}`]: `create.list.${string}`;
@@ -106,7 +107,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `create.application.${string}`]: `create.application.${string}`;
     [x: `create.content.${string}`]: `create.content.${string}`;
     [x: `create.location.${string}`]: `create.location.${string}`;
-    [x: `create.record.${string}`]: `create.record.${string}`;
+    [x: `change.record.${string}`]: `change.record.${string}`;
     [x: `change.product.${string}`]: `change.product.${string}`;
     [x: `change.cart.${string}`]: `change.cart.${string}`;
     [x: `change.list.${string}`]: `change.list.${string}`;
@@ -121,7 +122,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `change.application.${string}`]: `change.application.${string}`;
     [x: `change.content.${string}`]: `change.content.${string}`;
     [x: `change.location.${string}`]: `change.location.${string}`;
-    [x: `change.record.${string}`]: `change.record.${string}`;
+    [x: `cancel.record.${string}`]: `cancel.record.${string}`;
     [x: `cancel.product.${string}`]: `cancel.product.${string}`;
     [x: `cancel.cart.${string}`]: `cancel.cart.${string}`;
     [x: `cancel.list.${string}`]: `cancel.list.${string}`;
@@ -136,7 +137,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `cancel.application.${string}`]: `cancel.application.${string}`;
     [x: `cancel.content.${string}`]: `cancel.content.${string}`;
     [x: `cancel.location.${string}`]: `cancel.location.${string}`;
-    [x: `cancel.record.${string}`]: `cancel.record.${string}`;
+    [x: `request.record.${string}`]: `request.record.${string}`;
     [x: `request.product.${string}`]: `request.product.${string}`;
     [x: `request.cart.${string}`]: `request.cart.${string}`;
     [x: `request.list.${string}`]: `request.list.${string}`;
@@ -151,7 +152,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `request.application.${string}`]: `request.application.${string}`;
     [x: `request.content.${string}`]: `request.content.${string}`;
     [x: `request.location.${string}`]: `request.location.${string}`;
-    [x: `request.record.${string}`]: `request.record.${string}`;
+    [x: `pay.record.${string}`]: `pay.record.${string}`;
     [x: `pay.product.${string}`]: `pay.product.${string}`;
     [x: `pay.cart.${string}`]: `pay.cart.${string}`;
     [x: `pay.list.${string}`]: `pay.list.${string}`;
@@ -166,7 +167,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `pay.application.${string}`]: `pay.application.${string}`;
     [x: `pay.content.${string}`]: `pay.content.${string}`;
     [x: `pay.location.${string}`]: `pay.location.${string}`;
-    [x: `pay.record.${string}`]: `pay.record.${string}`;
+    [x: `sign_in.record.${string}`]: `sign_in.record.${string}`;
     [x: `sign_in.product.${string}`]: `sign_in.product.${string}`;
     [x: `sign_in.cart.${string}`]: `sign_in.cart.${string}`;
     [x: `sign_in.list.${string}`]: `sign_in.list.${string}`;
@@ -181,39 +182,7 @@ export const intentSchema: z.ZodEnum<{
     [x: `sign_in.application.${string}`]: `sign_in.application.${string}`;
     [x: `sign_in.content.${string}`]: `sign_in.content.${string}`;
     [x: `sign_in.location.${string}`]: `sign_in.location.${string}`;
-    [x: `sign_in.record.${string}`]: `sign_in.record.${string}`;
-    "search.product": "search.product";
-    "search.cart": "search.cart";
-    "search.list": "search.list";
-    "search.order": "search.order";
-    "search.return": "search.return";
-    "search.reservation": "search.reservation";
-    "search.appointment": "search.appointment";
-    "search.account": "search.account";
-    "search.subscription": "search.subscription";
-    "search.quote": "search.quote";
-    "search.enquiry": "search.enquiry";
-    "search.application": "search.application";
-    "search.content": "search.content";
-    "search.location": "search.location";
-    "search.record": "search.record";
-    "search.other": "search.other";
-    "view.product": "view.product";
-    "view.cart": "view.cart";
-    "view.list": "view.list";
-    "view.order": "view.order";
-    "view.return": "view.return";
-    "view.reservation": "view.reservation";
-    "view.appointment": "view.appointment";
-    "view.account": "view.account";
-    "view.subscription": "view.subscription";
-    "view.quote": "view.quote";
-    "view.enquiry": "view.enquiry";
-    "view.application": "view.application";
-    "view.content": "view.content";
-    "view.location": "view.location";
-    "view.record": "view.record";
-    "view.other": "view.other";
+    "check.record": "check.record";
     "check.product": "check.product";
     "check.cart": "check.cart";
     "check.list": "check.list";
@@ -228,8 +197,40 @@ export const intentSchema: z.ZodEnum<{
     "check.application": "check.application";
     "check.content": "check.content";
     "check.location": "check.location";
-    "check.record": "check.record";
     "check.other": "check.other";
+    "search.record": "search.record";
+    "search.product": "search.product";
+    "search.cart": "search.cart";
+    "search.list": "search.list";
+    "search.order": "search.order";
+    "search.return": "search.return";
+    "search.reservation": "search.reservation";
+    "search.appointment": "search.appointment";
+    "search.account": "search.account";
+    "search.subscription": "search.subscription";
+    "search.quote": "search.quote";
+    "search.enquiry": "search.enquiry";
+    "search.application": "search.application";
+    "search.content": "search.content";
+    "search.location": "search.location";
+    "search.other": "search.other";
+    "view.record": "view.record";
+    "view.product": "view.product";
+    "view.cart": "view.cart";
+    "view.list": "view.list";
+    "view.order": "view.order";
+    "view.return": "view.return";
+    "view.reservation": "view.reservation";
+    "view.appointment": "view.appointment";
+    "view.account": "view.account";
+    "view.subscription": "view.subscription";
+    "view.quote": "view.quote";
+    "view.enquiry": "view.enquiry";
+    "view.application": "view.application";
+    "view.content": "view.content";
+    "view.location": "view.location";
+    "view.other": "view.other";
+    "add.record": "add.record";
     "add.product": "add.product";
     "add.cart": "add.cart";
     "add.list": "add.list";
@@ -244,8 +245,8 @@ export const intentSchema: z.ZodEnum<{
     "add.application": "add.application";
     "add.content": "add.content";
     "add.location": "add.location";
-    "add.record": "add.record";
     "add.other": "add.other";
+    "remove.record": "remove.record";
     "remove.product": "remove.product";
     "remove.cart": "remove.cart";
     "remove.list": "remove.list";
@@ -260,8 +261,8 @@ export const intentSchema: z.ZodEnum<{
     "remove.application": "remove.application";
     "remove.content": "remove.content";
     "remove.location": "remove.location";
-    "remove.record": "remove.record";
     "remove.other": "remove.other";
+    "create.record": "create.record";
     "create.product": "create.product";
     "create.cart": "create.cart";
     "create.list": "create.list";
@@ -276,8 +277,8 @@ export const intentSchema: z.ZodEnum<{
     "create.application": "create.application";
     "create.content": "create.content";
     "create.location": "create.location";
-    "create.record": "create.record";
     "create.other": "create.other";
+    "change.record": "change.record";
     "change.product": "change.product";
     "change.cart": "change.cart";
     "change.list": "change.list";
@@ -292,8 +293,8 @@ export const intentSchema: z.ZodEnum<{
     "change.application": "change.application";
     "change.content": "change.content";
     "change.location": "change.location";
-    "change.record": "change.record";
     "change.other": "change.other";
+    "cancel.record": "cancel.record";
     "cancel.product": "cancel.product";
     "cancel.cart": "cancel.cart";
     "cancel.list": "cancel.list";
@@ -308,8 +309,8 @@ export const intentSchema: z.ZodEnum<{
     "cancel.application": "cancel.application";
     "cancel.content": "cancel.content";
     "cancel.location": "cancel.location";
-    "cancel.record": "cancel.record";
     "cancel.other": "cancel.other";
+    "request.record": "request.record";
     "request.product": "request.product";
     "request.cart": "request.cart";
     "request.list": "request.list";
@@ -324,8 +325,8 @@ export const intentSchema: z.ZodEnum<{
     "request.application": "request.application";
     "request.content": "request.content";
     "request.location": "request.location";
-    "request.record": "request.record";
     "request.other": "request.other";
+    "pay.record": "pay.record";
     "pay.product": "pay.product";
     "pay.cart": "pay.cart";
     "pay.list": "pay.list";
@@ -340,8 +341,8 @@ export const intentSchema: z.ZodEnum<{
     "pay.application": "pay.application";
     "pay.content": "pay.content";
     "pay.location": "pay.location";
-    "pay.record": "pay.record";
     "pay.other": "pay.other";
+    "sign_in.record": "sign_in.record";
     "sign_in.product": "sign_in.product";
     "sign_in.cart": "sign_in.cart";
     "sign_in.list": "sign_in.list";
@@ -356,7 +357,6 @@ export const intentSchema: z.ZodEnum<{
     "sign_in.application": "sign_in.application";
     "sign_in.content": "sign_in.content";
     "sign_in.location": "sign_in.location";
-    "sign_in.record": "sign_in.record";
     "sign_in.other": "sign_in.other";
 }>;
 
@@ -365,36 +365,7 @@ export const journeySchema: z.ZodObject<{
     $schema: z.ZodOptional<z.ZodString>;
     id: z.ZodString;
     intent: z.ZodEnum<{
-        [x: `search.product.${string}`]: `search.product.${string}`;
-        [x: `search.cart.${string}`]: `search.cart.${string}`;
-        [x: `search.list.${string}`]: `search.list.${string}`;
-        [x: `search.order.${string}`]: `search.order.${string}`;
-        [x: `search.return.${string}`]: `search.return.${string}`;
-        [x: `search.reservation.${string}`]: `search.reservation.${string}`;
-        [x: `search.appointment.${string}`]: `search.appointment.${string}`;
-        [x: `search.account.${string}`]: `search.account.${string}`;
-        [x: `search.subscription.${string}`]: `search.subscription.${string}`;
-        [x: `search.quote.${string}`]: `search.quote.${string}`;
-        [x: `search.enquiry.${string}`]: `search.enquiry.${string}`;
-        [x: `search.application.${string}`]: `search.application.${string}`;
-        [x: `search.content.${string}`]: `search.content.${string}`;
-        [x: `search.location.${string}`]: `search.location.${string}`;
-        [x: `search.record.${string}`]: `search.record.${string}`;
-        [x: `view.product.${string}`]: `view.product.${string}`;
-        [x: `view.cart.${string}`]: `view.cart.${string}`;
-        [x: `view.list.${string}`]: `view.list.${string}`;
-        [x: `view.order.${string}`]: `view.order.${string}`;
-        [x: `view.return.${string}`]: `view.return.${string}`;
-        [x: `view.reservation.${string}`]: `view.reservation.${string}`;
-        [x: `view.appointment.${string}`]: `view.appointment.${string}`;
-        [x: `view.account.${string}`]: `view.account.${string}`;
-        [x: `view.subscription.${string}`]: `view.subscription.${string}`;
-        [x: `view.quote.${string}`]: `view.quote.${string}`;
-        [x: `view.enquiry.${string}`]: `view.enquiry.${string}`;
-        [x: `view.application.${string}`]: `view.application.${string}`;
-        [x: `view.content.${string}`]: `view.content.${string}`;
-        [x: `view.location.${string}`]: `view.location.${string}`;
-        [x: `view.record.${string}`]: `view.record.${string}`;
+        [x: `check.record.${string}`]: `check.record.${string}`;
         [x: `check.product.${string}`]: `check.product.${string}`;
         [x: `check.cart.${string}`]: `check.cart.${string}`;
         [x: `check.list.${string}`]: `check.list.${string}`;
@@ -409,7 +380,37 @@ export const journeySchema: z.ZodObject<{
         [x: `check.application.${string}`]: `check.application.${string}`;
         [x: `check.content.${string}`]: `check.content.${string}`;
         [x: `check.location.${string}`]: `check.location.${string}`;
-        [x: `check.record.${string}`]: `check.record.${string}`;
+        [x: `search.record.${string}`]: `search.record.${string}`;
+        [x: `search.product.${string}`]: `search.product.${string}`;
+        [x: `search.cart.${string}`]: `search.cart.${string}`;
+        [x: `search.list.${string}`]: `search.list.${string}`;
+        [x: `search.order.${string}`]: `search.order.${string}`;
+        [x: `search.return.${string}`]: `search.return.${string}`;
+        [x: `search.reservation.${string}`]: `search.reservation.${string}`;
+        [x: `search.appointment.${string}`]: `search.appointment.${string}`;
+        [x: `search.account.${string}`]: `search.account.${string}`;
+        [x: `search.subscription.${string}`]: `search.subscription.${string}`;
+        [x: `search.quote.${string}`]: `search.quote.${string}`;
+        [x: `search.enquiry.${string}`]: `search.enquiry.${string}`;
+        [x: `search.application.${string}`]: `search.application.${string}`;
+        [x: `search.content.${string}`]: `search.content.${string}`;
+        [x: `search.location.${string}`]: `search.location.${string}`;
+        [x: `view.record.${string}`]: `view.record.${string}`;
+        [x: `view.product.${string}`]: `view.product.${string}`;
+        [x: `view.cart.${string}`]: `view.cart.${string}`;
+        [x: `view.list.${string}`]: `view.list.${string}`;
+        [x: `view.order.${string}`]: `view.order.${string}`;
+        [x: `view.return.${string}`]: `view.return.${string}`;
+        [x: `view.reservation.${string}`]: `view.reservation.${string}`;
+        [x: `view.appointment.${string}`]: `view.appointment.${string}`;
+        [x: `view.account.${string}`]: `view.account.${string}`;
+        [x: `view.subscription.${string}`]: `view.subscription.${string}`;
+        [x: `view.quote.${string}`]: `view.quote.${string}`;
+        [x: `view.enquiry.${string}`]: `view.enquiry.${string}`;
+        [x: `view.application.${string}`]: `view.application.${string}`;
+        [x: `view.content.${string}`]: `view.content.${string}`;
+        [x: `view.location.${string}`]: `view.location.${string}`;
+        [x: `add.record.${string}`]: `add.record.${string}`;
         [x: `add.product.${string}`]: `add.product.${string}`;
         [x: `add.cart.${string}`]: `add.cart.${string}`;
         [x: `add.list.${string}`]: `add.list.${string}`;
@@ -424,7 +425,7 @@ export const journeySchema: z.ZodObject<{
         [x: `add.application.${string}`]: `add.application.${string}`;
         [x: `add.content.${string}`]: `add.content.${string}`;
         [x: `add.location.${string}`]: `add.location.${string}`;
-        [x: `add.record.${string}`]: `add.record.${string}`;
+        [x: `remove.record.${string}`]: `remove.record.${string}`;
         [x: `remove.product.${string}`]: `remove.product.${string}`;
         [x: `remove.cart.${string}`]: `remove.cart.${string}`;
         [x: `remove.list.${string}`]: `remove.list.${string}`;
@@ -439,7 +440,7 @@ export const journeySchema: z.ZodObject<{
         [x: `remove.application.${string}`]: `remove.application.${string}`;
         [x: `remove.content.${string}`]: `remove.content.${string}`;
         [x: `remove.location.${string}`]: `remove.location.${string}`;
-        [x: `remove.record.${string}`]: `remove.record.${string}`;
+        [x: `create.record.${string}`]: `create.record.${string}`;
         [x: `create.product.${string}`]: `create.product.${string}`;
         [x: `create.cart.${string}`]: `create.cart.${string}`;
         [x: `create.list.${string}`]: `create.list.${string}`;
@@ -454,7 +455,7 @@ export const journeySchema: z.ZodObject<{
         [x: `create.application.${string}`]: `create.application.${string}`;
         [x: `create.content.${string}`]: `create.content.${string}`;
         [x: `create.location.${string}`]: `create.location.${string}`;
-        [x: `create.record.${string}`]: `create.record.${string}`;
+        [x: `change.record.${string}`]: `change.record.${string}`;
         [x: `change.product.${string}`]: `change.product.${string}`;
         [x: `change.cart.${string}`]: `change.cart.${string}`;
         [x: `change.list.${string}`]: `change.list.${string}`;
@@ -469,7 +470,7 @@ export const journeySchema: z.ZodObject<{
         [x: `change.application.${string}`]: `change.application.${string}`;
         [x: `change.content.${string}`]: `change.content.${string}`;
         [x: `change.location.${string}`]: `change.location.${string}`;
-        [x: `change.record.${string}`]: `change.record.${string}`;
+        [x: `cancel.record.${string}`]: `cancel.record.${string}`;
         [x: `cancel.product.${string}`]: `cancel.product.${string}`;
         [x: `cancel.cart.${string}`]: `cancel.cart.${string}`;
         [x: `cancel.list.${string}`]: `cancel.list.${string}`;
@@ -484,7 +485,7 @@ export const journeySchema: z.ZodObject<{
         [x: `cancel.application.${string}`]: `cancel.application.${string}`;
         [x: `cancel.content.${string}`]: `cancel.content.${string}`;
         [x: `cancel.location.${string}`]: `cancel.location.${string}`;
-        [x: `cancel.record.${string}`]: `cancel.record.${string}`;
+        [x: `request.record.${string}`]: `request.record.${string}`;
         [x: `request.product.${string}`]: `request.product.${string}`;
         [x: `request.cart.${string}`]: `request.cart.${string}`;
         [x: `request.list.${string}`]: `request.list.${string}`;
@@ -499,7 +500,7 @@ export const journeySchema: z.ZodObject<{
         [x: `request.application.${string}`]: `request.application.${string}`;
         [x: `request.content.${string}`]: `request.content.${string}`;
         [x: `request.location.${string}`]: `request.location.${string}`;
-        [x: `request.record.${string}`]: `request.record.${string}`;
+        [x: `pay.record.${string}`]: `pay.record.${string}`;
         [x: `pay.product.${string}`]: `pay.product.${string}`;
         [x: `pay.cart.${string}`]: `pay.cart.${string}`;
         [x: `pay.list.${string}`]: `pay.list.${string}`;
@@ -514,7 +515,7 @@ export const journeySchema: z.ZodObject<{
         [x: `pay.application.${string}`]: `pay.application.${string}`;
         [x: `pay.content.${string}`]: `pay.content.${string}`;
         [x: `pay.location.${string}`]: `pay.location.${string}`;
-        [x: `pay.record.${string}`]: `pay.record.${string}`;
+        [x: `sign_in.record.${string}`]: `sign_in.record.${string}`;
         [x: `sign_in.product.${string}`]: `sign_in.product.${string}`;
         [x: `sign_in.cart.${string}`]: `sign_in.cart.${string}`;
         [x: `sign_in.list.${string}`]: `sign_in.list.${string}`;
@@ -529,39 +530,7 @@ export const journeySchema: z.ZodObject<{
         [x: `sign_in.application.${string}`]: `sign_in.application.${string}`;
         [x: `sign_in.content.${string}`]: `sign_in.content.${string}`;
         [x: `sign_in.location.${string}`]: `sign_in.location.${string}`;
-        [x: `sign_in.record.${string}`]: `sign_in.record.${string}`;
-        "search.product": "search.product";
-        "search.cart": "search.cart";
-        "search.list": "search.list";
-        "search.order": "search.order";
-        "search.return": "search.return";
-        "search.reservation": "search.reservation";
-        "search.appointment": "search.appointment";
-        "search.account": "search.account";
-        "search.subscription": "search.subscription";
-        "search.quote": "search.quote";
-        "search.enquiry": "search.enquiry";
-        "search.application": "search.application";
-        "search.content": "search.content";
-        "search.location": "search.location";
-        "search.record": "search.record";
-        "search.other": "search.other";
-        "view.product": "view.product";
-        "view.cart": "view.cart";
-        "view.list": "view.list";
-        "view.order": "view.order";
-        "view.return": "view.return";
-        "view.reservation": "view.reservation";
-        "view.appointment": "view.appointment";
-        "view.account": "view.account";
-        "view.subscription": "view.subscription";
-        "view.quote": "view.quote";
-        "view.enquiry": "view.enquiry";
-        "view.application": "view.application";
-        "view.content": "view.content";
-        "view.location": "view.location";
-        "view.record": "view.record";
-        "view.other": "view.other";
+        "check.record": "check.record";
         "check.product": "check.product";
         "check.cart": "check.cart";
         "check.list": "check.list";
@@ -576,8 +545,40 @@ export const journeySchema: z.ZodObject<{
         "check.application": "check.application";
         "check.content": "check.content";
         "check.location": "check.location";
-        "check.record": "check.record";
         "check.other": "check.other";
+        "search.record": "search.record";
+        "search.product": "search.product";
+        "search.cart": "search.cart";
+        "search.list": "search.list";
+        "search.order": "search.order";
+        "search.return": "search.return";
+        "search.reservation": "search.reservation";
+        "search.appointment": "search.appointment";
+        "search.account": "search.account";
+        "search.subscription": "search.subscription";
+        "search.quote": "search.quote";
+        "search.enquiry": "search.enquiry";
+        "search.application": "search.application";
+        "search.content": "search.content";
+        "search.location": "search.location";
+        "search.other": "search.other";
+        "view.record": "view.record";
+        "view.product": "view.product";
+        "view.cart": "view.cart";
+        "view.list": "view.list";
+        "view.order": "view.order";
+        "view.return": "view.return";
+        "view.reservation": "view.reservation";
+        "view.appointment": "view.appointment";
+        "view.account": "view.account";
+        "view.subscription": "view.subscription";
+        "view.quote": "view.quote";
+        "view.enquiry": "view.enquiry";
+        "view.application": "view.application";
+        "view.content": "view.content";
+        "view.location": "view.location";
+        "view.other": "view.other";
+        "add.record": "add.record";
         "add.product": "add.product";
         "add.cart": "add.cart";
         "add.list": "add.list";
@@ -592,8 +593,8 @@ export const journeySchema: z.ZodObject<{
         "add.application": "add.application";
         "add.content": "add.content";
         "add.location": "add.location";
-        "add.record": "add.record";
         "add.other": "add.other";
+        "remove.record": "remove.record";
         "remove.product": "remove.product";
         "remove.cart": "remove.cart";
         "remove.list": "remove.list";
@@ -608,8 +609,8 @@ export const journeySchema: z.ZodObject<{
         "remove.application": "remove.application";
         "remove.content": "remove.content";
         "remove.location": "remove.location";
-        "remove.record": "remove.record";
         "remove.other": "remove.other";
+        "create.record": "create.record";
         "create.product": "create.product";
         "create.cart": "create.cart";
         "create.list": "create.list";
@@ -624,8 +625,8 @@ export const journeySchema: z.ZodObject<{
         "create.application": "create.application";
         "create.content": "create.content";
         "create.location": "create.location";
-        "create.record": "create.record";
         "create.other": "create.other";
+        "change.record": "change.record";
         "change.product": "change.product";
         "change.cart": "change.cart";
         "change.list": "change.list";
@@ -640,8 +641,8 @@ export const journeySchema: z.ZodObject<{
         "change.application": "change.application";
         "change.content": "change.content";
         "change.location": "change.location";
-        "change.record": "change.record";
         "change.other": "change.other";
+        "cancel.record": "cancel.record";
         "cancel.product": "cancel.product";
         "cancel.cart": "cancel.cart";
         "cancel.list": "cancel.list";
@@ -656,8 +657,8 @@ export const journeySchema: z.ZodObject<{
         "cancel.application": "cancel.application";
         "cancel.content": "cancel.content";
         "cancel.location": "cancel.location";
-        "cancel.record": "cancel.record";
         "cancel.other": "cancel.other";
+        "request.record": "request.record";
         "request.product": "request.product";
         "request.cart": "request.cart";
         "request.list": "request.list";
@@ -672,8 +673,8 @@ export const journeySchema: z.ZodObject<{
         "request.application": "request.application";
         "request.content": "request.content";
         "request.location": "request.location";
-        "request.record": "request.record";
         "request.other": "request.other";
+        "pay.record": "pay.record";
         "pay.product": "pay.product";
         "pay.cart": "pay.cart";
         "pay.list": "pay.list";
@@ -688,8 +689,8 @@ export const journeySchema: z.ZodObject<{
         "pay.application": "pay.application";
         "pay.content": "pay.content";
         "pay.location": "pay.location";
-        "pay.record": "pay.record";
         "pay.other": "pay.other";
+        "sign_in.record": "sign_in.record";
         "sign_in.product": "sign_in.product";
         "sign_in.cart": "sign_in.cart";
         "sign_in.list": "sign_in.list";
@@ -704,12 +705,13 @@ export const journeySchema: z.ZodObject<{
         "sign_in.application": "sign_in.application";
         "sign_in.content": "sign_in.content";
         "sign_in.location": "sign_in.location";
-        "sign_in.record": "sign_in.record";
         "sign_in.other": "sign_in.other";
     }>;
-    description: z.ZodString;
     title: z.ZodOptional<z.ZodString>;
-    toolName: z.ZodOptional<z.ZodString>;
+    tool: z.ZodOptional<z.ZodObject<{
+        name: z.ZodString;
+        description: z.ZodString;
+    }, z.core.$strict>>;
     expose: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         webmcp: "webmcp";
     }>>>;
@@ -764,7 +766,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$catchall<z.ZodUnion<readonly [...(z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -781,7 +782,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -798,7 +798,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -814,7 +813,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -830,7 +828,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -853,22 +850,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        timeout: z.ZodInt;
-        errors: z.ZodObject<{
-            not_found: z.ZodString;
-            not_operable: z.ZodString;
-            rejected: z.ZodString;
-            timeout: z.ZodString;
-            unexpected: z.ZodString;
-        }, z.core.$strict>;
-        kind: z.ZodLiteral<"takeOver">;
-        on: z.ZodObject<{
-            done: z.ZodString;
-        }, z.core.$strict>;
-    }, z.core.$strict> | z.ZodObject<{
-        type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -884,7 +865,6 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>>;
     }, z.core.$strict> | z.ZodObject<{
         type: z.ZodLiteral<"step">;
-        keys: z.ZodOptional<z.ZodArray<z.ZodString>>;
         timeout: z.ZodInt;
         errors: z.ZodObject<{
             not_found: z.ZodString;
@@ -933,8 +913,13 @@ export const settingsSchema: z.ZodObject<{
     paused: z.ZodOptional<z.ZodBoolean>;
     journeys: z.ZodRecord<z.ZodString, z.ZodObject<{
         enabled: z.ZodOptional<z.ZodBoolean>;
-        toolName: z.ZodOptional<z.ZodString>;
-        text: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+        expose: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            webmcp: "webmcp";
+        }>>>;
+        tool: z.ZodOptional<z.ZodObject<{
+            name: z.ZodOptional<z.ZodString>;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
         confirm: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{
             required: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>>>;
@@ -977,8 +962,8 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:937:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:941:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:922:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:926:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

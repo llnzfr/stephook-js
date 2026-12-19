@@ -62,18 +62,14 @@ export type ConfirmLevel = (typeof confirmLevels)[number];
 export const confirmLevels: readonly ["ask", "passkey", "out-of-band"];
 
 // @public (undocumented)
-export type ConfirmStep = StepBase & Only<'confirm' | 'text' | 'required' | 'level'> & {
+export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level'> & {
     confirm: Marker;
-    text: KeyedText;
     required?: boolean;
     level?: ConfirmLevel;
 };
 
 // @public
 export const defaultTimeouts: Readonly<Timeouts>;
-
-// @public
-export function defaultToolName(journeyId: string): string;
 
 // @public
 export function defineJourney(journey: Journey): Journey;
@@ -152,7 +148,7 @@ export type IntentObject = keyof typeof intentObjects;
 export const intentObjects: {
     product: {
         description: string;
-        verbs: ("search" | "view" | "check")[];
+        verbs: ("check" | "search" | "view")[];
     };
     cart: {
         description: string;
@@ -164,7 +160,7 @@ export const intentObjects: {
     };
     order: {
         description: string;
-        verbs: ("view" | "check" | "create" | "change" | "cancel" | "pay")[];
+        verbs: ("check" | "view" | "create" | "change" | "cancel" | "pay")[];
     };
     return: {
         description: string;
@@ -172,11 +168,11 @@ export const intentObjects: {
     };
     reservation: {
         description: string;
-        verbs: ("search" | "view" | "check" | "create" | "change" | "cancel")[];
+        verbs: ("check" | "search" | "view" | "create" | "change" | "cancel")[];
     };
     appointment: {
         description: string;
-        verbs: ("search" | "view" | "check" | "create" | "change" | "cancel")[];
+        verbs: ("check" | "search" | "view" | "create" | "change" | "cancel")[];
     };
     account: {
         description: string;
@@ -319,7 +315,6 @@ export const journeyIdPattern: RegExp;
 // @public (undocumented)
 export interface JourneyOf<S> {
     $schema?: string;
-    description: KeyedText;
     expose?: readonly Driver[];
     // (undocumented)
     goal: Goal;
@@ -327,8 +322,8 @@ export interface JourneyOf<S> {
     intent: Intent;
     // (undocumented)
     steps: readonly StepOf<S>[];
-    title?: KeyedText;
-    toolName?: string;
+    title?: string;
+    tool?: JourneyTool;
 }
 
 // @public (undocumented)
@@ -337,8 +332,17 @@ export interface JourneySettings {
         required?: boolean;
     }>;
     enabled?: boolean;
-    text?: Record<string, string>;
-    toolName?: string;
+    expose?: readonly Driver[];
+    tool?: {
+        name?: string;
+        description?: string;
+    };
+}
+
+// @public
+export interface JourneyTool {
+    description: string;
+    name: string;
 }
 
 // @public
@@ -366,12 +370,6 @@ export interface JsonSchema {
     // (undocumented)
     type?: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'null';
 }
-
-// @public
-export type KeyedText = string;
-
-// @public
-export function listKeys(journey: Journey): TextKey[];
 
 // @public
 export const MACHINE_FORMAT = "stephook.machine/v0";
@@ -544,11 +542,11 @@ export type StepEvent =
     kind: 'rejected';
     message: string;
 }) |
-/** The person approved, at a `confirm`, on the site's own control. */
+/** The user approved, at a `confirm`, on the site's own control. */
 (StepEventBase & {
     type: 'approve';
 }) |
-/** The person declined, at a `confirm`, on the site's own control. */
+/** The user declined, at a `confirm`, on the site's own control. */
 (StepEventBase & {
     type: 'decline';
 }) |
@@ -578,10 +576,10 @@ export function stepId<S>(step: StepOf<S>): string;
 export type StepKind = (typeof stepKinds)[number];
 
 // @public (undocumented)
-export const stepKinds: readonly ["fill", "choose", "click", "waitFor", "confirm", "takeOver", "branch", "read"];
+export const stepKinds: readonly ["fill", "choose", "click", "waitFor", "confirm", "branch", "read"];
 
 // @public
-export type StepOf<S> = FillStep<S> | ChooseStep<S> | ClickStep | WaitForStep | ConfirmStep | TakeOverStep | BranchStep<S> | ReadStep<S>;
+export type StepOf<S> = FillStep<S> | ChooseStep<S> | ClickStep | WaitForStep | ConfirmStep | BranchStep<S> | ReadStep<S>;
 
 // @public
 export interface StepState {
@@ -590,7 +588,6 @@ export interface StepState {
         to: string;
     }[];
     errors: Record<StepErrorKind, string>;
-    keys?: string[];
     // (undocumented)
     kind: StepKind;
     level?: ConfirmLevel;
@@ -603,19 +600,6 @@ export interface StepState {
     timeout: number;
     // (undocumented)
     type: 'step';
-}
-
-// @public (undocumented)
-export type TakeOverStep = StepBase & Only<'takeOver' | 'text'> & {
-    takeOver: string;
-    text: KeyedText;
-};
-
-// @public (undocumented)
-export interface TextKey {
-    default: KeyedText | undefined;
-    // (undocumented)
-    key: string;
 }
 
 // @public (undocumented)
@@ -635,9 +619,6 @@ export function toJourneyData(journey: Journey): JourneyData;
 
 // @public
 export function toolId(journeyId: string): string;
-
-// @public
-export function toolNameOf(journey: Pick<Journey, 'id' | 'toolName'>): string;
 
 // @public
 export const toolNamePattern: RegExp;
