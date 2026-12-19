@@ -1,5 +1,6 @@
 // Fails when a pull request removes or changes a public export without a changeset that bumps
 // the package far enough (RELEASING.md): a minor bump while the package is 0.x, a major one after.
+// It also fails a major bump of a 0.x package, which would release 1.0 by accident.
 // The API report in `packages/*/etc/` is what shows the change, so a removed line is a breaking
 // change. A changed signature counts too, because the report can't say whether it stays compatible.
 import { execFileSync } from 'node:child_process';
@@ -56,6 +57,13 @@ export function problems(packages, changesets) {
   }
   const found = [];
   for (const { name, version, removed } of packages) {
+    // While a package is 0.x it is a prerelease: a breaking change is a minor bump, never a major.
+    if (requiredBump(version) === 'minor' && best[name] === 'major') {
+      found.push(
+        `${name} is at ${version}, still a prerelease, but a changeset bumps it to a major version. ` +
+          'Use a minor bump for a breaking change (RELEASING.md). The 1.0 release is a separate decision.',
+      );
+    }
     if (removed.length === 0) continue;
     const needed = requiredBump(version);
     if (best[name] && RANK[best[name]] >= RANK[needed]) continue;

@@ -10,6 +10,11 @@ permissions:
 
 jobs:
   changeset:
+    # The "Version packages" pull request turns the changesets into versions, so it has none left.
+    # Only a branch of this repository counts, so a fork can't use the name to skip the check.
+    if: >-
+      !(github.head_ref == 'changeset-release/main' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
