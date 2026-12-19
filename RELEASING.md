@@ -53,9 +53,28 @@ Publishing runs in GitHub Actions through
    3. For each package, open its settings on npmjs.com, choose "Trusted publisher", pick GitHub
       Actions and enter the organization `stephook`, the repository `stephook-js`, the
       workflow file `release.yml` and the environment `production`. The publish job runs in that
-      GitHub environment, so npm refuses a publish from anywhere else.
+      GitHub environment, so npm refuses a publish from anywhere else. Leave the permission on
+      **npm stage publish**: the workflow stages a version, it never publishes one on its own.
    4. Revoke the token. From then on every release goes through the workflow.
 4. Keep `NPM_TOKEN` out of the repository's secrets. The workflow has no use for one.
 
 Every published version carries a provenance attestation that links it to the commit and
 workflow that built it. npmjs.com shows it as a badge on the package page.
+
+## Approving a release
+
+The release workflow only stages a new version (`stagedPublishing` in `.changeset/config.json`).
+npm holds it until a maintainer approves it with two-factor authentication, so a compromised
+workflow can't put a version on the registry alone.
+
+1. Merge the "Version packages" pull request. The release workflow stages each changed package.
+2. On npmjs.com open your account menu, then **Staged Packages**, and review each version.
+3. Select the versions and click **Approve**, then complete the 2FA prompt. Or run
+   `npm stage approve <stage-id>` from a terminal.
+
+If a stage fails (for example because the trusted publisher was wrong), fix it and run the
+**Release** workflow by hand from `main` (Actions, Release, Run workflow). It stages whatever is
+not on npm yet.
+
+The version is public only after step 3. The GitHub release and its SBOM are created when the
+version is staged, a little before it is public.
