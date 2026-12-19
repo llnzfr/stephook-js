@@ -1,12 +1,12 @@
 /** Offers journeys to agents over one connection, as one tool each, and answers their calls. */
-import { collectArgs, compileJourney, type Driver } from '@stephook/protocol';
+import { collectArgs, compileJourney, type Adapter } from '@stephook/protocol';
 import type { AgentDriver } from '../seams';
 import { defaultLimits, notRun, performCall, type Limits, type Memory } from './call';
 import type { AgentConnection } from './connection';
 import { describeTool, type CallResult } from './tool';
 
 export function createDriver(
-  name: Driver,
+  name: Adapter,
   connection: AgentConnection,
   limits: Limits = defaultLimits,
 ): AgentDriver {

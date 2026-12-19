@@ -1,7 +1,7 @@
 import {
   stepId,
   walkSteps,
-  type Driver,
+  type Adapter,
   type JourneyData,
   type Settings,
 } from '@stephook/protocol';
@@ -20,7 +20,7 @@ export interface Resolver {
   /** The visit's variant, then settings, then the journey's own. `undefined` if none has one. */
   tool(field: ToolText): Resolved<string | undefined>;
   /** The drivers that offer the journey: settings, then the journey's own, else none. */
-  expose(): Resolved<readonly Driver[]>;
+  expose(): Resolved<readonly Adapter[]>;
   confirmRequired(stepId: string): Resolved<boolean>;
   /** Whether settings stop the journey, or the whole site. */
   stopped(): boolean;

@@ -1,0 +1,37 @@
+# Releasing
+
+## Versions
+
+All packages follow [semantic versioning](https://semver.org).
+
+- **0.x (now).** The API is a preview and may change. While the major version is 0, a breaking
+  change bumps the minor version and anything else bumps the patch version. Every breaking change
+  is in the changelog and has an upgrade note.
+- **1.0.** We release 1.0 with a written API stability promise. From then on a breaking change
+  needs a major version.
+
+A package's public API is what its `package.json` `exports` expose. The API report in each
+package's `etc/` folder shows any change to it in review.
+
+## Changesets
+
+Every pull request that changes a published package adds a changeset:
+
+```sh
+pnpm changeset
+```
+
+Pick the packages and the bump, then write the entry the way a user of the package should read it
+in the changelog. A pull request that needs no release (tests, docs, tooling) adds an empty
+changeset with `pnpm changeset --empty`. A check on each pull request fails without one.
+
+## Release pull request
+
+When changesets land on `main`, a bot opens or updates a pull request called "Version packages".
+It bumps versions and writes each package's `CHANGELOG.md`. Merging it publishes every changed
+package to npm and creates a GitHub release for each, with the changelog entry as its notes.
+
+## Publishing
+
+Publishing runs in GitHub Actions through
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers), with no stored npm token.

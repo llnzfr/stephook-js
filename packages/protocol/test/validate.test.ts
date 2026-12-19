@@ -40,8 +40,8 @@ describe('validateJourney', () => {
     ['an unknown field', { extra: 1 }, '$', /Unknown field: "extra"/],
     ['a bad journey id', { id: 'Get_Quote' }, '$.id', /2 to 63/],
     ['no steps', { steps: [] }, '$.steps', /at least one item/],
-    ['a driver listed twice', { expose: ['webmcp', 'webmcp'] }, '$.expose', /once/],
-    ['an unknown driver', { expose: ['markup'] }, '$.expose[0]', /webmcp/],
+    ['an adapter listed twice', { expose: ['webmcp', 'webmcp'] }, '$.expose', /once/],
+    ['an unknown adapter', { expose: ['markup'] }, '$.expose[0]', /webmcp/],
     // There are no targets any more: the observer always runs.
     ['targets', { targets: ['webmcp'] }, '$', /Unknown field: "targets"/],
     // Tool text is a plain string, written once: there is no per-target wording.

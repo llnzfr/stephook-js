@@ -1,7 +1,7 @@
 /** Follows one journey: starts its runs, and turns what happens on the page into step events. */
 import {
   compileJourney,
-  type Driver,
+  type Adapter,
   type JourneyData,
   type StepEvent,
   type StepState,
@@ -44,7 +44,7 @@ const IDLE = 300_000;
 
 /** Who did something, as far as the page can tell. */
 interface Act {
-  actor?: Driver | undefined;
+  actor?: Adapter | undefined;
   /** The browser's own word that it was real input, not a script's. */
   trusted: boolean;
 }

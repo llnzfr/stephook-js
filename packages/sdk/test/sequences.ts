@@ -1,5 +1,5 @@
 /** Event sequences for the demo journeys, as the observer would send them. */
-import type { Driver, StepEvent } from '@stephook/protocol';
+import type { Adapter, StepEvent } from '@stephook/protocol';
 import buyPolicy from '../../protocol/test/fixtures/demo/buy-policy';
 import chooseCover from '../../protocol/test/fixtures/demo/choose-cover';
 import getQuote from '../../protocol/test/fixtures/demo/get-quote';
@@ -35,7 +35,7 @@ export const checkoutForm: StepEvent[] = [
 ].map(done);
 
 /** The same events as the observer sends them when a driver performed the actions. */
-export const performedBy = (actor: Driver, events: StepEvent[]): StepEvent[] =>
+export const performedBy = (actor: Adapter, events: StepEvent[]): StepEvent[] =>
   events.map((event) =>
     event.type.startsWith('goal.') || event.type === 'abandon'
       ? event

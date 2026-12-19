@@ -2,7 +2,7 @@
  * The seams between the shell and the modules that plug into it. Internal: none of this is public
  * API. The shell owns the order things happen in and catches what a module throws.
  */
-import type { Driver, JourneyData } from '@stephook/protocol';
+import type { Adapter, JourneyData } from '@stephook/protocol';
 import type { JourneyEngine, Run, RunSnapshot, RunView } from './engine';
 import type { EventInput } from './events';
 import type { Resolved } from './resolver';
@@ -24,9 +24,9 @@ export interface ObserverContext extends JourneyContext {
    * The driver whose action the page is handling right now, on any journey. Only right inside a DOM
    * event listener: read it there, and put it on the step event.
    */
-  actor(): Driver | undefined;
+  actor(): Adapter | undefined;
   /** The driver with a call in progress on this journey, which gets the `read` values. */
-  caller(): Driver | undefined;
+  caller(): Adapter | undefined;
   /** Reports an error of the observer's own, such as one in a DOM listener. */
   report(error: unknown): void;
 }
@@ -52,7 +52,7 @@ export interface Observer {
 
 /** An agent's way in, such as WebMCP. Attached to the journeys whose `expose` lists it. */
 export interface AgentDriver {
-  readonly name: Driver;
+  readonly name: Adapter;
   attach(journey: JourneyData, context: DriverContext): void;
   detach(journeyId: string): void;
 }
@@ -63,7 +63,7 @@ export interface Parts {
   /** Without one, journeys are attached to their drivers only. */
   observer?: Observer;
   /** Each is loaded the first time a journey needs it, as its own chunk. */
-  drivers: Partial<Record<Driver, () => Promise<AgentDriver>>>;
+  drivers: Partial<Record<Adapter, () => Promise<AgentDriver>>>;
   /** Called only with a site key or a settings URL, so without them nothing is fetched. */
   createSettings: (options: SettingsOptions) => SettingsClient;
   /** This visit's experiment variant of a tool's text, by `<journey id>.tool.name` or `.description`. */
