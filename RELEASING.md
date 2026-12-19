@@ -11,7 +11,9 @@ All packages follow [semantic versioning](https://semver.org).
   needs a major version.
 
 A package's public API is what its `package.json` `exports` expose. The API report in each
-package's `etc/` folder shows any change to it in review.
+package's `etc/` folder shows any change to it in review. CI also fails a pull request whose report
+loses a line (a removed export or a changed signature) unless its changeset bumps that package
+enough: minor while it is 0.x, major after.
 
 ## Changesets
 
@@ -48,8 +50,9 @@ Publishing runs in GitHub Actions through
    2. Run `node scripts/publish-placeholder.mjs` to see what would be published, then
       `node scripts/publish-placeholder.mjs --publish`.
    3. For each package, open its settings on npmjs.com, choose "Trusted publisher", pick GitHub
-      Actions and enter the organization `stephook`, the repository `stephook-js`, and the
-      workflow file `release.yml`.
+      Actions and enter the organization `stephook`, the repository `stephook-js`, the
+      workflow file `release.yml` and the environment `production`. The publish job runs in that
+      GitHub environment, so npm refuses a publish from anywhere else.
    4. Revoke the token. From then on every release goes through the workflow.
 4. Keep `NPM_TOKEN` out of the repository's secrets. The workflow has no use for one.
 
