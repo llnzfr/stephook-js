@@ -1,8 +1,9 @@
-/** The script-tag build in real Chromium, loaded the way a site without a build step loads it. */
+/** The script-tag build in a real browser, loaded the way a site without a build step loads it. */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { chromium, type Browser } from 'playwright';
+import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { browserType } from './engine.browser';
 
 const code = readFileSync(new URL('../dist/browser.global.js', import.meta.url));
 const integrity = `sha384-${createHash('sha384').update(code).digest('base64')}`;
@@ -28,7 +29,7 @@ const page = (tagIntegrity: string) => `<!doctype html>
 </script>`;
 
 let browser: Browser;
-beforeAll(async () => void (browser = await chromium.launch()));
+beforeAll(async () => void (browser = await browserType.launch()));
 afterAll(() => browser?.close());
 
 async function open(tagIntegrity = integrity) {
