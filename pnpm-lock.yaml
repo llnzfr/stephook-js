@@ -231,6 +231,9 @@ importers:
       '@stephook/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@stephook/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       astro:
         specifier: ^7.4.14
         version: 7.5.1(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(yaml@2.9.1)
