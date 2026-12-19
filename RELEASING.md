@@ -13,7 +13,8 @@ All packages follow [semantic versioning](https://semver.org).
 A package's public API is what its `package.json` `exports` expose. The API report in each
 package's `etc/` folder shows any change to it in review. CI also fails a pull request whose report
 loses a line (a removed export or a changed signature) unless its changeset bumps that package
-enough: minor while it is 0.x, major after.
+enough: minor while it is 0.x, major after. While a package is 0.x it also fails a changeset that
+bumps it to a major version, so 1.0 is never released by accident.
 
 ## Changesets
 
