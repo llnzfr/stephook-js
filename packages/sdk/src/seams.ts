@@ -2,7 +2,8 @@
  * The seams between the shell and the modules that plug into it. Internal: none of this is public
  * API. The shell owns the order things happen in and catches what a module throws.
  */
-import type { Adapter, JourneyData, PerformChannel, RunChannel } from '@stephook/protocol';
+import type { Adapter, Install, JourneyData, PerformChannel, RunChannel } from '@stephook/protocol';
+import type { Beacon } from './beacon';
 import type { JourneyEngine, Run, RunSnapshot, RunView } from './engine';
 import type { EventInput } from './events';
 import type { LinkLeft } from './perform/args';
@@ -161,6 +162,10 @@ export interface Parts {
   createBundle: (options: BundleOptions) => BundleClient;
   /** This visit's experiment variant of a tool's text, by `<journey id>.tool.name` or `.description`. */
   variant?: (key: string) => string | undefined;
+  /** How the SDK got onto the page. Defaults to `npm`. */
+  install?: Install;
+  /** Sends events to StepHook. Made only with a site key, so without one nothing is sent. */
+  createBeacon?: (target: () => string | undefined) => Beacon;
   /** `false` where there is no page, such as on a server: `init` then does nothing. */
   hasPage?: () => boolean;
 }

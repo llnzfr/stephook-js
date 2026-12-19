@@ -81,6 +81,18 @@ const pages: Record<string, string> = {
 
 type Recorded = StephookEvent & Record<string, unknown>;
 
+/** What every event carries, which these tests do not look at. */
+const ENVELOPE = [
+  'at',
+  'schemaVersion',
+  'eventId',
+  'source',
+  'sdkVersion',
+  'install',
+  'intent',
+  'site',
+];
+
 let browser: Browser;
 let script: string;
 let sign: (bundle: unknown) => Promise<string>;
@@ -157,7 +169,11 @@ async function visit({ journey: given = journey(), settings, clock = false }: Vi
     );
   const heard = async (type: string) => {
     await expect.poll(() => events(type), { timeout: 8000 }).not.toHaveLength(0);
-    return (await events(type)).map(({ at: _, ...event }) => event);
+    return (await events(type)).map((event) => {
+      const own: Record<string, unknown> = { ...event };
+      for (const name of ENVELOPE) delete own[name];
+      return own;
+    });
   };
   const value = (marker: string) =>
     page.evaluate((key) => {

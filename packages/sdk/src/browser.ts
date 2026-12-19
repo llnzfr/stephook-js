@@ -1,6 +1,7 @@
 import { engine } from './engine';
 import { links } from './link/read';
 import { lazyObserver } from './observer/lazy';
+import { createBeacon } from './beacon';
 import { createBundleClient } from './bundle';
 import { createStephook } from './shell';
 
@@ -16,6 +17,7 @@ export const stephook = createStephook({
   engine,
   observer,
   createBundle: createBundleClient,
+  createBeacon,
   drivers: {
     async webmcp() {
       // No agent can act on a journey before something observes it.

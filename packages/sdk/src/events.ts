@@ -1,3 +1,4 @@
+import type { EventEnvelope } from '@stephook/protocol';
 import type { RejectReason } from './bundle';
 
 /** An event as a module emits it. The bus adds the time. */
@@ -7,18 +8,26 @@ export interface EventInput {
   [field: string]: unknown;
 }
 
-/** An event as a handler gets it. The fields beyond these depend on the type. */
-export interface StephookEvent extends EventInput {
-  /** When it happened, in ms since the epoch. */
-  at: number;
+/**
+ * An event as a handler gets it, and as StepHook receives it: what every event carries, and the
+ * fields of its type.
+ */
+export interface StephookEvent extends EventInput, EventEnvelope {
+  journeyId?: string;
 }
+
+/** What the bus adds to each event besides the time. */
+export type Stamp = (event: EventInput) => Omit<EventEnvelope, 'type' | 'at'>;
 
 /** Something went wrong inside the SDK. The page carries on. */
 export interface SdkErrorEvent extends StephookEvent {
   type: 'sdk_error';
   /** What the SDK was doing, such as `webmcp.attach`. */
   during: string;
-  /** What was thrown. It can hold anything: do not send it on without checking it. */
+  /**
+   * What was thrown. It can hold anything: do not send it on without checking it. It never leaves
+   * the page: StepHook receives only its name, as `errorKind`.
+   */
   error: unknown;
 }
 
@@ -40,12 +49,12 @@ export interface EventBus {
   guard<T>(during: string, body: () => T, journeyId?: string): T | undefined;
 }
 
-export function createEventBus(): EventBus {
+export function createEventBus(stamp: Stamp): EventBus {
   const subscriptions = new Set<{ type: string; handler: EventHandler; failed?: true }>();
   const reported = new WeakSet<object>();
 
   const emit = (input: EventInput) => {
-    const event: StephookEvent = { ...input, at: Date.now() };
+    const event: StephookEvent = { ...input, ...stamp(input), at: Date.now() };
     // A copy, so a handler that subscribes another doesn't have it called for this event.
     for (const subscription of [...subscriptions]) {
       if (subscription.type !== 'event' && subscription.type !== event.type) continue;

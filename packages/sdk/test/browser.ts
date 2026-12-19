@@ -32,7 +32,7 @@ const entry = `
       performer: async () => performer,
       createBundle() {},
     });
-    stephook.on('event', ({ at, journeyId, journeyVersion, runId, ...event }) =>
+    stephook.on('event', ({ at, journeyId, journeyVersion, runId, schemaVersion, eventId, source, sdkVersion, install, intent, ...event }) =>
       window.events.push({ ...event, ...(event.error && { error: String(event.error) }) }));
     stephook.init();
     window.stop = stephook.register(journey);

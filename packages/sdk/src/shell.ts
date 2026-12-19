@@ -1,5 +1,6 @@
 import {
   compileJourney,
+  EVENT_SCHEMA_VERSION,
   toJourneyData,
   type Adapter,
   type Journey,
@@ -26,7 +27,9 @@ import type {
   Performer,
   PerformRequest,
 } from './seams';
+import type { Beacon } from './beacon';
 import type { BundleClient } from './bundle';
+import { sdkVersion } from './version';
 
 export interface InitOptions {
   /**
@@ -79,6 +82,12 @@ export interface Stephook {
   /** The journey with this id, to perform it. */
   journey(id: string): JourneyHandle;
   /**
+   * Gives the ids your own analytics uses for this visit and person, so that results can be joined
+   * with it. Every event from then on carries them. Give an id you already send to your analytics,
+   * never a name or an email address.
+   */
+  identify(ids: { sessionId?: string; personId?: string }): void;
+  /**
    * Calls `handler` for each event of a type, or for every event with `event`. Returns a function
    * that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
    */
@@ -123,10 +132,33 @@ interface Registered {
   attachment?: Attachment | undefined;
 }
 
+/** The longest analytics id an event carries. */
+const ID_LENGTH = 128;
+
+const newId = () =>
+  crypto.randomUUID?.() ?? String(crypto.getRandomValues(new Uint32Array(4))).replaceAll(',', '-');
+
 export function createStephook(parts: Parts): Stephook {
-  const bus = createEventBus();
-  const { guard, report } = bus;
   const registry = new Map<string, Registered>();
+  const ids: { sessionId?: string; personId?: string } = {};
+  let beacon: Beacon | undefined;
+  const bus = createEventBus(({ journeyId }) => {
+    const intent = journeyId === undefined ? undefined : registry.get(journeyId)?.journey.intent;
+    const site = options?.siteKey;
+    return {
+      schemaVersion: EVENT_SCHEMA_VERSION,
+      eventId: newId(),
+      ...(site !== undefined && { site }),
+      ...(bundle?.configHash !== undefined && { configHash: bundle.configHash }),
+      ...(bundle?.version !== undefined && { bundleVersion: bundle.version }),
+      source: bundle?.source ?? 'defaults',
+      sdkVersion,
+      install: parts.install ?? 'npm',
+      ...ids,
+      ...(intent !== undefined && { intent }),
+    };
+  });
+  const { guard, report } = bus;
   const loading = new Map<Adapter, Promise<AgentDriver | undefined>>();
   let options: InitOptions | undefined;
   let bundle: BundleClient | undefined;
@@ -608,6 +640,12 @@ export function createStephook(parts: Parts): Stephook {
         if (debug) {
           bus.on('sdk_error', ({ during, error }) => console.error(`[stephook] ${during}:`, error));
         }
+        if (siteKey !== undefined && parts.createBeacon) {
+          guard('beacon', () => {
+            beacon = parts.createBeacon?.(() => bundle?.ingest);
+            bus.on('event', (event) => beacon?.add(event));
+          });
+        }
         const localUrl = debug ? bundleUrl : undefined;
         if (siteKey !== undefined || localUrl !== undefined) {
           guard('bundle', () => {
@@ -634,6 +672,13 @@ export function createStephook(parts: Parts): Stephook {
     },
     register: add,
     journey: (id) => ({ id, perform: (args, given) => performById(id, args, given) }),
+    identify(given) {
+      for (const name of ['sessionId', 'personId'] as const) {
+        const id: unknown = given?.[name];
+        if (typeof id === 'string' && id !== '' && id.length <= ID_LENGTH) ids[name] = id;
+        else delete ids[name];
+      }
+    },
     on: (type: string, handler: (event: never) => void) => bus.on(type, handler as EventHandler),
   };
 }
