@@ -11,7 +11,7 @@ import {
   type PerformChannel,
 } from '@stephook/protocol';
 import type { Run } from './engine';
-import { createEventBus, type EventHandler, type SentEvent, type StephookEvent } from './events';
+import { createEventBus, type EventHandler, type StephookEvent } from './events';
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
 import { createResolver, type Resolver } from './resolver';
 import type {

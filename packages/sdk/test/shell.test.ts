@@ -304,7 +304,9 @@ describe('the journeys of the bundle', () => {
     expect(events).toMatchObject([
       { type: 'sdk_error', during: 'register', journeyId: 'get-quote' },
     ]);
-    expect(String((events[0] as unknown as { error: Error }).error)).toContain('the published one is not used');
+    expect(String((events[0] as unknown as { error: Error }).error)).toContain(
+      'the published one is not used',
+    );
   });
 });
 
