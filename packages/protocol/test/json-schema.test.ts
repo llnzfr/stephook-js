@@ -41,7 +41,7 @@ describe('journey.v0.json', () => {
     expect(validate(invalid(name))).toBe(false);
   });
 
-  it('needs a tool when a driver exposes the journey, and only then', () => {
+  it('needs a tool when an adapter exposes the journey, and only then', () => {
     const observed = omit(toJourneyData(demos[0]!), 'tool');
     expect(validate(observed)).toBe(true);
     expect(validate({ ...observed, expose: [] })).toBe(true);

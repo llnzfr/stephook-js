@@ -1,7 +1,7 @@
 import {
   compileJourney,
   toJourneyData,
-  type Driver,
+  type Adapter,
   type Journey,
   type JourneyData,
   type MachineDefinition,
@@ -52,7 +52,7 @@ interface Attachment {
   run?: Run;
   tool?: Tool | undefined;
   /** The driver of each call in progress. */
-  calls: Set<{ driver: Driver }>;
+  calls: Set<{ driver: Adapter }>;
 }
 
 /** A journey's place with its drivers. A new one is made each time, so a late driver can tell. */
@@ -74,13 +74,13 @@ export function createStephook(parts: Parts): Stephook {
   const bus = createEventBus();
   const { guard, report } = bus;
   const registry = new Map<string, Registered>();
-  const loading = new Map<Driver, Promise<AgentDriver | undefined>>();
+  const loading = new Map<Adapter, Promise<AgentDriver | undefined>>();
   let options: InitOptions | undefined;
   let settings: SettingsClient | undefined;
   /** The tool problems already reported: name clashes, and missing names or descriptions. */
   const clashes = new Set<string>();
   /** The driver acting on the page at this moment. */
-  let actor: Driver | undefined;
+  let actor: Adapter | undefined;
   let applying = false;
   let stale = false;
 
@@ -90,7 +90,7 @@ export function createStephook(parts: Parts): Stephook {
   };
 
   /** Loads a driver once, however many journeys need it. */
-  const load = (name: Driver) => {
+  const load = (name: Adapter) => {
     let driver = loading.get(name);
     if (driver === undefined) {
       driver = Promise.resolve()

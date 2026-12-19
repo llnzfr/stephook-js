@@ -59,7 +59,7 @@ const perTarget = { name: 'a', description: { default: 'x' } };
 defineJourney({ ...base, tool: perTarget, steps: [{ click: 'a' }] });
 // @ts-expect-error there are no targets
 defineJourney({ ...base, targets: ['webmcp'], steps: [{ click: 'a' }] });
-// @ts-expect-error `markup` is not a driver
+// @ts-expect-error `markup` is not an adapter
 defineJourney({ ...base, expose: ['markup'], steps: [{ click: 'a' }] });
 // @ts-expect-error not a confirm level
 defineJourney({ ...base, steps: [{ click: 'a' }, { confirm: 'b', level: 'sms' }] });

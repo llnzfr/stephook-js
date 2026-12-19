@@ -59,10 +59,10 @@ checks that it does:
 ## Tools
 
 The observer always runs: it follows every journey from the page, whoever acts. `expose` lists the
-drivers that also offer the journey as a typed tool. It defaults to nothing, so a journey is
+adapters that also offer the journey as a typed tool. It defaults to nothing, so a journey is
 observed only until it is exposed, here or in settings.
 
-A journey that lists a driver in `expose` needs `tool: { name, description }`: the name agents call
+A journey that lists an adapter in `expose` needs `tool: { name, description }`: the name agents call
 it by (up to 64 letters, digits and underscores, a letter first) and what it does, in the user's
 words. They are the only texts settings can change. Each argument's `description` is written in
 code. StepHook never changes the page.
@@ -147,7 +147,7 @@ its value.
 
 ## Settings
 
-A settings file changes a journey without a release: whether it runs, which drivers offer it, its
+A settings file changes a journey without a release: whether it runs, which adapters offer it, its
 tool's name and description, and whether a step needs confirmation. It is data only, for one site and environment, and the format is
 open, so a site can host its own. `Settings` is its type and `settings.v0.json` its JSON Schema.
 

@@ -2,7 +2,7 @@
  * The seam the observer and the drivers are built against. The observer is the only sender of
  * events. A driver acts on the page and paces itself by the run's read-only view.
  */
-import { compileJourney, type Driver, type StepEvent, type StepState } from '@stephook/protocol';
+import { compileJourney, type Adapter, type StepEvent, type StepState } from '@stephook/protocol';
 import { describe, expect, it } from 'vitest';
 import { createMachine, type RunView } from '../src/engine';
 import { buyPolicy, getQuote, performedBy, scenarios } from './sequences';
@@ -49,7 +49,7 @@ describe("a driver's view", () => {
 
     // The page, watched by the observer: it refuses the first email it is given.
     let emails = 0;
-    const act = (step: string, actor: Driver) => {
+    const act = (step: string, actor: Adapter) => {
       performed.push(step);
       const refused = step === 'checkout-email' && emails++ === 0;
       run.send(

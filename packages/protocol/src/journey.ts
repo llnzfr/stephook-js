@@ -53,12 +53,18 @@ export interface StandardSchema {
 export type SchemaInput = JsonSchema | StandardSchema;
 
 /**
- * The ways a journey can be offered as a tool. The observer always runs; a driver is an optional
+ * The ways a journey can be offered as a tool. The observer always runs; an adapter is an optional
  * way in, and acts only through the page's own UI.
  */
-export const drivers = ['webmcp'] as const;
+export const adapters = ['webmcp'] as const;
 
-export type Driver = (typeof drivers)[number];
+export type Adapter = (typeof adapters)[number];
+
+/** @deprecated Use `adapters`. */
+export const drivers = adapters;
+
+/** @deprecated Use `Adapter`. */
+export type Driver = Adapter;
 
 export const confirmLevels = ['ask', 'passkey', 'out-of-band'] as const;
 
@@ -201,15 +207,15 @@ export interface JourneyOf<S> {
   /** A short name for people, such as "Get a quote". Never becomes the tool's name. */
   title?: string;
   /**
-   * How agents find and call the journey as a tool. Needed only when `expose` lists a driver.
+   * How agents find and call the journey as a tool. Needed only when `expose` lists an adapter.
    * Settings can change both fields without a release.
    */
   tool?: JourneyTool;
   /**
-   * The drivers that offer this journey as a tool. Defaults to none: the journey is observed
+   * The adapters that offer this journey as a tool. Defaults to none: the journey is observed
    * only. Settings can change it.
    */
-  expose?: readonly Driver[];
+  expose?: readonly Adapter[];
   goal: Goal;
   steps: readonly StepOf<S>[];
 }

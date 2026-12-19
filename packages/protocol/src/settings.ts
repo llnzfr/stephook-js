@@ -1,4 +1,4 @@
-import type { Driver } from './journey';
+import type { Adapter } from './journey';
 
 /**
  * The settings file: what a product team changes without a release. It is data only, for one site
@@ -21,7 +21,7 @@ export interface JourneySettings {
   /** `false` stops the journey. */
   enabled?: boolean;
   /** Replaces the journey's `expose`. */
-  expose?: readonly Driver[];
+  expose?: readonly Adapter[];
   /** Replaces either field of the journey's `tool`. The only text settings can change. */
   tool?: { name?: string; description?: string };
   /** By step id: whether the user must confirm. */

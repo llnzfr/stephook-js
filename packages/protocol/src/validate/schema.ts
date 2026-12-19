@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { journeyIdPattern, toolNamePattern } from '../identity';
 import { intents, type Intent } from '../intent';
-import { confirmLevels, drivers, type StepKind } from '../journey';
+import { adapters, confirmLevels, type StepKind } from '../journey';
 
 export const SCHEMA_ID = 'https://stephook.com/schemas/journey/v0.json';
 
@@ -107,11 +107,11 @@ registry.add(anyStep, { id: 'step' });
 
 /** The whole journey but for its steps and its goal's done condition, checked one by one. */
 export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, done: D) {
-  const expose = z.array(z.enum(drivers));
+  const expose = z.array(z.enum(adapters));
   registry.add(expose, {
     uniqueItems: true,
     description:
-      'The drivers that offer the journey as a tool. Defaults to none: the journey is observed only.',
+      'The adapters that offer the journey as a tool. Defaults to none: the journey is observed only.',
   });
   return z.strictObject({
     $schema: z.string().optional(),
@@ -120,7 +120,7 @@ export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, 
     title: described(z.string().min(1), 'A short name for people. Never the tool name.').optional(),
     tool: described(
       z.strictObject({ name: toolName, description: toolDescription }),
-      'How agents find and call the journey as a tool. Needed when expose lists a driver.',
+      'How agents find and call the journey as a tool. Needed when expose lists an adapter.',
     ).optional(),
     expose: expose.optional(),
     goal: z.strictObject({ start: marked, done }),
@@ -144,7 +144,7 @@ export function buildJsonSchema(): Record<string, unknown> {
   return {
     ...toPublished(journeySchema, SCHEMA_ID, 'StepHook journey'),
     // What Zod can't say: a journey offered as a tool has to say what the tool is.
-    if: { required: ['expose'], properties: { expose: { contains: { enum: [...drivers] } } } },
+    if: { required: ['expose'], properties: { expose: { contains: { enum: [...adapters] } } } },
     then: { required: ['tool'] },
   };
 }

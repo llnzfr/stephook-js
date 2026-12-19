@@ -6,7 +6,7 @@
 import {
   coerceRead,
   MACHINE_FORMAT,
-  type Driver,
+  type Adapter,
   type MachineDefinition,
   type MachineState,
   type StepErrorKind,
@@ -29,7 +29,7 @@ export interface RunContext {
   /** The goal response's `report` fields. */
   report?: Record<string, unknown>;
   /** The driver that performed the latest step event. Absent when no driver did. */
-  actor?: Driver;
+  actor?: Adapter;
   /**
    * The site refused the input of the current step, with the site's own message. For the driver
    * to return to the agent. Cleared as soon as the run moves, so a finished run never has it.
@@ -192,7 +192,7 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
   };
 
   /** Takes a step's exit for an error: back to the step, or to the end of the run. */
-  const fail = (state: StepState, kind: StepErrorKind, message = '', actor?: Driver) => {
+  const fail = (state: StepState, kind: StepErrorKind, message = '', actor?: Adapter) => {
     const to = state.errors[kind];
     move(
       to,
