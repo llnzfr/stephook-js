@@ -64,7 +64,7 @@ describe('validateSettings', () => {
     ],
     ['empty text', tool({ description: '' }), '$.journeys.buy-policy.tool.description'],
     [
-      'an unknown driver',
+      'an unknown adapter',
       settings({ expose: ['markup'] } as unknown as JourneySettings),
       '$.journeys.buy-policy.expose[0]',
     ],

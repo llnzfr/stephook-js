@@ -6,7 +6,7 @@ import { toJourneyData } from './data';
 import type {
   BranchStep,
   ConfirmLevel,
-  Driver,
+  Adapter,
   Journey,
   JourneyData,
   JsonSchema,
@@ -87,12 +87,12 @@ export const defaultTimeouts: Readonly<Timeouts> = {
 interface StepEventBase {
   /** The step the event is for. An event for a step the run is not at is ignored. */
   step?: string;
-  /** The driver that performed the action. Absent when no driver did. */
-  actor?: Driver;
+  /** The adapter that performed the action. Absent when no adapter did. */
+  actor?: Adapter;
 }
 
 /**
- * What the observer sends the run. It is the only sender: a driver acts on the page, and the
+ * What the observer sends the run. It is the only sender: an adapter acts on the page, and the
  * observer sees that as it sees any other input on the page.
  */
 export type StepEvent =

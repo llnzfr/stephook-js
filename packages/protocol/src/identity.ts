@@ -1,4 +1,4 @@
-import type { Driver } from './journey';
+import type { Adapter } from './journey';
 
 /** A journey's `id`: kebab-case, 2 to 63 characters, starting with a letter. Unique per site. */
 export const journeyIdPattern = /^[a-z][a-z0-9-]{1,62}$/;
@@ -8,8 +8,8 @@ export function isJourneyId(value: string): boolean {
 }
 
 /**
- * The stable id of the tool a driver registers for a journey. A journey has one tool, so it is the
- * journey's id. A driver that needs several could add a suffix, such as `get-quote#2`.
+ * The stable id of the tool an adapter registers for a journey. A journey has one tool, so it is the
+ * journey's id. An adapter that needs several could add a suffix, such as `get-quote#2`.
  */
 export function toolId(journeyId: string): string {
   return journeyId;
@@ -27,7 +27,7 @@ export interface JourneyEventIdentity {
   journeyId: string;
   /** Names the version of the journey: `hashJourney`, and the compiled machine's `hash`. */
   journeyVersion: string;
-  /** `toolId(journeyId)`, when a driver offers the journey as a tool. */
+  /** `toolId(journeyId)`, when an adapter offers the journey as a tool. */
   toolId?: string;
   /** The tool's name when the event happened. Display only. */
   toolName?: string;
@@ -35,8 +35,8 @@ export interface JourneyEventIdentity {
   runId: string;
   /** The current step: its `id`, or its marker or key. See `stepId`. */
   step: string;
-  /** The driver that acted. Absent when the observer saw input that no driver made. */
-  actor?: Driver;
+  /** The adapter that acted. Absent when the observer saw input that no adapter made. */
+  actor?: Adapter;
   /** The experiment variant, or where the text came from: `settings` or `default`. */
   variant: string;
   /** `null` when running on the defaults in code. */

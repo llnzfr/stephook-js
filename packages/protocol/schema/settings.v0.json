@@ -54,7 +54,7 @@
               ]
             },
             "uniqueItems": true,
-            "description": "The drivers that offer the journey as a tool. Defaults to none: the journey is observed only."
+            "description": "The adapters that offer the journey as a tool. Defaults to none: the journey is observed only."
           },
           "tool": {
             "type": "object",

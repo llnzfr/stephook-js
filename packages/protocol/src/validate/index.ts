@@ -197,7 +197,7 @@ export function validateJourney(value: unknown): ValidationResult {
   }
 
   if (Array.isArray(value.expose) && new Set(value.expose).size !== value.expose.length) {
-    errors.push({ path: '$.expose', message: 'List each driver once.' });
+    errors.push({ path: '$.expose', message: 'List each adapter once.' });
   }
   if (Array.isArray(value.expose) && value.expose.length > 0 && value.tool === undefined) {
     errors.push({
