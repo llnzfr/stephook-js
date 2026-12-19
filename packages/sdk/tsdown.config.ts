@@ -22,6 +22,15 @@ export default defineConfig([
     clean: false,
   },
   {
+    // The test helpers run in Node, under Playwright, and never in a page.
+    entry: { testing: 'src/testing.ts' },
+    format: 'esm',
+    platform: 'node',
+    fixedExtension: false,
+    dts: true,
+    clean: false,
+  },
+  {
     // The script tag: one self-contained file, so the tag's SRI hash covers every byte it runs.
     entry: { browser: 'src/script/index.ts' },
     format: 'iife',

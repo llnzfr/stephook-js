@@ -1,0 +1,336 @@
+/**
+ * The Playwright helper, in a real browser, against a small quote site with three journeys: one
+ * that asks for a quote and has to be confirmed, one that only reads, and one opened by link.
+ */
+import type { JourneyData } from '@stephook/protocol';
+import type { Browser, Page } from 'playwright';
+import { build } from 'rolldown';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  expectJourney,
+  JourneyExpectationError,
+  openJourneyLink,
+  runJourney,
+} from '../src/testing';
+import { browserType } from './engine.browser';
+
+const ORIGIN = 'https://quotes.example';
+
+const journeys: JourneyData[] = [
+  {
+    id: 'get-quote',
+    intent: 'create.quote',
+    goal: {
+      start: { marker: 'quote-form' },
+      done: {
+        response: {
+          url: '/api/quotes',
+          method: 'POST',
+          status: 201,
+          match: { path: 'quote.id', exists: true },
+        },
+      },
+    },
+    steps: [
+      { fill: 'zip', schema: { type: 'string', pattern: '^\\d{5}$' } },
+      { choose: 'cover', schema: { type: 'string', enum: ['basic', 'full'] } },
+      { click: 'next' },
+      { confirm: 'quote-confirm' },
+      { read: 'price' },
+    ],
+  },
+  {
+    id: 'find-plan',
+    intent: 'read.plan',
+    goal: { start: { marker: 'plan-form' }, done: { marker: 'plan' } },
+    steps: [{ fill: 'topic', schema: { type: 'string' } }, { click: 'search' }, { read: 'plan' }],
+  },
+  {
+    id: 'book-visit',
+    intent: 'create.appointment',
+    tool: { name: 'book_visit', description: 'Book a visit to the shop.' },
+    expose: ['url'],
+    start: '/book',
+    goal: { start: { marker: 'visit-form' }, done: { marker: 'booked' } },
+    steps: [
+      { fill: 'day', schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } },
+      { click: 'review' },
+      { confirm: 'visit-confirm' },
+    ],
+  },
+] as never;
+
+/** A confirmation the site draws itself: the user answers with its own buttons. */
+const confirmation = (key: string, onApprove: string) => `
+  const dialog = document.createElement('div');
+  dialog.dataset.stephookKey = '${key}';
+  dialog.innerHTML = '<button data-stephook-key="${key}-approve">Yes, go ahead</button>' +
+    '<button data-stephook-key="${key}-decline">No</button>';
+  document.body.append(dialog);
+  dialog.querySelector('[data-stephook-key=${key}-approve]').onclick = () => { dialog.remove(); ${onApprove} };
+  dialog.querySelector('[data-stephook-key=${key}-decline]').onclick = () => dialog.remove();`;
+
+const pages: Record<string, string> = {
+  '/': `
+    <form data-stephook-key="quote-form" novalidate onsubmit="return false">
+      <label>ZIP <input data-stephook-key="zip"></label>
+      <label>Cover <select data-stephook-key="cover">
+        <option value=""><option value="basic">Basic<option value="full">Full</select></label>
+      <button type="button" data-stephook-key="next">Next</button>
+    </form>
+    <script>
+      document.querySelector('[data-stephook-key=next]').onclick = () => {
+        ${confirmation(
+          'quote-confirm',
+          `fetch('/api/quotes', { method: 'POST' }).then(async (response) => {
+            const { quote } = await response.json();
+            document.body.insertAdjacentHTML('beforeend',
+              '<p data-stephook-key="price">' + (quote ? quote.price : 'No quote') + '</p>');
+          });`,
+        )}
+      };
+    </script>`,
+  '/plans': `
+    <form data-stephook-key="plan-form" onsubmit="return false">
+      <label>Topic <input data-stephook-key="topic"></label>
+      <button type="button" data-stephook-key="search">Search</button>
+    </form>
+    <script>
+      document.querySelector('[data-stephook-key=search]').onclick = () =>
+        document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="plan">Plan B</p>');
+    </script>`,
+  '/book': `
+    <form data-stephook-key="visit-form" onsubmit="return false">
+      <label>Day <input data-stephook-key="day"></label>
+      <button type="button" data-stephook-key="review">Review</button>
+    </form>
+    <script>
+      document.querySelector('[data-stephook-key=review]').onclick = () => {
+        ${confirmation('visit-confirm', `document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="booked">Booked</p>');`)}
+      };
+    </script>`,
+};
+
+let browser: Browser;
+let script: string;
+
+beforeAll(async () => {
+  const { output } = await build({
+    input: 'page',
+    plugins: [
+      {
+        name: 'page',
+        resolveId: (id) => (id === 'page' ? id : null),
+        load: (id) =>
+          id === 'page'
+            ? `import { stephook } from ${JSON.stringify(new URL('../src/browser.ts', import.meta.url).pathname)};
+               window.stephook = stephook;
+               stephook.init({ journeys: window.journeys });`
+            : null,
+      },
+    ],
+    write: false,
+    output: { format: 'iife', codeSplitting: false },
+  });
+  script = output[0].code;
+  browser = await browserType.launch();
+  await (await browser.newPage()).close();
+}, 60_000);
+afterAll(() => browser?.close());
+
+interface Site {
+  /** What the quote API answers with. */
+  quote?: { status: number; json: object };
+  /** Changes to a page's markup, to take a marker away or change it. */
+  edit?: (html: string, path: string) => string;
+}
+
+async function open(path = '/', { quote, edit }: Site = {}) {
+  const page: Page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.route(`${ORIGIN}/api/quotes`, (route) =>
+    route.fulfill(quote ?? { status: 201, json: { quote: { id: 'q-1', price: '$12.40' } } }),
+  );
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.startsWith('/api/')) return route.fallback();
+    const html = pages[pathname] ?? '<h1>Not found</h1>';
+    return route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><body>${edit ? edit(html, pathname) : html}
+        <script>window.journeys = ${JSON.stringify(journeys)};</script>
+        <script>${script}</script></body>`,
+    });
+  });
+  await page.goto(`${ORIGIN}${path}`);
+  return page;
+}
+
+describe('runJourney', { timeout: 30_000 }, () => {
+  it('performs the journey as a test, answers the confirmation and reports the run', async () => {
+    const page = await open();
+    const run = await runJourney(page, 'get-quote', { zip: '10001', cover: 'full' }, { journeys });
+    expect(run).toMatchObject({
+      journey: 'get-quote',
+      path: 'completed',
+      goal: 'met',
+      results: { price: '$12.40' },
+    });
+    expect(run.stoppedAt).toBeUndefined();
+    expect(run.events.filter(({ type }) => type === 'run_started')).toMatchObject([
+      { channel: 'test' },
+    ]);
+    // The confirmation was answered by a press a person could make, and nothing else was touched.
+    expect(run.events.filter(({ type }) => type === 'confirm')).toMatchObject([
+      { answer: 'confirmed' },
+    ]);
+    expect(await page.inputValue('[data-stephook-key=zip]')).toBe('10001');
+    expectJourney(run).toComplete();
+    expectJourney(run).toMeetGoal();
+  });
+
+  it('declines at the confirmation when asked to', async () => {
+    const page = await open();
+    const run = await runJourney(
+      page,
+      'get-quote',
+      { zip: '10001', cover: 'basic' },
+      { journeys, confirm: 'decline' },
+    );
+    expect(run).toMatchObject({ path: 'declined', stoppedAt: 'quote-confirm' });
+    expectJourney(run).toBeDeclined();
+    expect(() => expectJourney(run).toComplete()).toThrow(
+      /Journey "get-quote" was expected to complete, but ended declined at step "quote-confirm"/,
+    );
+    expect(await page.locator('[data-stephook-key=price]').count()).toBe(0);
+  });
+
+  it('reports goal not_met when the quote API answers 422', async () => {
+    const page = await open('/', { quote: { status: 422, json: {} } });
+    const run = await runJourney(page, 'get-quote', { zip: '10001', cover: 'full' }, { journeys });
+    expect(run).toMatchObject({ path: 'completed', goal: 'not_met' });
+    expectJourney(run).toComplete();
+    expect(() => expectJourney(run).toMeetGoal()).toThrow(
+      'Journey "get-quote" was expected to meet its goal, but ended completed, goal not_met.',
+    );
+  });
+
+  it('names the journey, the step and the key when a marker is gone', async () => {
+    const page = await open('/', {
+      edit: (html) => html.replace('data-stephook-key="cover"', 'data-agent="cover"'),
+    });
+    const run = await runJourney(page, 'get-quote', { zip: '10001', cover: 'full' }, { journeys });
+    expect(run).toMatchObject({
+      path: 'failed',
+      stoppedAt: 'cover',
+      marker: { key: 'cover', problem: 'missing' },
+    });
+    expect(() => expectJourney(run).toComplete()).toThrow(
+      /Journey "get-quote" was expected to complete, but ended failed at step "cover", which looks for data-stephook-key="cover": no element on the page has it/,
+    );
+    expect(() => expectJourney(run).toComplete()).toThrow(JourneyExpectationError);
+  });
+
+  it('names the element that was there when it is the wrong kind', async () => {
+    const page = await open('/', {
+      edit: (html) =>
+        html.replace(
+          '<button type="button" data-stephook-key="next">Next</button>',
+          '<p data-stephook-key="next">Next</p>',
+        ),
+    });
+    const run = await runJourney(page, 'get-quote', { zip: '10001', cover: 'full' }, { journeys });
+    expect(run.marker).toMatchObject({ key: 'next', problem: 'wrong_kind' });
+    expect(() => expectJourney(run).toComplete()).toThrow(
+      /step "next", which looks for data-stephook-key="next": the element that has it is not one this step can use/,
+    );
+  });
+
+  it('runs a journey with no confirmation, given by its id alone', async () => {
+    const page = await open('/plans');
+    const run = await runJourney(page, 'find-plan', { topic: 'rates' });
+    expect(run).toMatchObject({ path: 'completed', goal: 'met', results: { plan: 'Plan B' } });
+  });
+
+  it('says what to do when the journey waits at a confirmation it does not know', async () => {
+    const page = await open();
+    await expect(
+      runJourney(page, 'get-quote', { zip: '10001', cover: 'full' }, { timeout: 1500 }),
+    ).rejects.toThrow(
+      /had not finished after 1500 ms; it was at step "quote-confirm".*option `journeys`/s,
+    );
+  });
+
+  it('says so when the page has no SDK', async () => {
+    const page = await browser.newPage();
+    await page.goto('about:blank');
+    await expect(runJourney(page, 'get-quote', {}, { timeout: 500 })).rejects.toThrow(
+      /no `window.stephook` on the page/,
+    );
+  });
+
+  it('reports a wrong argument without touching the page', async () => {
+    const page = await open();
+    const run = await runJourney(page, 'get-quote', { zip: 'abc', cover: 'full' }, { journeys });
+    expect(run).toMatchObject({
+      path: 'not_run',
+      error: { kind: 'invalid_arguments', argument: 'zip' },
+    });
+    expect(await page.inputValue('[data-stephook-key=zip]')).toBe('');
+    expect(() => expectJourney(run).toComplete()).toThrow(/"zip" must match the pattern/);
+  });
+});
+
+describe('openJourneyLink', { timeout: 30_000 }, () => {
+  const link = `${ORIGIN}/book#sh.journey=book-visit&sh.day=2027-03-01`;
+
+  it('fills the form and stops at the first confirmation, which it never presses', async () => {
+    const page = await open('/other');
+    const opened = await openJourneyLink(page, link, { fields: { day: '2027-03-01' } });
+    expect(opened).toMatchObject({
+      journey: 'book-visit',
+      stoppedAt: 'visit-confirm',
+      left: { missing: [], invalid: [], ignored: [], unknown: 0 },
+    });
+    expect(await page.locator('[data-stephook-key=visit-confirm]').isVisible()).toBe(true);
+    expect(await page.locator('[data-stephook-key=booked]').count()).toBe(0);
+  });
+
+  it('fails with the field when the form was not filled as expected', async () => {
+    const page = await open('/other');
+    await expect(openJourneyLink(page, link, { fields: { day: '2027-04-01' } })).rejects.toThrow(
+      'Journey "book-visit", opened by link, did not fill data-stephook-key="day" as expected: it holds "2027-03-01", not "2027-04-01".',
+    );
+  });
+
+  it('fails when the link was not acted on', async () => {
+    const page = await open('/other');
+    await expect(
+      openJourneyLink(page, `${ORIGIN}/other#sh.journey=book-visit&sh.day=2027-03-01`, {
+        timeout: 4000,
+      }),
+    ).rejects.toThrow(/was ignored: wrong_page/);
+  });
+
+  it('fails with the key when the link could not fill a field', async () => {
+    const page = await open('/other', {
+      edit: (html, path) =>
+        path === '/book' ? html.replace('data-stephook-key="day"', 'data-agent="day"') : html,
+    });
+    await expect(openJourneyLink(page, link)).rejects.toThrow(
+      /did not stop at a confirmation \(step "day" looks for data-stephook-key="day": missing\)/,
+    );
+  });
+});
+
+describe('the entry point', () => {
+  it('throws when it is loaded in a page', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('document', {});
+    try {
+      await expect(import('../src/testing')).rejects.toThrow(/is for Playwright tests/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
