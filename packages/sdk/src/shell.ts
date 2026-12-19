@@ -2,10 +2,8 @@ import {
   compileJourney,
   EVENT_SCHEMA_VERSION,
   isJourneyId,
-  toJourneyData,
   type Adapter,
   type EventType,
-  type Journey,
   type JourneyData,
   type MachineDefinition,
   type PerformChannel,
@@ -34,7 +32,7 @@ export interface InitOptions {
    */
   siteKey?: string;
   /** Journeys for tests and local work. A site's own journeys come from StepHook, by its key. */
-  journeys?: readonly Journey[];
+  journeys?: readonly JourneyData[];
   /**
    * For development: where `stephook dev` serves a bundle from this machine. It is used, unsigned,
    * only with `debug` on and on a page that is on localhost; anywhere else it is ignored.
@@ -74,7 +72,7 @@ export interface Stephook {
   /** Starts the SDK. Only the first call counts. */
   init(options?: InitOptions): void;
   /** Adds a journey, before or after `init`. Returns a function that removes it. */
-  register(journey: Journey): () => void;
+  register(journey: JourneyData): () => void;
   /** The journey with this id, to perform it. */
   journey(id: string): JourneyHandle;
   /**
@@ -573,9 +571,8 @@ export function createStephook(parts: Parts): Stephook {
     apply();
   };
 
-  const add = (input: Journey): (() => void) => {
+  const add = (journey: JourneyData): (() => void) => {
     const entry = guard('register', () => {
-      const journey = toJourneyData(input);
       if (registry.has(journey.id)) {
         throw new Error(`A journey with the id "${journey.id}" is already registered.`);
       }

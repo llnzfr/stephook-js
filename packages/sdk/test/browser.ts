@@ -1,5 +1,5 @@
 /** Runs the SDK in a real browser (Chromium unless STEPHOOK_BROWSER says otherwise): what the observer reads (events, layout, names) needs a browser. */
-import { defineJourney, type Journey } from '@stephook/protocol';
+import { type Journey, type JourneyData } from '@stephook/protocol';
 import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import type { SentEvent } from '../src/events';
@@ -70,11 +70,7 @@ export const close = () => browser?.close();
 export type Recorded = Omit<SentEvent, 'at'>;
 
 /** A page with this body, the journey attached. */
-export async function open(
-  body: string,
-  journey: Parameters<typeof defineJourney>[0],
-  { clock = false } = {},
-) {
+export async function open(body: string, journey: JourneyData, { clock = false } = {}) {
   const page: Page = await browser!.newPage({ viewport: { width: 800, height: 600 } });
   if (clock) await page.clock.install();
   await page.route(`${ORIGIN}/**`, (route) =>

@@ -25,7 +25,8 @@ sets `window.stephook`. In an app built from npm, assign the SDK object you impo
 production build needs this.
 
 Register the journeys on the page with the file the pull command wrote, as the SDK reads its local
-data. The journeys have to be on the page already: the helper never registers one.
+data. A page only takes JSON Schema: a journey written with a schema library such as Zod goes
+through `toJourneyData` from `@stephook/protocol` first, in your test setup. The journeys have to be on the page already: the helper never registers one.
 
 ## `runJourney`
 

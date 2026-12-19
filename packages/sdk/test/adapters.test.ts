@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defineJourney, type Journey } from '@stephook/protocol';
+import { defineJourney, type JourneyData } from '@stephook/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdapter } from '../src/adapters/adapter';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 async function setup(
-  the: Journey = journey,
+  the: JourneyData = journey,
   { saved, observed = true }: { saved?: ReturnType<typeof file>; observed?: boolean } = {},
 ) {
   const { connection, tools, call } = fakeConnection();
