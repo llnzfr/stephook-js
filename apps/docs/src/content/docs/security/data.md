@@ -1,8 +1,37 @@
 ---
 title: Data collected
+description: What a journey event holds, and what never leaves the page.
 draft: true
 sidebar:
   order: 4
 ---
 
-This page is being written.
+## What the SDK sends today
+
+Nothing leaves the page except one request for the settings file, and only when you give the SDK a
+site key or a settings address. See [Content Security Policy](/security/csp/).
+
+The SDK doesn't send events anywhere. A journey raises events on the page, and they go nowhere
+unless your own code subscribes to them.
+
+## What a journey event holds
+
+An event describes where a journey is, not what the person typed.
+
+- When it happened, and the journey it belongs to.
+- A random id for the run, and a fingerprint of the journey's version.
+- For a step: which step, its status, and for a failure only the kind of failure.
+- For the end of a run: the outcome, the step it ended on, and who acted (a person, or an agent).
+
+## What never leaves the page
+
+- **What a person types.** The SDK doesn't record it. A site's own error message can quote it, so
+  an event carries the kind of error and never the message.
+- **Response bodies.** A journey can name fields of a response to report. Only those fields are
+  read, and nothing else.
+- **A page's content,** other than what a `read` step returns to the agent that asked for it.
+
+## Planned
+
+When StepHook receives results, this page will say what is stored, for how long, and where. That
+isn't built yet.
