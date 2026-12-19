@@ -49,6 +49,8 @@ export const defaultLimits: Limits = { ready: 10_000, react: 30_000, start: 3_00
 /** What calls have put on the page during one run. */
 export interface Memory {
   run?: RunView | undefined;
+  /** The run a call left at a confirmation, until a later call has said how it went. */
+  waited?: RunView | undefined;
   values: Args;
 }
 
@@ -72,7 +74,7 @@ export interface Call {
 const LINK_WAIT = 120_000;
 
 const pathMessages: Partial<Record<RunPath, string>> = {
-  declined: 'The person declined on the page. Do not try again unless they ask.',
+  declined: 'The user declined on the page. Do not try again unless they ask.',
   abandoned: 'The visit ended before the task did.',
 };
 
@@ -109,7 +111,17 @@ export async function performCall(call: Call, input: unknown): Promise<CallResul
   } finally {
     // The link is done with the page, so nothing of it is kept for a later one.
     if (call.link) call.context.rest(undefined);
-    end();
+    const { waited } = call.memory;
+    if (waited?.snapshot().status === 'active') {
+      // Told to come back once the user has answered, the agent still waits for what the run
+      // reads. It counts as a caller until that run is over.
+      const left = end;
+      const off = waited.subscribe(({ status }) => {
+        if (status === 'active') return;
+        off();
+        left();
+      });
+    } else end();
     pacer.stop();
   }
 }
@@ -126,6 +138,11 @@ class Performance {
     const { machine, memory, schema, limits, link, context } = call;
 
     const resumed = pacer.active();
+    // The user answered while the agent was away, and the run went on to its end. This call asks
+    // how it went: say so once, instead of starting the task again.
+    const { waited } = memory;
+    memory.waited = undefined;
+    if (!resumed && waited && waited === pacer.run) return this.#finished(waited.snapshot());
     if (!resumed || memory.run !== pacer.run) memory.values = {};
     memory.run = resumed && pacer.run;
 
@@ -189,9 +206,10 @@ class Performance {
       // Only the user answers a confirmation, on the page. An adapter says so to its agent, and
       // any other caller waits here with the run.
       if (kind === 'confirm' && call.atConfirm === 'return') {
+        memory.waited = run;
         return this.#result({
-          status: 'waiting_for_person',
-          message: `The page asks the user to confirm, at "${step}". Only they can do this, on the page. Once they have, call ${call.name ?? 'this'} again with the same arguments.`,
+          status: 'waiting_for_confirmation',
+          message: `The run is waiting for confirmation on the page, at "${step}". Tell the user. Once they have confirmed, call ${call.name ?? 'this'} again with the same arguments.`,
         });
       }
 

@@ -207,14 +207,14 @@ tool. It is its own chunk, loaded when a journey exposes it.
   without one gets its title, or its id.
 - **Every call answers** with a `status`:
 
-  | `status`                | What it means                                                                                                           |
-  | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-  | `completed`             | Every step was done. `goal` says whether the goal was met. `results` has the `read` values and `report` the goal's.     |
-  | `rejected`              | The site refused a value. `error` names the argument, with the site's own message. A corrected call goes on from there. |
-  | `waiting_for_person`    | The run is at a `confirm`. The tool never touches that control. A call after the person has answered goes on.           |
-  | `failed`                | `error.kind` is `not_found`, `not_operable`, `timeout` or `unexpected`, with the step.                                  |
-  | `declined`, `abandoned` | The person said no at a `confirm`, or the visit ended first.                                                            |
-  | `not_run`               | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy`, `cancelled` or `turned_off`.   |
+  | `status`                   | What it means                                                                                                           |
+  | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | `completed`                | Every step was done. `goal` says whether the goal was met. `results` has the `read` values and `report` the goal's.     |
+  | `rejected`                 | The site refused a value. `error` names the argument, with the site's own message. A corrected call goes on from there. |
+  | `waiting_for_confirmation` | The run is at a `confirm`. The tool never touches that control. A call after the user has answered goes on.             |
+  | `failed`                   | `error.kind` is `not_found`, `not_operable`, `timeout` or `unexpected`, with the step.                                  |
+  | `declined`, `abandoned`    | The person said no at a `confirm`, or the visit ended first.                                                            |
+  | `not_run`                  | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy`, `cancelled` or `turned_off`.   |
 
 - **Events**: `connection` says whether the tool is offered (`ok`), with what answers as `binding`
   (the browser's own WebMCP is `native`, else the `polyfill`) or the `reason` it is not; `tool_call`
@@ -279,7 +279,7 @@ const result = await stephook
 - `args` are checked against the `fill` and `choose` schemas first. A wrong one answers `not_run`
   and touches nothing.
 - At a `confirm` it waits until the user answers on the site's own control. It never operates that
-  control, and nothing skips it. The WebMCP tool answers `waiting_for_person` there instead.
+  control, and nothing skips it. The WebMCP tool answers `waiting_for_confirmation` there instead.
 - It resolves with `status` (the run's path, `rejected` or `not_run`), `goal`, `results`, `report`
   and `error`, and never rejects. After `rejected`, a call with a corrected value goes on.
 - `options.signal` stops the call and leaves the run. `options.channel` is `bot` (the default) or

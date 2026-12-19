@@ -192,7 +192,7 @@ describe('a link', { timeout: 30_000 }, () => {
     const { page, events, heard, requests } = await visit();
     await page.goto(`${ORIGIN}/book#${LINK}&sh.via=Example%20Agent`);
     await page.getByText('Book it').waitFor();
-    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_confirmation' }]);
     expect(await heard('partial_fill')).toEqual([
       {
         type: 'partial_fill',
@@ -261,7 +261,7 @@ describe('a link', { timeout: 30_000 }, () => {
       .toBeGreaterThan(0);
     await page.goto(`${ORIGIN}/book#${LINK}`);
     await page.getByText('Book it').waitFor();
-    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_confirmation' }]);
     await page.waitForTimeout(500);
     expect(await page.locator('[data-stephook-key=booked]').count()).toBe(0);
     expect(await events('run_ended')).toEqual([]);
@@ -286,7 +286,7 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(`${ORIGIN}/book`);
     await page.evaluate((link) => (location.hash = link), LINK);
     await page.getByText('Book it').waitFor();
-    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_confirmation' }]);
     expect(await page.evaluate(() => location.hash)).toBe('');
   });
 

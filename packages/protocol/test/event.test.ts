@@ -165,7 +165,7 @@ const samples: Record<(typeof eventTypes)[number], Json> = {
     ...envelope,
     type: 'link_performed',
     journeyId: 'get-quote',
-    status: 'waiting_for_person',
+    status: 'waiting_for_confirmation',
     ms: 412,
   },
   tool_call: {

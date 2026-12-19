@@ -107,7 +107,7 @@ const call = {
   journeyId,
   status: described(
     z.enum(callStatuses),
-    'How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_person at a confirmation.',
+    'How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_confirmation at a confirmation.',
   ),
   goal: described(z.enum(runGoals), 'Whether the goal was met, once the run is over.').optional(),
   ms,

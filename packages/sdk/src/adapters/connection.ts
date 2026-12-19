@@ -11,7 +11,7 @@ export interface AgentTool {
   /** JSON Schema. */
   inputSchema: object;
   outputSchema: object;
-  /** The journey asks the person to confirm. */
+  /** The journey has a step where the user confirms. */
   consequential: boolean;
   /** The result carries text from the page. */
   untrustedContent: boolean;

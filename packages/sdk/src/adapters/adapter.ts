@@ -18,7 +18,7 @@ export function createAdapter(name: Adapter, connection: AgentConnection): Agent
         const from = Date.now();
         // The steps are done by the same code whoever asks: the adapter only passes the call on.
         const result = await context.perform(input, AbortSignal.any([cancelled, detached.signal]));
-        // Never the message: it can be the site's own, with what the person typed in it.
+        // Never the message: it can be the site's own, with what the user typed in it.
         const { kind, step } = result.error ?? {};
         context.emit({
           type: 'tool_call',
