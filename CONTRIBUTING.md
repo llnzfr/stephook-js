@@ -38,7 +38,8 @@ pnpm test
 
 A change to a published package also needs a changeset (`pnpm changeset`) and a docs change in the
 same pull request (a page or sample in `apps/docs`). If no reader would notice the change, ask a
-maintainer for the `no-docs-needed` label.
+maintainer for the `no-docs-needed` label. See [RELEASING.md](RELEASING.md) for versions and
+releases.
 
 `pnpm check:packages` runs three gates on the built packages:
 
@@ -46,7 +47,8 @@ maintainer for the `no-docs-needed` label.
 - **Size budget** (size-limit) fails if the SDK grows past its gzipped budget.
 - **API report** (API Extractor) fails if the public API changed. The report is in each package's
   `etc/` folder. If the change is intended, run `pnpm build && pnpm update:api` and commit the
-  updated report, so the change shows in review. A breaking change needs a major changeset.
+  updated report, so the change shows in review. The check ignores the order of union
+  members and object properties, which TypeScript changes from one build to the next. A breaking change needs a major changeset.
 
 ## Conduct and security
 

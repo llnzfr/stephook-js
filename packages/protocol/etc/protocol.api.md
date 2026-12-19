@@ -34,8 +34,8 @@ export type BranchStep<S = SchemaInput> = StepBase & Only<'branch'> & {
 // @public (undocumented)
 export type ChooseStep<S = SchemaInput> = StepBase & Only<'choose' | 'schema' | 'optional'> & {
     choose: Marker;
-    schema: S;
     optional?: boolean;
+    schema: S;
 };
 
 // @public (undocumented)
@@ -70,8 +70,8 @@ export const confirmLevels: readonly ["ask", "passkey", "out-of-band"];
 // @public (undocumented)
 export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level'> & {
     confirm: Marker;
-    required?: boolean;
     level?: ConfirmLevel;
+    required?: boolean;
 };
 
 // @public
@@ -98,8 +98,8 @@ export type FatalStepErrorKind = Exclude<StepErrorKind, 'rejected'>;
 // @public (undocumented)
 export type FillStep<S = SchemaInput> = StepBase & Only<'fill' | 'schema' | 'optional'> & {
     fill: Marker;
-    schema: S;
     optional?: boolean;
+    schema: S;
 };
 
 // @public
@@ -115,8 +115,8 @@ export interface Goal {
         marker: Marker;
         response?: never;
     } | {
-        response: ResponseGoal;
         marker?: never;
+        response: ResponseGoal;
     };
     // (undocumented)
     start: {
@@ -154,42 +154,42 @@ export type IntentObject = keyof typeof intentObjects;
 export const intentObjects: {
     product: {
         description: string;
-        verbs: ("search" | "view" | "check")[];
+        verbs: ("check" | "search" | "view")[];
     };
     cart: {
         description: string;
-        verbs: ("view" | "add" | "remove" | "change")[];
+        verbs: ("add" | "change" | "remove" | "view")[];
     };
     list: {
         description: string;
-        verbs: ("view" | "add" | "remove")[];
+        verbs: ("add" | "remove" | "view")[];
     };
     order: {
         description: string;
-        verbs: ("view" | "check" | "create" | "change" | "cancel" | "pay")[];
+        verbs: ("cancel" | "change" | "check" | "create" | "pay" | "view")[];
     };
     return: {
         description: string;
-        verbs: ("check" | "create" | "cancel")[];
+        verbs: ("cancel" | "check" | "create")[];
     };
     reservation: {
         description: string;
-        verbs: ("search" | "view" | "check" | "create" | "change" | "cancel")[];
+        verbs: ("cancel" | "change" | "check" | "create" | "search" | "view")[];
     };
     appointment: {
         description: string;
-        verbs: ("search" | "view" | "check" | "create" | "change" | "cancel")[];
+        verbs: ("cancel" | "change" | "check" | "create" | "search" | "view")[];
     };
     account: {
         description: string;
-        verbs: ("view" | "create" | "change" | "cancel" | "sign_in")[];
+        verbs: ("cancel" | "change" | "create" | "sign_in" | "view")[];
     };
     subscription: {
         description: string;
-        verbs: ("view" | "create" | "change" | "cancel")[];
+        verbs: ("cancel" | "change" | "create" | "view")[];
         qualifiers: {
-            software: {};
             consumable: {};
+            software: {};
         };
     };
     quote: {
@@ -202,7 +202,7 @@ export const intentObjects: {
     };
     application: {
         description: string;
-        verbs: ("check" | "create" | "change" | "cancel")[];
+        verbs: ("cancel" | "change" | "check" | "create")[];
     };
     content: {
         description: string;
@@ -214,7 +214,7 @@ export const intentObjects: {
     };
     record: {
         description: string;
-        verbs: ("search" | "view" | "create" | "change" | "cancel")[];
+        verbs: ("cancel" | "change" | "create" | "search" | "view")[];
     };
 };
 
@@ -340,8 +340,8 @@ export interface JourneySettings {
     enabled?: boolean;
     expose?: readonly Adapter[];
     tool?: {
-        name?: string;
         description?: string;
+        name?: string;
     };
 }
 
@@ -435,9 +435,9 @@ export type ReadResult = {
 
 // @public (undocumented)
 export type ReadStep<S = SchemaInput> = StepBase & Only<'read' | 'schema' | 'optional'> & {
+    optional?: boolean;
     read: Marker;
     schema?: S;
-    optional?: boolean;
 };
 
 // @public
@@ -458,13 +458,13 @@ export interface ResponseGoal {
 
 // @public
 export type ResponseMatch = {
-    path: string;
-    exists?: boolean;
     equals?: never;
-} | {
+    exists?: boolean;
     path: string;
+} | {
     equals: string | number | boolean | null;
     exists?: never;
+    path: string;
 };
 
 // @public
@@ -539,14 +539,14 @@ export type StepEvent =
 }) |
 /** The step went wrong, and the run cannot go on. */
 (StepEventBase & {
-    type: 'error';
     kind: FatalStepErrorKind;
+    type: 'error';
 }) |
 /** The site refused the input. `message` is the site's own, as the page shows it. */
 (StepEventBase & {
-    type: 'error';
     kind: 'rejected';
     message: string;
+    type: 'error';
 }) |
 /** The user approved, at a `confirm`, on the site's own control. */
 (StepEventBase & {
@@ -558,13 +558,13 @@ export type StepEvent =
 }) |
 /** At a `branch`: the `when` markers now visible. List order breaks a tie. */
 (StepEventBase & {
-    type: 'seen';
     markers: readonly string[];
+    type: 'seen';
 }) |
 /** The goal's done condition was met, with the `report` fields of the response. */
     {
-    type: 'goal.met';
     report?: Record<string, unknown>;
+    type: 'goal.met';
 } |
 /** The goal's done check failed: for example the response had an error status. */
     {
