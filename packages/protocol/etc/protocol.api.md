@@ -148,7 +148,7 @@ export type IntentObject = keyof typeof intentObjects;
 export const intentObjects: {
     product: {
         description: string;
-        verbs: ("check" | "search" | "view")[];
+        verbs: ("search" | "view" | "check")[];
     };
     cart: {
         description: string;
@@ -160,7 +160,7 @@ export const intentObjects: {
     };
     order: {
         description: string;
-        verbs: ("check" | "view" | "create" | "change" | "cancel" | "pay")[];
+        verbs: ("view" | "check" | "create" | "change" | "cancel" | "pay")[];
     };
     return: {
         description: string;
@@ -168,11 +168,11 @@ export const intentObjects: {
     };
     reservation: {
         description: string;
-        verbs: ("check" | "search" | "view" | "create" | "change" | "cancel")[];
+        verbs: ("search" | "view" | "check" | "create" | "change" | "cancel")[];
     };
     appointment: {
         description: string;
-        verbs: ("check" | "search" | "view" | "create" | "change" | "cancel")[];
+        verbs: ("search" | "view" | "check" | "create" | "change" | "cancel")[];
     };
     account: {
         description: string;
