@@ -5,9 +5,10 @@
 import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import { browserType } from './engine.browser';
 import { bundleUrl, createSigner, served, settingsFor } from './signed';
+import { expectValid } from './valid';
 
 const ORIGIN = 'https://shop.example';
 const SAVED = 'stephook.run.book-table';
@@ -79,7 +80,7 @@ const pages: Record<string, string> = {
     </form>`,
 };
 
-type Recorded = StephookEvent & Record<string, unknown>;
+type Recorded = SentEvent & Record<string, unknown>;
 
 /** What every event carries, which these tests do not look at. */
 const ENVELOPE = [
@@ -159,14 +160,13 @@ async function visit({ journey: given = journey(), settings, clock = false }: Vi
         <script>${script}</script></body>`,
     });
   });
-  const events = (type?: string) =>
-    page.evaluate(
-      (wanted) =>
-        (JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[]).filter(
-          (event) => wanted === undefined || event.type === wanted,
-        ),
-      type,
+  const events = async (type?: string) => {
+    const all = await page.evaluate(
+      () => JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[],
     );
+    expectValid(all);
+    return all.filter((event) => type === undefined || event.type === type);
+  };
   const heard = async (type: string) => {
     await expect.poll(() => events(type), { timeout: 8000 }).not.toHaveLength(0);
     return (await events(type)).map((event) => {
@@ -215,17 +215,18 @@ describe('a link', { timeout: 30_000 }, () => {
     expect(await heard('run_ended')).toMatchObject([
       { channel: 'url', path: 'completed', goal: 'met' },
     ]);
-    const steps = (await events('transition')).map(({ stepId, cause, actor }) => [
+    const steps = (await events('transition')).map(({ stepId, cause, isTrusted }) => [
       stepId,
       cause,
-      actor,
+      isTrusted,
     ]);
     expect(steps).toEqual([
-      ['date', 'done', 'url'],
-      ['guests', 'done', 'url'],
-      ['email', 'done', 'url'],
-      ['review', 'done', 'url'],
-      ['book', 'approved', 'page'],
+      // The link's own input is not a person's. The press of the button is.
+      ['date', 'done', false],
+      ['guests', 'done', false],
+      ['email', 'done', false],
+      ['review', 'done', false],
+      ['book', 'approved', true],
     ]);
 
     // The values were in no request, and no event holds one, or the link.
@@ -307,14 +308,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.getByLabel('Email').fill('ana@mail.example');
     await page.getByLabel('Email').blur();
     await page.getByText('Book it').waitFor();
-    const steps = async () =>
-      (await events('transition')).map(({ stepId, actor }) => [stepId, actor]);
-    await expect.poll(steps).toEqual([
-      ['date', 'url'],
-      ['guests', 'page'],
-      ['email', 'page'],
-      ['review', 'url'],
-    ]);
+    const steps = async () => (await events('transition')).map(({ stepId }) => stepId);
+    await expect.poll(steps).toEqual(['date', 'guests', 'email', 'review']);
     const all = JSON.stringify(await events());
     for (const text of ['2027-03-01', 'zz9', 'crimson', 'colour', 'ana@']) {
       expect(all).not.toContain(text);

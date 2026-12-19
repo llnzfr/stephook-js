@@ -22,6 +22,7 @@
     "./journey.v0.json": "./schema/journey.v0.json",
     "./machine.v0.json": "./schema/machine.v0.json",
     "./bundle.v0.json": "./schema/bundle.v0.json",
+    "./event.v1.json": "./schema/event.v1.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -40,6 +41,7 @@
     "test": "vitest run",
     "schema:build": "tsdown && node scripts/build-schema.mjs",
     "intents:record": "RECORD_INTENTS=1 vitest run intent",
+    "events:record": "RECORD_EVENTS=1 vitest run event",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
     "check:api": "node ../../scripts/api-report.mjs",
     "update:api": "node ../../scripts/api-report.mjs --update"

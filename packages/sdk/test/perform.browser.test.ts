@@ -5,15 +5,16 @@
 import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import type { PerformResult } from '../src/perform/result';
 import type { Stephook } from '../src/shell';
 import { browserType } from './engine.browser';
+import { expectValid } from './valid';
 
 /** Not offered to any adapter: nothing here names a protocol. */
 const journey = {
   id: 'book-visit',
-  intent: 'book.appointment',
+  intent: 'create.appointment',
   goal: { start: { marker: 'form' }, done: { marker: 'booked' } },
   steps: [
     { fill: 'day', schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } },
@@ -58,7 +59,7 @@ const shop = `<!doctype html><body>
 
 interface Shop {
   stephook: Stephook;
-  events: StephookEvent[];
+  events: SentEvent[];
   heard: string[];
   result?: PerformResult;
 }
@@ -103,7 +104,7 @@ async function open(init: Record<string, unknown> = {}) {
     ([each, options]) => {
       const shop = window as unknown as Shop;
       shop.events = [];
-      shop.stephook.on('event', (event) => shop.events.push(event));
+      shop.stephook.on('event', (event) => shop.events.push(event as never));
       shop.stephook.init({ journeys: [each as never], ...options });
     },
     [journey, init] as const,
@@ -126,8 +127,11 @@ async function open(init: Record<string, unknown> = {}) {
     await expect.poll(result, { timeout: 8000 }).toBeDefined();
     return (await result())!;
   };
-  const events = (type: string) =>
-    page.evaluate((wanted) => shopOf().events.filter((event) => event.type === wanted), type);
+  const events = async (type: string) => {
+    const all = await page.evaluate(() => shopOf().events);
+    expectValid(all);
+    return all.filter((event) => event.type === type);
+  };
   return { page, start, result, finished, events };
 }
 
@@ -148,17 +152,17 @@ describe('perform, on a page with no WebMCP', { timeout: 20_000 }, () => {
     });
     expect(await page.evaluate(() => 'modelContext' in navigator)).toBe(false);
 
-    // The run is tagged with what drove it, and each step with who did it.
+    // The run is tagged with what drove it, and each step with whether a person's own input did it.
     expect(await events('run_started')).toMatchObject([{ channel: 'bot' }]);
     expect(await events('run_ended')).toMatchObject([
       { channel: 'bot', path: 'completed', goal: 'met' },
     ]);
     const steps = await events('transition');
-    expect(steps.map(({ stepId, cause, actor }) => `${stepId} ${cause} ${actor}`)).toEqual([
-      'day done bot',
-      'service done bot',
-      'next done bot',
-      'book approved page',
+    expect(steps.map(({ stepId, cause, isTrusted }) => `${stepId} ${cause} ${isTrusted}`)).toEqual([
+      'day done false',
+      'service done false',
+      'next done false',
+      'book approved true',
       'reference done undefined',
     ]);
   });

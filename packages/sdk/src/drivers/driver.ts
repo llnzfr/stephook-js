@@ -23,7 +23,7 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
         context.emit({
           type: 'tool_call',
           toolName,
-          adapter: name,
+          channel: name,
           status: result.status,
           ...(result.goal !== undefined && { goal: result.goal }),
           ms: Date.now() - from,
@@ -51,7 +51,6 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
             ? {
                 type: 'connection',
                 toolName,
-                adapter: name,
                 protocol: name,
                 ok: true,
                 binding: result.binding,
@@ -59,7 +58,6 @@ export function createDriver(name: Adapter, connection: AgentConnection): AgentD
             : {
                 type: 'connection',
                 toolName,
-                adapter: name,
                 protocol: name,
                 ok: false,
                 reason: result.reason,

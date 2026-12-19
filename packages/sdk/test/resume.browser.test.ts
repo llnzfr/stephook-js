@@ -5,10 +5,11 @@
 import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import type { PerformResult } from '../src/perform/result';
 import type { Stephook } from '../src/shell';
 import { browserType } from './engine.browser';
+import { expectValid } from './valid';
 
 const ORIGIN = 'https://shop.example';
 const SAVED = 'stephook.run.get-quote';
@@ -50,7 +51,7 @@ interface Shop {
   stephook: Stephook;
   result?: PerformResult;
 }
-type Recorded = StephookEvent & Record<string, unknown>;
+type Recorded = SentEvent & Record<string, unknown>;
 
 let browser: Browser;
 let script: string;
@@ -100,14 +101,13 @@ async function visit(first = journey()) {
         <script>${script}</script></body>`,
     });
   });
-  const events = (type?: string) =>
-    page.evaluate(
-      (wanted) =>
-        (JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[]).filter(
-          (event) => wanted === undefined || event.type === wanted,
-        ),
-      type,
+  const events = async (type?: string) => {
+    const all = await page.evaluate(
+      () => JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[],
     );
+    expectValid(all);
+    return all.filter((event) => type === undefined || event.type === type);
+  };
   const saved = () => page.evaluate((key) => sessionStorage.getItem(key), SAVED);
   const ended = async () => {
     await expect.poll(() => events('run_ended'), { timeout: 8000 }).toHaveLength(1);

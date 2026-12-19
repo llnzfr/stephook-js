@@ -1,4 +1,6 @@
 import type { Intent } from './intent';
+import type { ConfirmLevel, StepKind } from './journey';
+import type { RunChannel, RunGoal, RunPath, StepErrorKind } from './machine';
 
 /**
  * The version of the event format. It goes up when a field's meaning changes or a field goes, and
@@ -18,6 +20,51 @@ export type BundleSource = (typeof bundleSources)[number];
 export const installs = ['npm', 'script'] as const;
 
 export type Install = (typeof installs)[number];
+
+/**
+ * Augment this with your site's journeys and their step ids, and events complete and type-check:
+ *
+ * ```ts
+ * declare module '@stephook/protocol' {
+ *   interface JourneySteps {
+ *     'get-quote': 'zip' | 'plan' | 'send';
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface JourneySteps {}
+
+/** The id of a journey of the site, or any string until `JourneySteps` is augmented. */
+export type EventJourneyId = [keyof JourneySteps] extends [never]
+  ? string
+  : keyof JourneySteps & string;
+
+/** An event about a journey: its id, with these fields. */
+type OfJourney<Fields> = [keyof JourneySteps] extends [never]
+  ? Fields & { journeyId: string }
+  : { [Id in keyof JourneySteps & string]: Fields & { journeyId: Id } }[keyof JourneySteps &
+      string];
+
+/** An event about a step: the ids of its journey and of the step, which go together. */
+type OfStep<Fields> = [keyof JourneySteps] extends [never]
+  ? Fields & { journeyId: string; stepId: string }
+  : {
+      [Id in keyof JourneySteps & string]: Fields & {
+        journeyId: Id;
+        stepId: JourneySteps[Id] & string;
+      };
+    }[keyof JourneySteps & string];
+
+/** The same, where the step may be unknown. */
+type OfOptionalStep<Fields> = [keyof JourneySteps] extends [never]
+  ? Fields & { journeyId: string; stepId?: string }
+  : {
+      [Id in keyof JourneySteps & string]: Fields & {
+        journeyId: Id;
+        stepId?: JourneySteps[Id] & string;
+      };
+    }[keyof JourneySteps & string];
 
 /**
  * What every event carries, whatever its type. No field holds a value a person typed or the page
@@ -44,11 +91,293 @@ export interface EventEnvelope {
   /** On an event about a journey. */
   journeyId?: string;
   intent?: Intent;
+  /** On an event of a run: the run, the journey as it was compiled, and what drove the run. */
+  runId?: string;
+  journeyVersion?: string;
+  channel?: RunChannel;
+  /** The variant of an experiment the visit is in, when there is one. */
+  variant?: string;
 }
+
+/** What a run carries on each of its events. */
+interface OfRun {
+  runId: string;
+  journeyVersion: string;
+  channel: RunChannel;
+}
+
+/** A run started: the first step of a journey was done, or a call began it. */
+export type RunStartedEvent = EventEnvelope & OfJourney<OfRun & { type: 'run_started' }>;
+
+/** Why a run moved. Stored: never rename one. */
+export const transitionCauses = ['done', 'skipped', 'approved', 'declined'] as const;
+
+export type TransitionCause = (typeof transitionCauses)[number];
+
+/** A step was done, and the run moved from one state to another. */
+export type TransitionEvent = EventEnvelope &
+  OfStep<
+    OfRun & {
+      type: 'transition';
+      stepKind?: StepKind;
+      /** The state the run was in, and the one it is in now: step ids, `goal` or a path. */
+      from: string;
+      to: string;
+      cause: TransitionCause;
+      /** Whether the browser says a person's own input did it. Absent where nothing was pressed. */
+      isTrusted?: boolean;
+      /** The run was not at this step, so nothing moved. */
+      offPath?: true;
+    }
+  >;
+
+/** What is wrong with a step's marker on the page. Stored: never rename one. */
+export const markerProblems = ['missing', 'wrong_kind', 'repeated'] as const;
+
+export type MarkerProblem = (typeof markerProblems)[number];
+
+/**
+ * A step went wrong. `rejected` is the site refusing an input, and never carries the site's
+ * message. The others end the run, or stop a call that had no run yet.
+ */
+export type StepErrorEvent = EventEnvelope &
+  OfStep<
+    Partial<OfRun> & {
+      type: 'step_error';
+      stepKind?: StepKind;
+      errorKind: StepErrorKind;
+      /** The `data-stephook-key` the step looks for, and the public value that narrows it. */
+      marker?: string;
+      value?: string;
+      /** For whoever fixes the page: what is wrong with the marker, and what was there instead. */
+      problem?: MarkerProblem;
+      found?: string;
+      isTrusted?: boolean;
+    }
+  >;
+
+/** How a confirmation was answered. `stale`: nobody answered before the run went stale. */
+export const confirmAnswers = ['confirmed', 'declined', 'stale'] as const;
+
+export type ConfirmAnswer = (typeof confirmAnswers)[number];
+
+/** The user answered a confirmation, or left it. */
+export type ConfirmEvent = EventEnvelope &
+  OfStep<
+    OfRun & {
+      type: 'confirm';
+      stepKind?: StepKind;
+      level: ConfirmLevel;
+      answer: ConfirmAnswer;
+      isTrusted?: boolean;
+    }
+  >;
+
+/** Why a run ended `abandoned`. Stored: never rename one. */
+export const runEndReasons = ['stale', 'journey_changed'] as const;
+
+export type RunEndReason = (typeof runEndReasons)[number];
+
+/** A run is over. Two facts: how the journey went, and whether its goal was met. */
+export type RunEndedEvent = EventEnvelope &
+  OfOptionalStep<
+    OfRun & {
+      type: 'run_ended';
+      path: RunPath;
+      goal: RunGoal;
+      reason?: RunEndReason;
+      errorKind?: StepErrorKind;
+      marker?: string;
+      /** How long the run took, over every page it crossed, in milliseconds. */
+      ms: number;
+      /** The fields the journey's goal names, from the response that met it. Nothing else. */
+      report?: Record<string, unknown>;
+    }
+  >;
+
+/**
+ * A link was opened. The names of the arguments it left for the user: never a value, and never
+ * the link. Told for every link, also one that left nothing out.
+ */
+export type PartialFillEvent = EventEnvelope &
+  OfJourney<{
+    type: 'partial_fill';
+    missing: string[];
+    invalid: string[];
+    /** Arguments no link may fill, such as a password. */
+    ignored: string[];
+    /** How many names the journey does not have. */
+    unknown: number;
+    /** What the link says sent it. Its own word, checked by nobody. */
+    via?: string;
+  }>;
+
+/** A link named a journey the site does not have. */
+export interface UnknownJourneyEvent extends EventEnvelope {
+  type: 'unknown_journey';
+  /** The id the link named if it could be a journey's, or `invalid`. */
+  name: string;
+}
+
+/** Why a link was left alone. Stored: never rename one. */
+export const linkIgnoredReasons = [
+  'framed',
+  'not_ready',
+  'turned_off',
+  'not_exposed',
+  'wrong_page',
+  'no_confirm',
+] as const;
+
+export type LinkIgnoredReason = (typeof linkIgnoredReasons)[number];
+
+/** A link was read and not acted on. */
+export interface LinkIgnoredEvent extends EventEnvelope {
+  type: 'link_ignored';
+  reason: LinkIgnoredReason;
+}
+
+/**
+ * How a call from an adapter ended: a path, `rejected`, `not_run`, or `waiting_for_person` at a
+ * confirmation. Stored: never rename one.
+ */
+export const callStatuses = [
+  'completed',
+  'declined',
+  'abandoned',
+  'failed',
+  'rejected',
+  'not_run',
+  'waiting_for_person',
+] as const;
+
+/** What stops a call beside a step error. Stored: never rename one. */
+export const callErrorKinds = [
+  'not_found',
+  'not_operable',
+  'rejected',
+  'timeout',
+  'unexpected',
+  'invalid_arguments',
+  'not_started',
+  'busy',
+  'cancelled',
+  'not_registered',
+  'turned_off',
+] as const;
+
+interface CallFields {
+  status: (typeof callStatuses)[number];
+  goal?: RunGoal;
+  /** How long the call took, in milliseconds. */
+  ms: number;
+  errorKind?: (typeof callErrorKinds)[number];
+}
+
+/** A link did what it could, up to the first confirmation. */
+export type LinkPerformedEvent = EventEnvelope &
+  OfOptionalStep<CallFields & { type: 'link_performed' }>;
+
+/** An agent called a journey's tool, and the call answered. */
+export type ToolCallEvent = EventEnvelope &
+  OfOptionalStep<CallFields & { type: 'tool_call'; toolName: string; channel: RunChannel }>;
+
+/** What answers an agent interface: the browser itself, a polyfill, or something else. */
+export const bindings = ['native', 'polyfill', 'other'] as const;
+
+/** Why a tool could not be offered. Stored: never rename one. */
+export const connectionFailures = [
+  'insecure_context',
+  'blocked_by_permissions_policy',
+  'polyfill_error',
+  'tool_rejected',
+  'invalid_schema',
+  'connection_error',
+] as const;
+
+/** A journey's tool was offered through an agent interface, or could not be. */
+export type ConnectionEvent = EventEnvelope &
+  OfJourney<{
+    type: 'connection';
+    toolName: string;
+    /** The interface, such as `webmcp`, and its version where it has one. */
+    protocol: string;
+    protocolVersion?: string;
+    ok: boolean;
+    binding?: (typeof bindings)[number];
+    reason?: (typeof connectionFailures)[number];
+    /** The name of what was thrown, such as `TypeError`. Never its message. */
+    thrown?: string;
+  }>;
+
+/** Why a site bundle was refused. Stored: never rename one. */
+export const bundleRejections = [
+  'bad_shape',
+  'missing_alg',
+  'unknown_key',
+  'bad_signature',
+  'unverifiable',
+  'wrong_site',
+  'rollback',
+] as const;
+
+/** A site bundle failed a check. The bundle in use stays. */
+export interface SettingsRejectedEvent extends EventEnvelope {
+  type: 'settings_rejected';
+  reason: (typeof bundleRejections)[number];
+}
+
+/** Something went wrong inside the SDK. The page carries on. */
+export interface SdkErrorEvent extends EventEnvelope {
+  type: 'sdk_error';
+  /** What the SDK was doing, such as `webmcp.attach`. */
+  during: string;
+  /** The name of what was thrown, such as `TypeError`. Never its message. */
+  thrown: string;
+}
+
+/** Every event, by its `type`. */
+export interface EventMap {
+  run_started: RunStartedEvent;
+  transition: TransitionEvent;
+  step_error: StepErrorEvent;
+  confirm: ConfirmEvent;
+  run_ended: RunEndedEvent;
+  partial_fill: PartialFillEvent;
+  unknown_journey: UnknownJourneyEvent;
+  link_ignored: LinkIgnoredEvent;
+  link_performed: LinkPerformedEvent;
+  tool_call: ToolCallEvent;
+  connection: ConnectionEvent;
+  settings_rejected: SettingsRejectedEvent;
+  sdk_error: SdkErrorEvent;
+}
+
+export type EventType = keyof EventMap;
+
+/** The types of event. Stored: never rename or remove one. */
+export const eventTypes = [
+  'run_started',
+  'transition',
+  'step_error',
+  'confirm',
+  'run_ended',
+  'partial_fill',
+  'unknown_journey',
+  'link_ignored',
+  'link_performed',
+  'tool_call',
+  'connection',
+  'settings_rejected',
+  'sdk_error',
+] as const satisfies readonly EventType[];
+
+/** An event of any type. */
+export type AnyEvent = EventMap[EventType];
 
 /** What a page sends: up to `BATCH_MAX_EVENTS` events in at most `BATCH_MAX_BYTES` of JSON. */
 export interface EventBatch {
-  events: EventEnvelope[];
+  events: AnyEvent[];
 }
 
 export const BATCH_MAX_EVENTS = 50;

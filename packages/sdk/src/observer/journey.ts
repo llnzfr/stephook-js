@@ -205,8 +205,8 @@ export function observeJourney(
     const about = {
       stepId: step,
       ...(state && { stepKind: state.kind }),
-      // Who did it: the channel that performed it, or `page` for input on the page itself.
-      ...(act && { isTrusted: act.trusted, actor: act.actor ?? 'page' }),
+      // Whether the browser saw a person's own input. What drove the run is its channel.
+      ...(act && { isTrusted: act.trusted }),
     };
     if (status === 'rejected') {
       // The kind only: the site's message can quote what the person typed.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import { createBundleClient } from '../src/bundle';
 import { createBundleKeys, signBundle } from '../src/bundle/sign';
 import { createStephook } from '../src/shell';
@@ -18,8 +18,8 @@ const siteKey = 'sk_test';
 function setup(...[saved]: Parameters<typeof fakes>) {
   const all = fakes(saved);
   const stephook = createStephook(all.parts);
-  const events: StephookEvent[] = [];
-  stephook.on('event', (event) => events.push(event));
+  const events: SentEvent[] = [];
+  stephook.on('event', (event) => events.push(event as never));
   return { ...all, stephook, events };
 }
 
@@ -324,8 +324,8 @@ describe('the real bundle client', () => {
       createBundle: (options) =>
         createBundleClient({ ...options, publicKeys: keys.ours.publicKeys }),
     });
-    const events: StephookEvent[] = [];
-    stephook.on('event', (event) => events.push(event));
+    const events: SentEvent[] = [];
+    stephook.on('event', (event) => events.push(event as never));
     stephook.init({ siteKey, journeys: [quote] });
     expect(observed.has('get-quote')).toBe(true);
     return { observed, events };
@@ -465,18 +465,18 @@ describe('events', () => {
   it('reach handlers of their type and of `event` until they unsubscribe', () => {
     const { stephook, observed, events } = setup();
     const typed = vi.fn();
-    const off = stephook.on('step', typed);
+    const off = stephook.on('transition', typed);
     stephook.init({ journeys: [quote] });
     const { emit } = observed.get('get-quote')!;
-    emit({ type: 'step', step: 'zip' });
+    emit({ type: 'transition', stepId: 'zip' });
     emit({ type: 'other' });
     off();
-    emit({ type: 'step', step: 'share' });
+    emit({ type: 'transition', stepId: 'share' });
     expect(typed).toHaveBeenCalledTimes(1);
     expect(events).toMatchObject([
-      { type: 'step', journeyId: 'get-quote', step: 'zip', at: expect.any(Number) },
+      { type: 'transition', journeyId: 'get-quote', stepId: 'zip', at: expect.any(Number) },
       { type: 'other' },
-      { type: 'step', step: 'share' },
+      { type: 'transition', stepId: 'share' },
     ]);
   });
 });
@@ -536,10 +536,10 @@ describe('an error never reaches the page', () => {
     stephook.on('event', broken);
     stephook.init({ journeys: [quote] });
     const { emit } = observed.get('get-quote')!;
-    emit({ type: 'step' });
-    emit({ type: 'step' });
+    emit({ type: 'transition' });
+    emit({ type: 'transition' });
     expect(events.filter(({ type }) => type === 'sdk_error')).toMatchObject([{ during: 'on' }]);
-    expect(events.filter(({ type }) => type === 'step')).toHaveLength(2);
+    expect(events.filter(({ type }) => type === 'transition')).toHaveLength(2);
     // Two steps and its own error.
     expect(broken).toHaveBeenCalledTimes(3);
   });

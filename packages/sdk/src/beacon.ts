@@ -1,9 +1,9 @@
 import { BATCH_MAX_BYTES, BATCH_MAX_EVENTS } from '@stephook/protocol';
-import type { StephookEvent } from './events';
+import type { SentEvent } from './events';
 
 export interface Beacon {
   /** Takes an event to send. It leaves with the next batch. */
-  add(event: StephookEvent): void;
+  add(event: SentEvent): void;
   /** Sends what is waiting, if there is somewhere to send it. */
   flush(): void;
 }
@@ -11,15 +11,12 @@ export interface Beacon {
 /** The most events kept while there is nowhere to send them yet. The oldest go first. */
 const WAITING = 200;
 
-/** What was thrown, as a name only: an error's message can quote what the person typed. */
-const kindOf = (error: unknown) =>
-  (error instanceof Error ? error.name : typeof error).slice(0, 64);
-
-/** An event as it is sent: nothing raw that was thrown. */
-function toWire(event: StephookEvent): Record<string, unknown> {
+/** An event as it is sent: without what was thrown, which stays on the page. */
+export function toWire(event: SentEvent): Record<string, unknown> {
   if (!('error' in event)) return event;
-  const { error, ...rest } = event;
-  return { ...rest, thrown: kindOf(error) };
+  const sent: Record<string, unknown> = { ...event };
+  delete sent.error;
+  return sent;
 }
 
 const size = (text: string) => new TextEncoder().encode(text).length;

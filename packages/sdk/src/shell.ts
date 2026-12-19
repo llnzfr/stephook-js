@@ -4,18 +4,14 @@ import {
   isJourneyId,
   toJourneyData,
   type Adapter,
+  type EventType,
   type Journey,
   type JourneyData,
   type MachineDefinition,
   type PerformChannel,
 } from '@stephook/protocol';
 import type { Run } from './engine';
-import {
-  createEventBus,
-  type EventHandler,
-  type SdkErrorEvent,
-  type SettingsRejectedEvent,
-} from './events';
+import { createEventBus, type EventHandler, type StephookEvent } from './events';
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
 import { createResolver, type Resolver } from './resolver';
 import type {
@@ -90,11 +86,11 @@ export interface Stephook {
   identify(ids: { sessionId?: string; personId?: string }): void;
   /**
    * Calls `handler` for each event of a type, or for every event with `event`. Returns a function
-   * that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
+   * that unsubscribes. Subscribe before `init` to hear what goes wrong in it. A handler only
+   * listens: what it returns is ignored, and what it throws is reported as an `sdk_error`.
    */
-  on(type: 'sdk_error', handler: (event: SdkErrorEvent) => void): () => void;
-  on(type: 'settings_rejected', handler: (event: SettingsRejectedEvent) => void): () => void;
-  on(type: string, handler: EventHandler): () => void;
+  on<Type extends EventType>(type: Type, handler: EventHandler<Type>): () => void;
+  on(type: 'event', handler: (event: StephookEvent) => void): () => void;
 }
 
 /** A journey while it is attached. */
@@ -685,6 +681,7 @@ export function createStephook(parts: Parts): Stephook {
         else delete ids[name];
       }
     },
-    on: (type: string, handler: (event: never) => void) => bus.on(type, handler as EventHandler),
+    on: (type: string, handler: (event: never) => void) =>
+      bus.on(type, handler as (event: unknown) => void),
   };
 }

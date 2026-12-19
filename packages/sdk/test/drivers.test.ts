@@ -3,7 +3,7 @@ import { defineJourney, type Journey } from '@stephook/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDriver } from '../src/drivers/driver';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
-import type { StephookEvent } from '../src/events';
+import type { SentEvent } from '../src/events';
 import { createPerformer } from '../src/perform';
 import type { Parts } from '../src/seams';
 import { createStephook } from '../src/shell';
@@ -98,8 +98,8 @@ async function setup(
   };
   openSite(meetGoal);
   const stephook = createStephook(parts);
-  const events: StephookEvent[] = [];
-  stephook.on('event', (event) => events.push(event));
+  const events: SentEvent[] = [];
+  stephook.on('event', (event) => events.push(event as never));
   stephook.init({ siteKey: 'sk_test' });
   const remove = stephook.register(the);
   stops.push(remove);
@@ -430,13 +430,13 @@ describe('perform, by id', () => {
   });
 
   it('answers for a build that can not perform, and reports it', async () => {
-    const events: StephookEvent[] = [];
+    const events: SentEvent[] = [];
     const bare = createStephook({
       engine: { createMachine },
       drivers: {},
       createBundle: vi.fn(),
     });
-    bare.on('sdk_error', (event) => events.push(event));
+    bare.on('sdk_error', (event) => events.push(event as never));
     bare.init({ journeys: [journey] });
     expect(await bare.journey('get-quote').perform(args)).toMatchObject({
       status: 'failed',

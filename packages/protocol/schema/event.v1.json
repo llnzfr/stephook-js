@@ -1,0 +1,2035 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stephook.com/schemas/event/v1.json",
+  "title": "StepHook event",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "run_started"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
+        "journeyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Names the journey as it was when the run started."
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "page",
+            "webmcp",
+            "url",
+            "bot",
+            "test"
+          ],
+          "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "runId",
+        "journeyVersion",
+        "channel"
+      ],
+      "additionalProperties": false,
+      "description": "A run started."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "transition"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
+        "journeyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Names the journey as it was when the run started."
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "page",
+            "webmcp",
+            "url",
+            "bot",
+            "test"
+          ],
+          "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
+        },
+        "stepId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "stepKind": {
+          "type": "string",
+          "enum": [
+            "fill",
+            "choose",
+            "click",
+            "waitFor",
+            "confirm",
+            "branch",
+            "read"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "cause": {
+          "type": "string",
+          "enum": [
+            "done",
+            "skipped",
+            "approved",
+            "declined"
+          ],
+          "description": "Why the run moved."
+        },
+        "isTrusted": {
+          "type": "boolean",
+          "description": "Whether the browser says a person's own input did it. Absent where nothing was pressed."
+        },
+        "offPath": {
+          "type": "boolean",
+          "const": true,
+          "description": "The run was not at this step, so nothing moved."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "runId",
+        "journeyVersion",
+        "channel",
+        "stepId",
+        "from",
+        "to",
+        "cause"
+      ],
+      "additionalProperties": false,
+      "description": "A step was done, and the run moved from one state to another."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "step_error"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
+        "journeyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Names the journey as it was when the run started."
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "page",
+            "webmcp",
+            "url",
+            "bot",
+            "test"
+          ],
+          "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
+        },
+        "stepId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "stepKind": {
+          "type": "string",
+          "enum": [
+            "fill",
+            "choose",
+            "click",
+            "waitFor",
+            "confirm",
+            "branch",
+            "read"
+          ]
+        },
+        "errorKind": {
+          "type": "string",
+          "enum": [
+            "not_found",
+            "not_operable",
+            "rejected",
+            "timeout",
+            "unexpected"
+          ]
+        },
+        "marker": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,64}$",
+          "description": "The data-stephook-key the step looks for."
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "The data-stephook-value that narrows the marker: a public id."
+        },
+        "problem": {
+          "type": "string",
+          "enum": [
+            "missing",
+            "wrong_kind",
+            "repeated"
+          ],
+          "description": "What is wrong with the marker on the page."
+        },
+        "found": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "What was there instead: the kind of element, or how many."
+        },
+        "isTrusted": {
+          "type": "boolean",
+          "description": "Whether the browser says a person's own input did it. Absent where nothing was pressed."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "stepId",
+        "errorKind"
+      ],
+      "additionalProperties": false,
+      "description": "A step went wrong. rejected is the site refusing an input: the run stays at the step. Any other kind ends the run."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "confirm"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
+        "journeyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Names the journey as it was when the run started."
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "page",
+            "webmcp",
+            "url",
+            "bot",
+            "test"
+          ],
+          "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
+        },
+        "stepId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "stepKind": {
+          "type": "string",
+          "enum": [
+            "fill",
+            "choose",
+            "click",
+            "waitFor",
+            "confirm",
+            "branch",
+            "read"
+          ]
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "passkey",
+            "out-of-band"
+          ]
+        },
+        "answer": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "declined",
+            "stale"
+          ]
+        },
+        "isTrusted": {
+          "type": "boolean",
+          "description": "Whether the browser says a person's own input did it. Absent where nothing was pressed."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "runId",
+        "journeyVersion",
+        "channel",
+        "stepId",
+        "level",
+        "answer"
+      ],
+      "additionalProperties": false,
+      "description": "The user answered a confirmation, or left it until the run went stale."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "run_ended"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
+        "journeyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Names the journey as it was when the run started."
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "page",
+            "webmcp",
+            "url",
+            "bot",
+            "test"
+          ],
+          "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
+        },
+        "path": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "declined",
+            "abandoned",
+            "failed"
+          ]
+        },
+        "goal": {
+          "type": "string",
+          "enum": [
+            "met",
+            "not_met",
+            "unknown"
+          ]
+        },
+        "stepId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "stale",
+            "journey_changed"
+          ],
+          "description": "Why an abandoned run ended."
+        },
+        "errorKind": {
+          "type": "string",
+          "enum": [
+            "not_found",
+            "not_operable",
+            "rejected",
+            "timeout",
+            "unexpected"
+          ]
+        },
+        "marker": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,64}$",
+          "description": "The data-stephook-key the step looks for."
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long the run took, over every page it crossed, in milliseconds."
+        },
+        "report": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "additionalProperties": {},
+          "description": "The fields the journey's goal names, from the response that met it. Nothing else of the response."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "runId",
+        "journeyVersion",
+        "channel",
+        "path",
+        "goal",
+        "ms"
+      ],
+      "additionalProperties": false,
+      "description": "A run is over. Two facts: how the journey went (path), and whether its goal was met (goal)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "partial_fill"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "missing": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "description": "Arguments no link may fill, such as a password."
+        },
+        "invalid": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "description": "Arguments no link may fill, such as a password."
+        },
+        "ignored": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "description": "Arguments no link may fill, such as a password."
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many names the journey does not have."
+        },
+        "via": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "What the link says sent it. Checked by nobody."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "missing",
+        "invalid",
+        "ignored",
+        "unknown"
+      ],
+      "additionalProperties": false,
+      "description": "A link was opened. The names of the arguments it left for the user. Never a value, never the link."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "unknown_journey"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "description": "Never changes once published."
+            },
+            {
+              "type": "string",
+              "const": "invalid"
+            }
+          ],
+          "description": "The id the link named if it could be a journey's, or invalid."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A link named a journey the site does not have."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "link_ignored"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "framed",
+            "not_ready",
+            "turned_off",
+            "not_exposed",
+            "wrong_page",
+            "no_confirm"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "A link was read and not acted on."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "link_performed"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "declined",
+            "abandoned",
+            "failed",
+            "rejected",
+            "not_run",
+            "waiting_for_person"
+          ],
+          "description": "How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_person at a confirmation."
+        },
+        "goal": {
+          "type": "string",
+          "enum": [
+            "met",
+            "not_met",
+            "unknown"
+          ]
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long it took, in milliseconds."
+        },
+        "errorKind": {
+          "type": "string",
+          "enum": [
+            "not_found",
+            "not_operable",
+            "rejected",
+            "timeout",
+            "unexpected",
+            "invalid_arguments",
+            "not_started",
+            "busy",
+            "cancelled",
+            "not_registered",
+            "turned_off"
+          ]
+        },
+        "stepId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "status",
+        "ms"
+      ],
+      "additionalProperties": false,
+      "description": "A link did what it could, up to the first confirmation."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tool_call"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "declined",
+            "abandoned",
+            "failed",
+            "rejected",
+            "not_run",
+            "waiting_for_person"
+          ],
+          "description": "How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_person at a confirmation."
+        },
+        "goal": {
+          "type": "string",
+          "enum": [
+            "met",
+            "not_met",
+            "unknown"
+          ]
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long it took, in milliseconds."
+        },
+        "errorKind": {
+          "type": "string",
+          "enum": [
+            "not_found",
+            "not_operable",
+            "rejected",
+            "timeout",
+            "unexpected",
+            "invalid_arguments",
+            "not_started",
+            "busy",
+            "cancelled",
+            "not_registered",
+            "turned_off"
+          ]
+        },
+        "stepId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The step the run ended at."
+        },
+        "toolName": {
+          "$ref": "#/$defs/toolName"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "page",
+            "webmcp",
+            "url",
+            "bot",
+            "test"
+          ],
+          "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "status",
+        "ms",
+        "toolName",
+        "channel"
+      ],
+      "additionalProperties": false,
+      "description": "An agent called a journey's tool, and the call answered."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "connection"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "toolName": {
+          "$ref": "#/$defs/toolName"
+        },
+        "protocol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "The interface, such as webmcp."
+        },
+        "protocolVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "binding": {
+          "type": "string",
+          "enum": [
+            "native",
+            "polyfill",
+            "other"
+          ],
+          "description": "What answers: the browser itself, a polyfill, or something else."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "insecure_context",
+            "blocked_by_permissions_policy",
+            "polyfill_error",
+            "tool_rejected",
+            "invalid_schema",
+            "connection_error"
+          ],
+          "description": "Why the tool could not be offered."
+        },
+        "thrown": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The name of what was thrown. Never its message."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "journeyId",
+        "toolName",
+        "protocol",
+        "ok"
+      ],
+      "additionalProperties": false,
+      "description": "A journey's tool was offered through an agent interface, or could not be."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "settings_rejected"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "bad_shape",
+            "missing_alg",
+            "unknown_key",
+            "bad_signature",
+            "unverifiable",
+            "wrong_site",
+            "rollback"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "A site bundle failed a check. The bundle in use stays."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sdk_error"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this format. It goes up when a field's meaning changes or a field goes."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per event: an event received twice is counted once."
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "When it happened by the page's clock, in milliseconds since 1970. For order within a run."
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The site key."
+        },
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Names the content of the bundle in use."
+        },
+        "bundleVersion": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The release of the bundle in use."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "stephook",
+            "saved",
+            "local",
+            "defaults"
+          ],
+          "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
+        },
+        "sdkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "install": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "script"
+          ],
+          "description": "How the SDK got onto the page."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the visit, when its code gives one."
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The page's own analytics id for the person, when its code gives one."
+        },
+        "intent": {
+          "$ref": "#/$defs/intent"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "journeyId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Never changes once published."
+        },
+        "during": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "What the SDK was doing, such as webmcp.attach."
+        },
+        "thrown": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The name of what was thrown. Never its message."
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "eventId",
+        "at",
+        "source",
+        "sdkVersion",
+        "install",
+        "during",
+        "thrown"
+      ],
+      "additionalProperties": false,
+      "description": "Something went wrong inside the SDK. The page carries on."
+    }
+  ],
+  "$defs": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "search.product",
+        "view.product",
+        "check.product",
+        "view.cart",
+        "add.cart",
+        "remove.cart",
+        "change.cart",
+        "view.list",
+        "add.list",
+        "remove.list",
+        "view.order",
+        "check.order",
+        "create.order",
+        "change.order",
+        "cancel.order",
+        "pay.order",
+        "check.return",
+        "create.return",
+        "cancel.return",
+        "search.reservation",
+        "view.reservation",
+        "check.reservation",
+        "create.reservation",
+        "change.reservation",
+        "cancel.reservation",
+        "search.appointment",
+        "view.appointment",
+        "check.appointment",
+        "create.appointment",
+        "change.appointment",
+        "cancel.appointment",
+        "view.account",
+        "create.account",
+        "change.account",
+        "cancel.account",
+        "sign_in.account",
+        "view.subscription",
+        "view.subscription.software",
+        "view.subscription.consumable",
+        "create.subscription",
+        "create.subscription.software",
+        "create.subscription.consumable",
+        "change.subscription",
+        "change.subscription.software",
+        "change.subscription.consumable",
+        "cancel.subscription",
+        "cancel.subscription.software",
+        "cancel.subscription.consumable",
+        "check.quote",
+        "request.quote",
+        "check.enquiry",
+        "request.enquiry",
+        "check.application",
+        "create.application",
+        "change.application",
+        "cancel.application",
+        "search.content",
+        "view.content",
+        "search.location",
+        "view.location",
+        "search.record",
+        "view.record",
+        "create.record",
+        "change.record",
+        "cancel.record",
+        "search.other",
+        "view.other",
+        "check.other",
+        "add.other",
+        "remove.other",
+        "create.other",
+        "change.other",
+        "cancel.other",
+        "request.other",
+        "pay.other",
+        "sign_in.other"
+      ]
+    },
+    "toolName": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+      "description": "Letters, digits and underscores, starting with a letter, at most 64."
+    }
+  }
+}

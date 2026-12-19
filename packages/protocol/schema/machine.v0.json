@@ -129,7 +129,8 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "The data-stephook-value that narrows the marker: a public id."
             },
             "optional": {
               "type": "boolean",
@@ -189,7 +190,8 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "The data-stephook-value that narrows the marker: a public id."
             },
             "optional": {
               "type": "boolean",
@@ -249,7 +251,8 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "The data-stephook-value that narrows the marker: a public id."
             },
             "on": {
               "type": "object",
@@ -308,7 +311,8 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "The data-stephook-value that narrows the marker: a public id."
             },
             "on": {
               "type": "object",
@@ -363,7 +367,8 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "The data-stephook-value that narrows the marker: a public id."
             },
             "required": {
               "type": "boolean",
@@ -491,7 +496,8 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "The data-stephook-value that narrows the marker: a public id."
             },
             "optional": {
               "type": "boolean",

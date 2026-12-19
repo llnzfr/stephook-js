@@ -81,9 +81,7 @@ describe('a person', () => {
       to: 'make',
       cause: 'done',
       isTrusted: true,
-      actor: 'page',
     });
-    expect(steps.every(({ actor = 'page' }) => actor === 'page')).toBe(true);
   });
 
   it('may fill fields in any order, and leave a preset one as it is', async () => {
@@ -162,8 +160,8 @@ describe('a driver', () => {
     ]);
     expect(ended.filter(({ type }) => type === 'transition')).toEqual(
       [
-        { stepId: 'zip', stepKind: 'fill', to: 'send', isTrusted: false, actor: 'webmcp' },
-        { stepId: 'send', stepKind: 'click', to: 'price', isTrusted: false, actor: 'webmcp' },
+        { stepId: 'zip', stepKind: 'fill', to: 'send', isTrusted: false },
+        { stepId: 'send', stepKind: 'click', to: 'price', isTrusted: false },
         { stepId: 'price', stepKind: 'read', to: 'goal' },
       ].map((event) => ({
         ...event,
@@ -225,7 +223,6 @@ describe('an input the site refuses', () => {
     expect(await events()).toContainEqual({
       type: 'step_error',
       channel: 'page',
-      actor: 'page',
       stepId: 'send',
       stepKind: 'click',
       marker: 'send',
