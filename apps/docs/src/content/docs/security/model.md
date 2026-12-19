@@ -1,8 +1,51 @@
 ---
 title: Security model
+description: What StepHook serves, what it never does to your page, and where the trust boundaries are.
 draft: true
 sidebar:
   order: 1
 ---
 
-This page is being written.
+StepHook adds a way for AI agents to do tasks on your site. It does this through your page as it
+is. This page says what that means for trust.
+
+## What StepHook serves
+
+StepHook serves data, never code that runs on your page.
+
+- **The runtime is code you choose.** You bundle `@stephook/sdk` into your own build. A site
+  without a build can load the same file from a public npm CDN. Pin the version and add a
+  Subresource Integrity hash, so the page runs exactly that file.
+- **What StepHook serves is a settings file.** It is JSON. It says which journeys are on, the text
+  agents see, and which steps need the person to confirm. It holds no script, and the SDK never
+  runs anything from it.
+- **The settings file is signed.** The SDK applies it only if the signatures check out. See
+  [Settings signing](/security/settings-signing/).
+
+## What StepHook never does to your page
+
+- It never changes what a visitor sees. The SDK shows no interface of its own on your site.
+- It never acts on a different element than the one a step names. If an element isn't the kind the
+  step needs, the step fails with an error.
+- It never adds text for agents that a visitor can't see.
+
+## An agent can do what a person can do
+
+A journey is a list of steps on your visible page. An agent that uses one can fill in the fields,
+press the buttons and read the values a person could. It can't do more through StepHook.
+
+Where a step needs the person to approve something, it waits for the person to press the site's
+own button. The SDK doesn't press it.
+
+## Trust boundaries
+
+| Who or what              | Trusted to                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| Your page and your build | Run the SDK, and decide which journeys exist in code                         |
+| StepHook's settings file | Turn journeys on or off, change text, and require confirmation. Nothing else |
+| The person               | Approve what a journey asks them to                                          |
+| The agent                | Nothing beyond what the page already allows a visitor                        |
+
+## What this page doesn't cover
+
+How StepHook's own service is run, and its hosting regions, aren't part of this draft.
