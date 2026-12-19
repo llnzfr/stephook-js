@@ -6,12 +6,12 @@ sidebar:
 ---
 
 import { Code } from '@astrojs/starlight/components';
-import getQuote from '../../../samples/get-quote.ts?raw';
+import getQuote from '../../../samples/get-quote.journey.ts?raw';
 
 This journey describes one task on a car insurer's site. Each step names an element by its
 `data-agent` marker, and acts on the same controls a person uses.
 
-<Code code={getQuote} lang="ts" title="get-quote.ts" />
+<Code code={getQuote} lang="ts" title="get-quote.journey.ts" />
 
 The `confirm` step names the site's own button. The agent stops there for the person to answer.
 The `read` step returns the price the page shows.

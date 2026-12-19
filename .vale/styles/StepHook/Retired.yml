@@ -1,0 +1,12 @@
+extends: existence
+message: "'%s' is a retired term. There is one model: the observer and, optionally, the WebMCP driver."
+level: error
+ignorecase: true
+tokens:
+  - markup target
+  - page target
+  - webmcp target
+  - compile target
+  - escape hatch
+  - run step
+  - run\(fn\)

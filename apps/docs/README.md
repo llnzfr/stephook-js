@@ -11,6 +11,13 @@ pnpm --filter @stephook/docs dev        # drafts included
   itself; `sidebar.order` places it. The sections themselves are listed in `src/sections.mjs`.
 - **Drafts.** A page for something that hasn't shipped has `draft: true` in its front matter. It shows
   in `dev` and is left out of the production build.
-- **Code samples** are files in `src/samples`, imported into pages with `?raw`. CI type-checks them and
-  validates every journey.
+- **Code samples** are files in `src/samples`, imported into pages with `?raw`. A page never holds
+  TypeScript or JavaScript inline. CI type-checks every sample, validates each `*.journey.ts` as a
+  journey, and fails on a sample no page shows.
+- **Checks.** The build fails on a broken internal link or anchor. Vale checks the vocabulary
+  (`.vale.ini`, rules in `.vale/styles`): say "journey", "the observer" and "the WebMCP driver"; pages
+  for product teams say "action". To run it, install [Vale](https://vale.sh) and run
+  `vale apps/docs/src/content/docs` from the repository root.
+- **Same-PR rule.** A pull request that changes `packages/*/src` or `packages/*/schema` needs a change
+  under `apps/docs/src/content/docs` or `apps/docs/src/samples`, or the `no-docs-needed` label.
 - **Brand** colours and fonts are in `src/styles/tokens.css`.

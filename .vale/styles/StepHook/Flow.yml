@@ -1,0 +1,9 @@
+extends: existence
+message: "Say 'journey', not '%s'."
+level: error
+ignorecase: true
+tokens:
+  - flow
+  - flows
+  - workflow
+  - workflows

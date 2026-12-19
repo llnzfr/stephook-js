@@ -1,0 +1,10 @@
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: error
+ignorecase: false
+swap:
+  Stephook: StepHook
+  stephook: StepHook
+  Step Hook: StepHook
+  Stephook's: StepHook's
+  step hook: StepHook

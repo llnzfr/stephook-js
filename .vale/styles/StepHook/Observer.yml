@@ -1,0 +1,8 @@
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: error
+ignorecase: false
+swap:
+  The Observer: the observer
+  the WebMCP Driver: the WebMCP driver
+  The WebMCP Driver: The WebMCP driver
