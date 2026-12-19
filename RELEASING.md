@@ -11,7 +11,9 @@ All packages follow [semantic versioning](https://semver.org).
   needs a major version.
 
 A package's public API is what its `package.json` `exports` expose. The API report in each
-package's `etc/` folder shows any change to it in review.
+package's `etc/` folder shows any change to it in review. CI also fails a pull request whose report
+loses a line (a removed export or a changed signature) unless its changeset bumps that package
+enough: minor while it is 0.x, major after.
 
 ## Changesets
 
