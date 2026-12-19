@@ -67,6 +67,13 @@ describe('problems', () => {
     expect(problems([stable], ["---\n'@stephook/sdk': minor\n---\n"])).toHaveLength(1);
     expect(problems([stable], ["---\n'@stephook/sdk': major\n---\n"])).toEqual([]);
   });
+  it('refuses a major bump while 0.x, even with nothing removed', () => {
+    const quiet = { ...pkg, removed: [] };
+    expect(problems([quiet], ["---\n'@stephook/sdk': major\n---\n"])[0]).toMatch(
+      /still a prerelease/,
+    );
+    expect(problems([pkg], ["---\n'@stephook/sdk': major\n---\n"])).toHaveLength(1);
+  });
   it('uses the highest bump across changesets', () => {
     const texts = ["---\n'@stephook/sdk': patch\n---\n", "---\n'@stephook/sdk': minor\n---\n"];
     expect(problems([pkg], texts)).toEqual([]);
