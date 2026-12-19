@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultToolName, isJourneyId, toolId, toolNameOf } from '../src';
+import { isJourneyId, toolId } from '../src';
 import { validateJourney } from '../src/validate';
 import { getQuote } from './fixtures';
 
@@ -33,52 +33,28 @@ describe('toolId', () => {
   });
 });
 
-describe('defaultToolName', () => {
-  it.each([
-    ['get-quote', 'get_quote'],
-    ['a-b-c', 'a_b_c'],
-    ['checkout', 'checkout'],
-    ['step-2-of-3', 'step_2_of_3'],
-    ['plan2go', 'plan2go'],
-    // Different ids never share a name.
-    ['a--b', 'a__b'],
-  ])('turns %s into %s', (id, name) => {
-    expect(defaultToolName(id)).toBe(name);
-  });
-});
-
-describe('toolName', () => {
-  const check = (over: object) => validateJourney({ ...getQuote, ...over });
-
-  it('is used as written, without a warning', () => {
-    expect(toolNameOf({ id: 'get-quote', toolName: 'priceMyCar_2' })).toBe('priceMyCar_2');
-    expect(check({ toolName: 'priceMyCar_2' })).toMatchObject({ ok: true, warnings: [] });
-  });
-
-  it('defaults from the id, never the title, with a warning', () => {
-    const journey = { title: 'Price my car!' };
-    expect(toolNameOf({ ...getQuote, ...journey })).toBe('get_quote');
-    expect(check(journey)).toMatchObject({
-      ok: true,
-      warnings: [{ path: '$.toolName', message: expect.stringContaining('named "get_quote"') }],
-    });
-  });
-
-  it('needs no warning when no driver offers the journey', () => {
-    expect(check({ expose: [] })).toMatchObject({ ok: true, warnings: [] });
-  });
+describe('tool.name', () => {
+  const check = (name: unknown) =>
+    validateJourney({ ...getQuote, tool: { name, description: 'Get a quote' } });
 
   it.each(['get-quote', 'Get quote', '2quotes', '_quote', '', 'a.b', 'a'.repeat(65), 7])(
     'rejects %j',
-    (toolName) => {
-      expect(check({ toolName })).toEqual({
+    (name) => {
+      expect(check(name)).toEqual({
         ok: false,
-        errors: [{ path: '$.toolName', message: expect.stringMatching(/letters, numbers and/) }],
+        errors: [{ path: '$.tool.name', message: expect.stringMatching(/letters, numbers and/) }],
       });
     },
   );
 
-  it.each(['a', 'a'.repeat(64)])('accepts %s', (toolName) => {
-    expect(check({ toolName }).ok).toBe(true);
+  it.each(['a', 'priceMyCar_2', 'a'.repeat(64)])('accepts %s', (name) => {
+    expect(check(name)).toMatchObject({ ok: true, warnings: [] });
+  });
+
+  // A name is never made from the id or the title, so neither can rename a tool.
+  it('has no default', () => {
+    expect(
+      validateJourney({ ...getQuote, title: 'Price my car', tool: undefined, expose: ['webmcp'] }),
+    ).toMatchObject({ ok: false, errors: [{ path: '$.tool' }] });
   });
 });

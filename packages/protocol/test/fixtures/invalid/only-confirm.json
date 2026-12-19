@@ -1,7 +1,6 @@
 {
   "id": "invalid",
   "intent": "check.quote",
-  "description": "A journey",
   "goal": {
     "start": {
       "marker": "a"
@@ -12,8 +11,7 @@
   },
   "steps": [
     {
-      "confirm": "ok",
-      "text": "OK?"
+      "confirm": "ok"
     }
   ]
 }

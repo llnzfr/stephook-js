@@ -10,8 +10,6 @@ import type { SettingsClient, SettingsOptions } from './settings';
 
 /** What the observer and the drivers both get for one journey. */
 export interface JourneyContext {
-  /** An agent-facing text: the visit's variant, then settings, then the journey's own. */
-  resolve(key: string): Resolved<string | undefined>;
   /** Whether the person must confirm at a `confirm` step: settings, then the journey's own. */
   confirmRequired(stepId: string): Resolved<boolean>;
   emit(event: EventInput): void;
@@ -36,6 +34,8 @@ export interface ObserverContext extends JourneyContext {
 export interface DriverContext extends JourneyContext {
   /** Unique among the attached journeys. If it changes, the journey is detached and attached. */
   readonly toolName: string;
+  /** What agents read about the tool: the visit's variant, then settings, then the journey's own. */
+  toolDescription(): string;
   /** The journey's latest run, read-only: only the observer changes a run. */
   run(): RunView | undefined;
   /** Runs one synchronous action on the page, such as a click, so the observer knows who acted. */
@@ -66,7 +66,7 @@ export interface Parts {
   drivers: Partial<Record<Driver, () => Promise<AgentDriver>>>;
   /** Called only with a site key or a settings URL, so without them nothing is fetched. */
   createSettings: (options: SettingsOptions) => SettingsClient;
-  /** This visit's experiment variant of a text. */
+  /** This visit's experiment variant of a tool's text, by `<journey id>.tool.name` or `.description`. */
   variant?: (key: string) => string | undefined;
   /** `false` where there is no page, such as on a server: `init` then does nothing. */
   hasPage?: () => boolean;

@@ -17,7 +17,7 @@ import {
 /** The step error that ended a run as `failed`. Never the site's message. */
 export interface RunError {
   kind: StepErrorKind;
-  /** The marker of the step that failed. A `branch` or `takeOver` has none. */
+  /** The marker of the step that failed. A `branch` has none. */
   marker?: string;
   /** The error was the interpreter's own, not the page's. What was thrown went to `report`. */
   internal?: true;
@@ -35,7 +35,7 @@ export interface RunContext {
    * to return to the agent. Cleared as soon as the run moves, so a finished run never has it.
    */
   rejected?: { message: string };
-  /** The `takeOver` step that gave the person control. */
+  /** Never set since journeys lost their hand-off step; goes with the handover state. */
   handedOver?: string;
   /** The step a finished run ended at. Absent when the steps were done. */
   step?: string;
@@ -222,7 +222,6 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     if (to === undefined) return;
     if (event.type === 'goal.met' && event.report !== undefined) added.report = event.report;
     if (event.type === 'done' && state.type === 'step') {
-      if (state.kind === 'takeOver') added.handedOver = value;
       // Without a value the element only had to show: nobody is waiting for what it says.
       if (state.kind === 'read' && event.value !== undefined) {
         const read = coerceRead(event.value, state.schema);

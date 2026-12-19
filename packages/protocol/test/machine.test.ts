@@ -5,7 +5,6 @@ import {
   defaultTimeouts,
   defineJourney,
   hashJourney,
-  listKeys,
   outcomes,
   stepErrorKinds,
   stepId,
@@ -40,21 +39,20 @@ describe('compileJourney', () => {
       'history-next',
       'branch-quote-total',
       'quote-total',
-      'quote-failed',
+      'quote-error',
       'goal',
       'goal_after_handover',
       ...outcomes,
     ]);
   });
 
-  it('gives a step its marker, keys, timeout and exits', () => {
+  it('gives a step its marker, timeout and exits', () => {
     const { initial, states } = compileJourney(getQuote);
     expect(initial).toBe('quote-zip');
     expect(states['quote-zip']).toEqual({
       type: 'step',
       kind: 'fill',
       marker: 'quote-zip',
-      keys: ['get-quote.quote-zip.title', 'get-quote.quote-zip.description'],
       on: { done: 'quote-start' },
       timeout: defaultTimeouts.step,
       errors: {
@@ -82,23 +80,12 @@ describe('compileJourney', () => {
     },
   );
 
-  it('names the same keys as listKeys, but for the journey’s own', () => {
-    const keys = Object.values(compileJourney(getQuote).states).flatMap((state) =>
-      state.type === 'step' ? (state.keys ?? []) : [],
-    );
-    expect(keys).toEqual(
-      listKeys(getQuote)
-        .map(({ key }) => key)
-        .slice(2),
-    );
-  });
-
   it('turns a branch into cases, in list order, each rejoining after', () => {
     const { states } = compileJourney(getQuote);
     expect(states['branch-quote-total']).toMatchObject({
       cases: [
         { marker: 'quote-total', to: 'quote-total' },
-        { marker: 'quote-error', to: 'quote-failed' },
+        { marker: 'quote-error', to: 'quote-error' },
       ],
     });
     expect(states['branch-quote-total']).not.toHaveProperty('on');
@@ -131,8 +118,7 @@ describe('compileJourney', () => {
     expect(compileJourney(buyPolicy).states['checkout-confirm-accurate']).toMatchObject({
       marker: 'checkout-confirm-accurate',
       level: 'ask',
-      keys: ['buy-policy.checkout-confirm-accurate.text'],
-      on: { approve: 'card-details', decline: 'person_declined' },
+      on: { approve: 'checkout-read-documents', decline: 'person_declined' },
       timeout: defaultTimeouts.confirm,
     });
   });
@@ -143,7 +129,7 @@ describe('compileJourney', () => {
         ...getQuote,
         steps: [
           { fill: 'a', schema: { type: 'string' }, optional: true },
-          { confirm: 'b', text: 'Approve.', level: 'passkey', required: false },
+          { confirm: 'b', level: 'passkey', required: false },
         ],
       }),
     );
@@ -151,15 +137,16 @@ describe('compileJourney', () => {
     expect(states.b).toMatchObject({ level: 'passkey', required: false });
   });
 
-  it('keeps waiting for the goal after a takeOver', () => {
-    const { states } = compileJourney(buyPolicy);
-    expect(states['card-details']).toMatchObject({ on: { done: 'goal_after_handover' } });
-    expect(states.goal_after_handover).toEqual({
-      type: 'wait',
-      timeout: defaultTimeouts.handover,
-      expired: 'handed_over',
-      on: { abandon: 'handed_over' },
-    });
+  it('leads no step to the handover state', () => {
+    for (const demo of demos) {
+      const { states } = compileJourney(demo);
+      const exits = Object.values(states).flatMap((state) =>
+        state.type === 'step'
+          ? [...Object.values(state.on ?? {}), ...(state.cases ?? []).map(({ to }) => to)]
+          : [],
+      );
+      expect(exits).not.toContain('goal_after_handover');
+    }
   });
 
   it('waits for the goal after the last step, and lets the goal end the run at any step', () => {
@@ -193,7 +180,7 @@ describe('hashJourney', () => {
   });
 
   it('changes when the journey does', () => {
-    expect(hashJourney({ ...data, description: 'Get a quote' })).not.toBe(hashJourney(data));
+    expect(hashJourney({ ...data, title: 'Get a quote' })).not.toBe(hashJourney(data));
   });
 });
 

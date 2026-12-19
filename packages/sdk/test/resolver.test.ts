@@ -1,10 +1,9 @@
 import type { JourneyData, Settings } from '@stephook/protocol';
 import { describe, expect, it } from 'vitest';
 import { createResolver } from '../src/resolver';
-import { file, quote } from './fakes';
+import { file, omit, quote } from './fakes';
 
 const journey = quote as JourneyData;
-const key = 'get-quote.description';
 
 function resolver(settings?: Settings, variants: Record<string, string> = {}) {
   return createResolver(journey, {
@@ -14,25 +13,44 @@ function resolver(settings?: Settings, variants: Record<string, string> = {}) {
 }
 
 describe('the resolver', () => {
-  const settings = file({ 'get-quote': { text: { [key]: 'From settings' } } });
+  const settings = file({ 'get-quote': { tool: { description: 'From settings' } } });
 
-  it('takes the variant, then settings, then the text in code', () => {
-    expect(resolver(settings, { [key]: 'From the variant' }).resolve(key)).toEqual({
+  it('takes the variant, then settings, then the tool text in the journey', () => {
+    const variant = { 'get-quote.tool.description': 'From the variant' };
+    expect(resolver(settings, variant).tool('description')).toEqual({
       value: 'From the variant',
       source: 'variant',
     });
-    expect(resolver(settings).resolve(key)).toEqual({ value: 'From settings', source: 'settings' });
-    expect(resolver().resolve(key)).toEqual({ value: 'Get a quote', source: 'default' });
+    expect(resolver(settings).tool('description')).toEqual({
+      value: 'From settings',
+      source: 'settings',
+    });
+    expect(resolver().tool('description')).toEqual({ value: 'Get a quote', source: 'default' });
   });
 
-  it('resolves the texts of steps and arguments', () => {
-    expect(resolver().resolve('get-quote.zip.description').value).toBe('ZIP code');
-    expect(resolver().resolve('get-quote.share.text').value).toBe('Ask the person to confirm.');
+  it('replaces each tool field on its own', () => {
+    expect(resolver(settings).tool('name')).toEqual({ value: 'get_quote', source: 'default' });
+    const named = file({ 'get-quote': { tool: { name: 'quote_me' } } });
+    expect(resolver(named).tool('name')).toEqual({ value: 'quote_me', source: 'settings' });
+    expect(resolver(named).tool('description').source).toBe('default');
   });
 
-  it('has no value for a text the journey leaves out, or a key it does not have', () => {
-    expect(resolver().resolve('get-quote.title')).toEqual({ value: undefined, source: 'default' });
-    expect(resolver().resolve('toString').value).toBeUndefined();
+  // Never made from the id or the title, so neither can rename a tool.
+  it('has no tool name or description when neither the journey nor settings give one', () => {
+    const layers = { settings: () => undefined, variant: () => undefined };
+    const bare = omit(journey, 'tool');
+    const untitled = createResolver({ ...bare, title: 'Get a price' }, layers);
+    expect(untitled.tool('name')).toEqual({ value: undefined, source: 'default' });
+    expect(untitled.tool('description')).toEqual({ value: undefined, source: 'default' });
+  });
+
+  it('exposes what settings say, then what the journey says, else nothing', () => {
+    expect(resolver().expose()).toEqual({ value: ['webmcp'], source: 'default' });
+    const hidden = file({ 'get-quote': { expose: [] } });
+    expect(resolver(hidden).expose()).toEqual({ value: [], source: 'settings' });
+    const layers = { settings: () => undefined, variant: () => undefined };
+    const observed = omit(journey, 'expose');
+    expect(createResolver(observed, layers).expose()).toEqual({ value: [], source: 'default' });
   });
 
   it('resolves whether a confirmation is required', () => {
@@ -44,15 +62,6 @@ describe('the resolver', () => {
 
   it('asks for a confirmation it does not know', () => {
     expect(resolver().confirmRequired('missing').value).toBe(true);
-  });
-
-  it('names the tool from settings, then from the journey, then from its id', () => {
-    expect(resolver().toolName()).toEqual({ value: 'get_quote', source: 'default' });
-    const layers = { settings: () => undefined, variant: () => undefined };
-    const own = createResolver({ ...journey, title: 'Get a price', toolName: 'price_me' }, layers);
-    expect(own.toolName()).toEqual({ value: 'price_me', source: 'default' });
-    const named = file({ 'get-quote': { toolName: 'quote_me' } });
-    expect(resolver(named).toolName()).toEqual({ value: 'quote_me', source: 'settings' });
   });
 
   it('is stopped by the site or by the journey', () => {
@@ -71,6 +80,6 @@ describe('the resolver', () => {
       },
     );
     expect(odd.stopped()).toBe(false);
-    expect(odd.resolve('constructor.description').source).toBe('default');
+    expect(odd.tool('description').source).toBe('default');
   });
 });

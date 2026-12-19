@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { toStepData } from '../data';
-import { defaultToolName } from '../identity';
 import { stepKinds, type JourneyData, type Step, type StepData } from '../journey';
 import { kindsOf } from '../walk';
 import { metaSchema } from './meta';
@@ -55,20 +54,24 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
   const say = (message: string) => ({ path, message });
 
   if (issue.code === 'unrecognized_keys') {
+    const retired = issue.keys.map((key) => removed(base, issue.path, key, value));
+    const known = retired.filter((message) => message !== undefined);
+    if (known.length > 0) return say(known.join(' '));
     return say(`Unknown field: ${issue.keys.map((key) => `"${key}"`).join(', ')}.`);
   }
   if (value === undefined) return say(`Missing "${field}".`);
   if (field === 'intent') {
     return say(`"${String(value)}" is not an intent. Use a value such as check.quote.`);
   }
-  // Keyed text: a journey's description and title, and a step's text. An argument's schema has
-  // a plain `description` and `title`, which fall through to Zod's message.
-  const journeyText = base === '$' && issue.path.length === 1;
-  if ((journeyText && (field === 'description' || field === 'title')) || field === 'text') {
+  // An argument's schema has a plain `description` and `title`, which fall through to Zod's
+  // message.
+  const journeyField = base === '$' && issue.path.length === 1;
+  const toolField = base === '$' && issue.path.length === 2 && issue.path[0] === 'tool';
+  if ((journeyField && field === 'title') || (toolField && field === 'description')) {
     return say('Use a string of text.');
   }
   if (field === 'match') return say('Use { path, exists? } or { path, equals }.');
-  if (base === '$' && field === 'toolName') {
+  if (toolField && field === 'name') {
     return say('Use up to 64 letters, numbers and underscores, starting with a letter.');
   }
   if (issue.code === 'invalid_format') {
@@ -78,11 +81,30 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
         : 'Use lowercase letters, numbers and hyphens, starting with a letter.',
     );
   }
+  if (issue.code === 'too_big' && issue.origin === 'string') {
+    return say(`Use at most ${String(issue.maximum)} characters.`);
+  }
   if (issue.code === 'too_small') {
     return say(issue.origin === 'array' ? 'Add at least one item.' : 'This value is too small.');
   }
   return say(`${issue.message}.`);
 }
+
+/** What to use instead of a field the format no longer has. */
+function removed(base: string, path: Path, key: string, at: unknown): string | undefined {
+  const atJourney = base === '$' && path.length === 0;
+  if (atJourney && key === 'description') {
+    return 'There is no top-level `description`: put what agents read in `tool.description`.';
+  }
+  if (atJourney && key === 'toolName') return 'There is no `toolName`: use `tool.name`.';
+  if (key === 'text' && isObject(at) && at.confirm !== undefined) {
+    return "A `confirm` has no `text`: the site's own control says what the user confirms.";
+  }
+  return undefined;
+}
+
+const NO_TAKE_OVER =
+  "There is no `takeOver` step. A step only the account holder can pass is a `confirm` on the site's own control, with a `level`.";
 
 function check(schema: z.ZodType, value: unknown, base: string): ValidationError[] {
   const result = schema.safeParse(value);
@@ -115,6 +137,7 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
       return input;
     };
     if (!isObject(input)) return fail('A step is an object.');
+    if ('takeOver' in input) return fail(NO_TAKE_OVER);
 
     const kinds = kindsOf(input);
     const [kind] = kinds;
@@ -138,7 +161,6 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
       out.steps.push({
         step: step as unknown as StepData,
         path,
-        isLast: index === list.length - 1,
       });
     }
     if (kind !== 'branch' || !Array.isArray(step.branch)) return step;
@@ -177,6 +199,12 @@ export function validateJourney(value: unknown): ValidationResult {
   if (Array.isArray(value.expose) && new Set(value.expose).size !== value.expose.length) {
     errors.push({ path: '$.expose', message: 'List each driver once.' });
   }
+  if (Array.isArray(value.expose) && value.expose.length > 0 && value.tool === undefined) {
+    errors.push({
+      path: '$.tool',
+      message: `The journey is exposed to ${value.expose.join(', ')}, so it needs \`tool: { name, description }\` for agents to find and call it.`,
+    });
+  }
 
   const out: Walk = { errors, steps: [] };
   let journey = value;
@@ -187,18 +215,5 @@ export function validateJourney(value: unknown): ValidationResult {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  const valid = journey as unknown as JourneyData;
-  return { ok: true, journey: valid, warnings: warningsOf(valid) };
-}
-
-function warningsOf({ id, toolName, expose }: JourneyData): ValidationError[] {
-  // Without a driver there is no tool to name.
-  if (toolName !== undefined || expose?.length === 0) return [];
-  const name = defaultToolName(id);
-  return [
-    {
-      path: '$.toolName',
-      message: `No \`toolName\`, so the tool is named "${name}", from the journey's id. Set \`toolName: '${name}'\` to choose the name yourself.`,
-    },
-  ];
+  return { ok: true, journey: journey as unknown as JourneyData, warnings: [] };
 }

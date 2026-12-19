@@ -32,11 +32,12 @@ On a server, `init` does nothing.
 
 - **The observer** is attached to every journey. It starts runs with `startRun()` and is the only
   one that sends them events.
-- **A driver** is attached to the journeys whose `expose` lists it, and loads as its own chunk the
-  first time one does. It gets a read-only view of the run and acts on the page, where the observer
+- **A driver** is attached to the journeys whose `expose`, from settings or else the journey, lists
+  it, and loads as its own chunk the first time one does. An exposed journey with no tool name or
+  description in either place gets no driver, and the shell reports an `sdk_error`. It gets a read-only view of the run and acts on the page, where the observer
   sees it.
-- **The resolver** is the only way to read a lever. A text comes from the visit's variant, then
-  settings, then the journey. Whether a confirmation is required comes from settings, then the
+- **The resolver** is the only way to read a lever. The tool's name and description come from the
+  visit's variant, then settings, then the journey's `tool`. Whether a confirmation is required comes from settings, then the
   journey.
 - **Tool names** come from settings, then the journey's id with `_` for `-`. When two running
   journeys have the same name, the one registered first keeps its tool. The other is reported as an
@@ -110,8 +111,9 @@ tool. It is its own chunk, loaded when a journey exposes it.
   **remove `data-agent` from HTML your users write**: many sanitizers keep `data-*` attributes.
 - **The observer does the rest.** The driver reads the run to know what comes next, and waits for it
   to move. Without an observer, nothing happens after the first step.
-- **What agents read** is the resolved name, title and descriptions, so settings change them. The
-  tool is offered again when they do. An argument without a description gets its title, or its id.
+- **What agents read** is the resolved tool name and description, so settings change them. The
+  tool is offered again when they do. Argument descriptions are the journey's own; an argument
+  without one gets its title, or its id.
 - **Every call answers** with a `status`:
 
   | `status`                                        | What it means                                                                                                           |
@@ -162,8 +164,8 @@ state and the final outcomes. There are no parallel or history states and no dep
   soon as the run moves, and must not be sent in an event. Every other kind ends the run as
   `failed`, with the kind and the marker in `context.error` and the step in `context.step`.
 - **Outcomes.** A run ends in one of `succeeded`, `failed`, `person_declined`, `handed_over`,
-  `abandoned` or `wrong_outcome`. After a `takeOver` the run still waits for the goal, and
-  `context.handedOver` names the step, so a run the person finished is `succeeded` with it set.
+  `abandoned` or `wrong_outcome`. No step leads to `handed_over` any more; it goes when run results
+  record the path and the goal separately.
 - **Never breaks the page.** An error inside the interpreter is caught, reported once through the
   `report` option, and ends the run as `failed` with the kind `unexpected` and `internal: true`. A
   subscriber's error is reported, and the other subscribers and the run carry on.

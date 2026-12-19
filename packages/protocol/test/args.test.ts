@@ -79,11 +79,12 @@ describe('collectArgs', () => {
 });
 
 describe('collectResults', () => {
-  it('gathers the read steps of the demo quote, the branch one not required', () => {
+  it('gathers the read steps of the demo quote, the branch ones not required', () => {
     expect(collectResults(getQuote)).toEqual({
       type: 'object',
       properties: {
         'quote-total': { type: 'string', description: 'The monthly price, as the page shows it' },
+        'quote-error': { type: 'string', description: 'Why the site gave no quote' },
       },
       required: [],
       additionalProperties: false,

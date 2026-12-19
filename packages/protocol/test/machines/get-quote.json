@@ -1,7 +1,7 @@
 {
   "format": "stephook.machine/v0",
   "journey": "get-quote",
-  "hash": "1dhda55z75f",
+  "hash": "2bw3qhg0lld",
   "initial": "quote-zip",
   "on": {
     "goal.met": "succeeded",
@@ -16,10 +16,6 @@
       "on": {
         "done": "quote-start"
       },
-      "keys": [
-        "get-quote.quote-zip.title",
-        "get-quote.quote-zip.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -52,10 +48,6 @@
       "on": {
         "done": "vehicle-make"
       },
-      "keys": [
-        "get-quote.vehicle-year.title",
-        "get-quote.vehicle-year.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -72,10 +64,6 @@
       "on": {
         "done": "vehicle-model"
       },
-      "keys": [
-        "get-quote.vehicle-make.title",
-        "get-quote.vehicle-make.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -92,10 +80,6 @@
       "on": {
         "done": "vehicle-next"
       },
-      "keys": [
-        "get-quote.vehicle-model.title",
-        "get-quote.vehicle-model.description"
-      ],
       "timeout": 5000,
       "errors": {
         "not_found": "failed",
@@ -128,10 +112,6 @@
       "on": {
         "done": "driver-license-years"
       },
-      "keys": [
-        "get-quote.driver-dob.title",
-        "get-quote.driver-dob.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -148,10 +128,6 @@
       "on": {
         "done": "driver-next"
       },
-      "keys": [
-        "get-quote.driver-license-years.title",
-        "get-quote.driver-license-years.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -184,10 +160,6 @@
       "on": {
         "done": "history-violations"
       },
-      "keys": [
-        "get-quote.history-accidents.title",
-        "get-quote.history-accidents.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -204,10 +176,6 @@
       "on": {
         "done": "history-next"
       },
-      "keys": [
-        "get-quote.history-violations.title",
-        "get-quote.history-violations.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -243,7 +211,7 @@
         },
         {
           "marker": "quote-error",
-          "to": "quote-failed"
+          "to": "quote-error"
         }
       ],
       "timeout": 30000,
@@ -266,9 +234,6 @@
       "on": {
         "done": "goal"
       },
-      "keys": [
-        "get-quote.quote-total.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -278,20 +243,22 @@
         "unexpected": "failed"
       }
     },
-    "quote-failed": {
+    "quote-error": {
       "type": "step",
-      "kind": "takeOver",
-      "on": {
-        "done": "goal_after_handover"
+      "kind": "read",
+      "marker": "quote-error",
+      "schema": {
+        "type": "string",
+        "description": "Why the site gave no quote"
       },
-      "keys": [
-        "get-quote.quote-failed.text"
-      ],
+      "on": {
+        "done": "goal"
+      },
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
-        "rejected": "quote-failed",
+        "rejected": "quote-error",
         "timeout": "failed",
         "unexpected": "failed"
       }

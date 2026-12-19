@@ -1,11 +1,9 @@
 import { z } from 'zod';
-import { toolNamePattern } from '../identity';
-import { listKeys } from '../keys';
 import type { Journey } from '../journey';
 import type { Settings } from '../settings';
 import { stepId, walkSteps } from '../walk';
 import type { ValidationError } from './rules';
-import { journeySchema, keyedText, NAME, registry, toPublished } from './schema';
+import { journeySchema, NAME, registry, toolDescription, toolName, toPublished } from './schema';
 
 export const SETTINGS_SCHEMA_ID = 'https://stephook.com/schemas/settings/v0.json';
 
@@ -27,17 +25,14 @@ export const settingsSchema = z.strictObject({
       journeySchema.shape.id,
       z.strictObject({
         enabled: described(z.boolean(), 'false stops the journey.').optional(),
-        toolName: described(
-          z.string().regex(toolNamePattern),
-          "The name agents call the journey's tool by.",
-        ).optional(),
-        text: described(
-          z.record(z.string(), keyedText),
-          'Replaces the text in code, by key.',
+        expose: journeySchema.shape.expose,
+        tool: described(
+          z.strictObject({ name: toolName.optional(), description: toolDescription.optional() }),
+          "Replaces either field of the journey's tool. The only text settings change.",
         ).optional(),
         confirm: described(
           z.record(z.string().regex(NAME), z.strictObject({ required: z.boolean().optional() })),
-          'By step id: whether the person must confirm.',
+          'By step id: whether the user must confirm.',
         ).optional(),
       }),
     ),
@@ -58,35 +53,43 @@ export interface SettingsValidation {
 
 const at = (path: readonly PropertyKey[]) =>
   path.reduce<string>((out, key) => {
+    if (typeof key === 'number') return `${out}[${key}]`;
     const part = String(key);
     return out + (/^[A-Za-z_$][\w$-]*$/.test(part) ? `.${part}` : `[${JSON.stringify(part)}]`);
   }, '$');
 
+/** What to use instead of a field settings no longer have. */
+const removedFields: Record<string, string> = {
+  toolName: 'Settings have no `toolName`: use `tool.name`.',
+  text: 'Settings change no text but `tool.name` and `tool.description`.',
+};
+
 function explain(issue: z.core.$ZodIssue): ValidationError {
   const path = at(issue.path);
   if (issue.code === 'unrecognized_keys') {
+    const known = issue.path.length === 2 ? issue.keys.map((key) => removedFields[key]) : [];
+    if (known.length > 0 && known.every((message) => message !== undefined)) {
+      return { path, message: known.join(' ') };
+    }
     return { path, message: `Unknown field: ${issue.keys.map((key) => `"${key}"`).join(', ')}.` };
   }
   if (issue.code === 'invalid_key') {
     return { path, message: 'Use lowercase letters, numbers and hyphens, starting with a letter.' };
   }
-  if (issue.path.length === 3 && issue.path[2] === 'toolName') {
+  if (issue.path.length === 4 && issue.path[2] === 'tool' && issue.path[3] === 'name') {
     return {
       path,
       message: 'Use up to 64 letters, numbers and underscores, starting with a letter.',
     };
   }
   if (issue.path.at(-1) === 'version') return { path, message: 'Use a positive whole number.' };
-  if (issue.path.length === 4 && issue.path[2] === 'text') {
+  if (issue.code === 'too_big' && issue.origin === 'string') {
+    return { path, message: `Use at most ${String(issue.maximum)} characters.` };
+  }
+  if (issue.code === 'too_small' && issue.origin === 'string') {
     return { path, message: 'Use a string of text.' };
   }
   return { path, message: `${issue.message}.` };
-}
-
-/** The most characters a text may have, going by what its key names. */
-function limitOf(key: string): number {
-  if (key.endsWith('.title')) return 64;
-  return key.endsWith('.text') ? 280 : 1024;
 }
 
 /**
@@ -101,33 +104,23 @@ export function validateSettings(
   if (!result.success) {
     return { ok: false, errors: result.error.issues.map(explain), warnings: [] };
   }
-  const errors: ValidationError[] = [];
   const warnings: ValidationError[] = [];
   const known = journeys && new Map(journeys.map((journey) => [journey.id, journey]));
+  if (!known) return { ok: true, errors: [], warnings };
 
   for (const [id, settings] of Object.entries((result.data as Settings).journeys)) {
-    const texts = Object.entries(settings.text ?? {});
-    for (const [key, text] of texts) {
-      const limit = limitOf(key);
-      if (text.length <= limit) continue;
-      errors.push({
-        path: at(['journeys', id, 'text', key]),
-        message: `Use at most ${limit} characters, not ${text.length}.`,
-      });
-    }
-    if (!known) continue;
-
     const journey = known.get(id);
     if (!journey) {
       warnings.push({ path: at(['journeys', id]), message: `No journey has the id "${id}".` });
       continue;
     }
-    const keys = new Set(listKeys(journey).map(({ key }) => key));
-    for (const [key] of texts) {
-      if (keys.has(key)) continue;
+    const expose = settings.expose ?? journey.expose ?? [];
+    const name = settings.tool?.name ?? journey.tool?.name;
+    const description = settings.tool?.description ?? journey.tool?.description;
+    if (expose.length > 0 && (name === undefined || description === undefined)) {
       warnings.push({
-        path: at(['journeys', id, 'text', key]),
-        message: `The journey "${id}" has no text with the key "${key}".`,
+        path: at(['journeys', id]),
+        message: `The journey "${id}" is exposed, but neither it nor settings give its tool a ${name === undefined ? 'name' : 'description'}, so it is not offered to agents.`,
       });
     }
     const confirms = new Set(
@@ -141,5 +134,5 @@ export function validateSettings(
       });
     }
   }
-  return { ok: errors.length === 0, errors, warnings };
+  return { ok: true, errors: [], warnings };
 }

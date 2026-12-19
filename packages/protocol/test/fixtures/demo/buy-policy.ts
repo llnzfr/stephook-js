@@ -1,14 +1,14 @@
 /**
- * Buy the policy. The person confirms on the site's own control, then pays: the card fields are
- * out of the agent's reach.
+ * Buy the policy. The user confirms the details, then reads the documents and pays on the site's
+ * own controls: the card fields are not steps of the journey.
  */
 import { defineJourney } from '../../../src';
 
 export default defineJourney({
   id: 'buy-policy',
   intent: 'create.order',
-  description: 'Buy the car insurance policy on this page',
   title: 'Buy the policy',
+  tool: { name: 'buy_policy', description: 'Buy the car insurance policy on this page' },
   goal: { start: { marker: 'checkout-form' }, done: { marker: 'policy-number' } },
   steps: [
     { fill: 'checkout-first-name', schema: { type: 'string', description: 'First name' } },
@@ -20,14 +20,9 @@ export default defineJourney({
       schema: { type: 'string', format: 'date', description: 'The day cover starts' },
     },
     { choose: 'checkout-plan', schema: { type: 'string', enum: ['monthly', 'annual'] } },
-    {
-      confirm: 'checkout-confirm-accurate',
-      text: 'The person confirms that the details are accurate.',
-      level: 'ask',
-    },
-    {
-      takeOver: 'card-details',
-      text: 'The person reads the documents, enters their card and pays.',
-    },
+    { confirm: 'checkout-confirm-accurate', level: 'ask' },
+    { confirm: 'checkout-read-documents', level: 'ask' },
+    // The site's own Pay button, after the user has entered their card.
+    { confirm: 'checkout-pay', level: 'ask' },
   ],
 });

@@ -15,16 +15,27 @@
     "intent": {
       "$ref": "#/$defs/intent"
     },
-    "description": {
-      "$ref": "#/$defs/keyedText"
-    },
     "title": {
-      "$ref": "#/$defs/keyedText"
-    },
-    "toolName": {
       "type": "string",
-      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
-      "description": "The name agents call the journey's tool by. Defaults to the id with _ for -."
+      "minLength": 1,
+      "description": "A short name for people. Never the tool name."
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/toolName"
+        },
+        "description": {
+          "$ref": "#/$defs/toolDescription"
+        }
+      },
+      "required": [
+        "name",
+        "description"
+      ],
+      "additionalProperties": false,
+      "description": "How agents find and call the journey as a tool. Needed when expose lists a driver."
     },
     "expose": {
       "type": "array",
@@ -35,7 +46,7 @@
         ]
       },
       "uniqueItems": true,
-      "description": "The drivers that offer the journey to agents. Defaults to [\"webmcp\"]; [] means observed only."
+      "description": "The drivers that offer the journey as a tool. Defaults to none: the journey is observed only."
     },
     "goal": {
       "type": "object",
@@ -46,7 +57,7 @@
             "marker": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "The value of a data-agent attribute."
+              "description": "The value of a data-stephook-key attribute."
             }
           },
           "required": [
@@ -62,7 +73,7 @@
                 "marker": {
                   "type": "string",
                   "pattern": "^[a-z][a-z0-9-]*$",
-                  "description": "The value of a data-agent attribute."
+                  "description": "The value of a data-stephook-key attribute."
                 }
               },
               "required": [
@@ -176,7 +187,6 @@
   "required": [
     "id",
     "intent",
-    "description",
     "goal",
     "steps"
   ],
@@ -263,9 +273,15 @@
         "sign_in.other"
       ]
     },
-    "keyedText": {
+    "toolName": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+      "description": "Letters, digits and underscores, starting with a letter, at most 64."
+    },
+    "toolDescription": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
     },
     "step": {
       "anyOf": [
@@ -405,10 +421,7 @@
             "confirm": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "The person approves on the site's own control with this marker."
-            },
-            "text": {
-              "$ref": "#/$defs/keyedText"
+              "description": "The user approves on the site's own control with this marker."
             },
             "required": {
               "type": "boolean"
@@ -434,36 +447,7 @@
             }
           },
           "required": [
-            "confirm",
-            "text"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "takeOver": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "Hand control to the person. The last step of its list."
-            },
-            "text": {
-              "$ref": "#/$defs/keyedText"
-            },
-            "id": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "Names the step."
-            },
-            "timeout": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": [
-            "takeOver",
-            "text"
+            "confirm"
           ],
           "additionalProperties": false
         },
@@ -482,7 +466,7 @@
                       "marker": {
                         "type": "string",
                         "pattern": "^[a-z][a-z0-9-]*$",
-                        "description": "The value of a data-agent attribute."
+                        "description": "The value of a data-stephook-key attribute."
                       }
                     },
                     "required": [
@@ -527,7 +511,7 @@
             "read": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
-              "description": "Return the marked visible element's value to the agent."
+              "description": "Return the marked visible element's value to the caller."
             },
             "schema": {
               "type": "object",
@@ -563,5 +547,24 @@
         }
       ]
     }
+  },
+  "if": {
+    "required": [
+      "expose"
+    ],
+    "properties": {
+      "expose": {
+        "contains": {
+          "enum": [
+            "webmcp"
+          ]
+        }
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "tool"
+    ]
   }
 }
