@@ -4,8 +4,11 @@ name: Docs deploy
 # (ADR-019, ADR-043, ENG-213). Pull requests build the docs in ci.yml.
 #
 # - Staging (docs.staging.stephook.com): every push to main that touches the docs.
-# - Production (docs.stephook.com): every published release, in the `production`
-#   GitHub environment.
+# - Production (docs.stephook.com): after release.yml publishes packages (it calls
+#   this workflow with production: true), or by hand from main, in the `production`
+#   GitHub environment. A `release` trigger would never fire: the releases are
+#   created with GITHUB_TOKEN, and events from GITHUB_TOKEN start no workflows.
+#   Limit the `production` environment to the `main` branch.
 #
 # Each job assumes `stephook-docs-deploy` in its AWS account through GitHub OIDC.
 # No AWS keys are stored. The role trusts only this repository: on `main` in
@@ -18,12 +21,20 @@ on:
   push:
     branches: [main]
     paths: ['apps/docs/**', 'packages/**', '.github/workflows/docs-deploy.yml']
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      production:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      production:
+        description: Deploy to production instead of staging
+        type: boolean
+        default: false
 
 concurrency:
-  group: docs-deploy-${{ github.event_name == 'release' && 'production' || 'staging' }}
+  group: docs-deploy-${{ inputs.production && 'production' || 'staging' }}
   cancel-in-progress: false
 
 permissions:
@@ -32,7 +43,7 @@ permissions:
 # Every action is pinned to a commit SHA.
 jobs:
   staging:
-    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
+    if: ${{ !inputs.production && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,10 +69,10 @@ jobs:
       - run: scripts/deploy-docs.sh
 
   production:
-    if: github.event_name == 'release'
+    if: ${{ inputs.production && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    # The production role trusts only jobs in this environment. Limit it to
-    # release tags in the repository's environment settings.
+    # The production role trusts only jobs in this environment. Limit it to the
+    # `main` branch in the repository's environment settings.
     environment: production
     permissions:
       contents: read
