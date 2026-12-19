@@ -1,5 +1,5 @@
 import type { RunSnapshot, RunView } from '../engine';
-import type { DriverContext } from '../seams';
+import type { PerformContext } from '../seams';
 
 /** Milliseconds between looks at the page. */
 const POLL = 50;
@@ -16,7 +16,7 @@ export class Pacer {
   #stops: (() => void)[] = [];
 
   constructor(
-    context: DriverContext,
+    context: PerformContext,
     readonly signal: AbortSignal,
   ) {
     const moved = () => {

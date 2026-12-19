@@ -1,5 +1,5 @@
 /**
- * One call of a journey's tool: performs the steps on the page, at the pace of the run. The
+ * One call of `perform`: does the journey's steps on the page, at the pace of the run. The
  * observer sees each action and moves the run. This reads the run's state and never writes it.
  */
 import {
@@ -16,7 +16,7 @@ import {
 } from '@stephook/protocol';
 import type { RunSnapshot, RunView } from '../engine';
 import { allMarked, describeMark, type Mark } from '../markers';
-import type { DriverContext } from '../seams';
+import type { PerformContext } from '../seams';
 import { checkArgs, type Args } from './args';
 import { Cancelled, Pacer } from './pacer';
 import {
@@ -32,7 +32,7 @@ import {
   Refused,
   type Obstacle,
 } from './page';
-import type { CallErrorKind, CallResult } from './tool';
+import type { CallErrorKind, CallResult } from './result';
 
 export interface Limits {
   /** Milliseconds for a step's element to be usable. */
@@ -55,10 +55,14 @@ export interface Call {
   journey: JourneyData;
   machine: MachineDefinition;
   schema: ArgsSchema;
-  context: DriverContext;
+  context: PerformContext;
   memory: Memory;
   signal: AbortSignal;
   limits: Limits;
+  /** `wait` until the user has answered, or `return` and say the run is waiting for them. */
+  atConfirm: 'wait' | 'return';
+  /** How the caller names the journey: an adapter's tool name. */
+  name?: string | undefined;
 }
 
 const pathMessages: Partial<Record<RunPath, string>> = {
@@ -88,9 +92,11 @@ export const notRun = (kind: CallErrorKind, message: string): CallResult => ({
 
 export async function performCall(call: Call, input: unknown): Promise<CallResult> {
   const pacer = new Pacer(call.context, call.signal);
-  const end = call.context.startCall();
+  let end = () => {};
   try {
-    return await new Performance(call, pacer).perform(input);
+    // A call joins the journey only once its arguments are right.
+    const join = () => void (end = call.context.startCall());
+    return await new Performance(call, pacer, join).perform(input);
   } catch (error) {
     if (error instanceof Cancelled) return notRun('cancelled', 'The call was stopped.');
     throw error;
@@ -104,11 +110,12 @@ class Performance {
   constructor(
     readonly call: Call,
     readonly pacer: Pacer,
+    readonly join: () => void,
   ) {}
 
   async perform(input: unknown): Promise<CallResult> {
     const { call, pacer } = this;
-    const { machine, memory, schema, context, limits } = call;
+    const { machine, memory, schema, limits } = call;
 
     const resumed = pacer.active();
     if (!resumed || memory.run !== pacer.run) memory.values = {};
@@ -120,6 +127,7 @@ class Performance {
     const checked = checkArgs(input, schema, (step) => order.indexOf(step) < at);
     if ('error' in checked) return { status: 'not_run', error: checked.error };
     const { args } = checked;
+    this.join();
 
     const stopped = resumed
       ? await this.#revise(order.slice(0, at), args)
@@ -151,10 +159,12 @@ class Performance {
       const step = this.#nextToDo(current, args);
       const state = machine.states[step] as MachineState;
       const kind = state.type === 'step' ? state.kind : undefined;
-      if (kind === 'confirm') {
+      // Only the user answers a confirmation, on the page. An adapter says so to its agent, and
+      // any other caller waits here with the run.
+      if (kind === 'confirm' && call.atConfirm === 'return') {
         return this.#result({
           status: 'waiting_for_person',
-          message: `The page asks the user to confirm, at "${step}". Only they can do this, on the page. Once they have, call ${context.toolName} again with the same arguments.`,
+          message: `The page asks the user to confirm, at "${step}". Only they can do this, on the page. Once they have, call ${call.name ?? 'this'} again with the same arguments.`,
         });
       }
 

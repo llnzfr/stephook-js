@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDriver } from '../src/drivers/driver';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
 import type { StephookEvent } from '../src/events';
+import { createPerformer } from '../src/perform';
 import type { Parts } from '../src/seams';
 import { createStephook } from '../src/shell';
 import { fakeConnection, pageObserver } from './drivers.fakes';
@@ -86,11 +87,13 @@ async function setup(
       return run;
     },
   };
-  const driver = createDriver('webmcp', connection, { ready: 300, react: 300, start: 100 });
+  const driver = createDriver('webmcp', connection);
+  const performer = createPerformer({ ready: 300, react: 300, start: 100 });
   const parts: Parts = {
     engine,
     ...(observed && { observer }),
     drivers: { webmcp: () => Promise.resolve(driver) },
+    performer: () => Promise.resolve(performer),
     createSettings: () => client,
   };
   openSite(meetGoal);
@@ -101,7 +104,7 @@ async function setup(
   const remove = stephook.register(the);
   stops.push(remove);
   await settle();
-  return { tools, call, log, events, runs, publish, remove, meetGoal };
+  return { tools, call, log, events, runs, publish, remove, meetGoal, stephook };
 }
 
 describe('the tool', () => {
@@ -165,9 +168,7 @@ describe('the tool', () => {
       subscribe: () => () => {},
       toolName: 'get_quote',
       toolDescription: () => 'Get a quote',
-      run: () => undefined,
-      act: (action) => action(),
-      startCall: () => () => {},
+      perform: async () => ({ status: 'not_run' }),
     });
     await settle();
     expect(events).toMatchObject([{ type: 'tool_unavailable', reason: 'insecure_context' }]);
@@ -301,7 +302,7 @@ describe('a call', () => {
     expect(await first).toMatchObject({ status: 'not_run', error: { kind: 'cancelled' } });
     const second = call('get_quote', args);
     publish(file({}, { paused: true }));
-    expect(await second).toMatchObject({ error: { kind: 'cancelled' } });
+    expect(await second).toMatchObject({ error: { kind: 'turned_off' } });
   });
 
   it('says so on a page where the journey does not start', async () => {
@@ -376,5 +377,71 @@ describe('the user', () => {
       message: expect.stringContaining('at "pay"'),
     });
     expect(element('roadside').checked).toBe(false);
+  });
+});
+
+describe('perform, by id', () => {
+  it('does the same steps for a journey that no adapter offers, and tags its actions bot', async () => {
+    const { stephook, tools, log } = await setup(defineJourney({ ...journey, expose: [] }));
+    expect(tools.size).toBe(0);
+    expect(await stephook.journey('get-quote').perform(args)).toEqual({
+      status: 'completed',
+      goal: 'met',
+      results: { price: 89 },
+      report: { plan: 'standard' },
+    });
+    expect(log[0]).toBe('bot change zip');
+  });
+
+  it('tags a test as a test, and anything else as bot', async () => {
+    const { stephook, log } = await setup();
+    await stephook.journey('get-quote').perform(args, { channel: 'test' });
+    expect(log[0]).toBe('test change zip');
+    openSite(() => {});
+    log.length = 0;
+    void stephook.journey('get-quote').perform(args, { channel: 'webmcp' as never });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(log[0]).toBe('bot change zip');
+  });
+
+  it('says why when the journey is turned off, was removed, or init was never called', async () => {
+    const { stephook, publish, remove } = await setup();
+    publish(file({}, { paused: true }));
+    expect(await stephook.journey('get-quote').perform(args)).toMatchObject({
+      status: 'not_run',
+      error: { kind: 'turned_off' },
+    });
+    remove();
+    expect(await stephook.journey('get-quote').perform(args)).toMatchObject({
+      status: 'not_run',
+      error: { kind: 'not_registered' },
+    });
+    expect(element('zip').value).toBe('');
+
+    const idle = createStephook({
+      engine: { createMachine },
+      drivers: {},
+      createSettings: vi.fn(),
+    });
+    idle.register(journey);
+    expect(await idle.journey('get-quote').perform(args)).toMatchObject({
+      error: { kind: 'not_registered', message: expect.stringContaining('init') },
+    });
+  });
+
+  it('answers for a build that can not perform, and reports it', async () => {
+    const events: StephookEvent[] = [];
+    const bare = createStephook({
+      engine: { createMachine },
+      drivers: {},
+      createSettings: vi.fn(),
+    });
+    bare.on('sdk_error', (event) => events.push(event));
+    bare.init({ journeys: [journey] });
+    expect(await bare.journey('get-quote').perform(args)).toMatchObject({
+      status: 'failed',
+      error: { kind: 'unexpected' },
+    });
+    expect(events).toMatchObject([{ during: 'bot.perform' }]);
   });
 });

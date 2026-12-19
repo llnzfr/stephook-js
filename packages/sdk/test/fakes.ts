@@ -5,7 +5,14 @@ import {
   type Settings,
 } from '@stephook/protocol';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
-import type { AgentDriver, DriverContext, Observer, ObserverContext, Parts } from '../src/seams';
+import type {
+  AgentDriver,
+  DriverContext,
+  Observer,
+  ObserverContext,
+  Parts,
+  PerformRequest,
+} from '../src/seams';
 import type { SettingsClient } from '../src/settings';
 
 /** A settings file, with the journeys given. */
@@ -115,13 +122,21 @@ export function fakes(saved?: Settings) {
   const { observer, attached: observed } = fakeObserver(log);
   const { driver, attached: driven } = fakeDriver(log, names);
   const { client, publish } = fakeSettings(saved);
+  /** Each call that reached the code that performs, which here does nothing and never answers. */
+  const performed: PerformRequest[] = [];
   const parts: Parts = {
     engine,
     observer,
     drivers: { webmcp: () => Promise.resolve(driver) },
+    performer: async () => ({
+      perform: (request) => {
+        performed.push(request);
+        return new Promise(() => {});
+      },
+    }),
     createSettings: () => client,
   };
-  return { parts, log, names, runs, observed, driven, driver, observer, publish };
+  return { performed, parts, log, names, runs, observed, driven, driver, observer, publish };
 }
 
 /** A copy of `value` without the given fields. */

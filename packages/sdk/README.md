@@ -31,6 +31,8 @@ The observer follows each journey, whoever acts. The WebMCP driver offers it to 
   `publicKeys` if you sign them, and `debug`.
 - **`register(journey)`** adds a journey, before or after `init`, and returns a function that
   removes it. Ids are unique: the first journey with an id stays.
+- **`journey(id).perform(args, options)`** does a journey's steps on the page. It is what the WebMCP
+  adapter calls, and what a test can call. See [Performing a journey](#performing-a-journey).
 - **`on(type, handler)`** subscribes to one type of event, or to all of them with `event`, and
   returns a function that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
 - **Events** so far: `run_started`, `step` and `run_ended` (below), `sdk_error` when something goes wrong inside the SDK, and `settings_rejected`,
@@ -74,7 +76,7 @@ npm package.
   one that sends them events.
 - **A driver** is attached to the journeys whose `expose`, from settings or else the journey, lists
   it, and loads as its own chunk the first time one does. An exposed journey with no tool name or
-  description in either place gets no driver, and the shell reports an `sdk_error`. It gets a read-only view of the run and acts on the page, where the observer
+  description in either place gets no driver, and the shell reports an `sdk_error`. It passes each call to the code that performs, which gets a read-only view of the run and acts on the page, where the observer
   sees it.
 - **The resolver** is the only way to read a lever. The tool's name and description come from the
   visit's variant, then settings, then the journey's `tool`. Whether a confirmation is required comes from settings, then the
@@ -146,12 +148,17 @@ A shorter step `timeout` shortens the 10 seconds. The timeout of a `fill`, `choo
 only while the page isn't ready for it, so a person can take their time. After 5 minutes with no
 input the run is `abandoned`.
 
-| Event          | Fields                                                                                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run_started`  | `runId`, `journeyVersion`                                                                                                                                  |
-| `step`         | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), `trusted` (the browser's `isTrusted`) and, when a driver acted, `actor` |
-| `run_ended`    | those two, `path` and `goal`, and where they apply `step`, `errorKind` and `marker`                                                                        |
-| `marker_error` | those two when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`      |
+| Event          | Fields                                                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_started`  | `runId`, `journeyVersion`, `channel`                                                                                                                        |
+| `step`         | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), and when someone acted `trusted` (the browser's `isTrusted`) and `actor` |
+| `run_ended`    | those three, `path` and `goal`, and where they apply `step`, `errorKind` and `marker`                                                                       |
+| `marker_error` | those three when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`     |
+
+`channel` says what drove the run: `page` when nobody performed it, `webmcp`, `url` (links, not
+built yet), `bot` or `test`. A run that a call joins takes that call's channel from there on.
+`actor` says who did one step: the channel that performed it, or `page` for input on the page
+itself, such as the user's answer at a `confirm`.
 
 No event holds a value, a response body or the site's message.
 
@@ -186,7 +193,7 @@ tool. It is its own chunk, loaded when a journey exposes it.
   | `waiting_for_person`    | The run is at a `confirm`. The tool never touches that control. A call after the person has answered goes on.           |
   | `failed`                | `error.kind` is `not_found`, `not_operable`, `timeout` or `unexpected`, with the step.                                  |
   | `declined`, `abandoned` | The person said no at a `confirm`, or the visit ended first.                                                            |
-  | `not_run`               | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy` or `cancelled`.                 |
+  | `not_run`               | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy`, `cancelled` or `turned_off`.   |
 
 - **Events**: `tool_registered` says whether the browser's own WebMCP answers (`native`) or the
   `polyfill`; `tool_unavailable` has a `reason`; `tool_call` has the `status`, the `goal` once the run is over, and the
@@ -200,6 +207,33 @@ To try it in Chrome, turn on `chrome://flags/#enable-webmcp-testing`, or start C
 
 `src/drivers/connection.ts` is the seam for another protocol: `webmcp/connection.ts` is the only file
 that names WebMCP's API.
+
+## Performing a journey
+
+`src/perform` does a journey's steps on the real page: it fills and clicks the marked elements, and
+the observer follows as it follows anyone. Every way in calls it: the WebMCP adapter today, the link
+adapter next. It is a chunk of its own, loaded the first time a journey is performed, and it names
+no protocol.
+
+`stephook.journey(id).perform(args, options)` calls it by the journey's id. Use it in tests:
+
+```ts
+const result = await stephook
+  .journey('book-visit')
+  .perform({ day: '2027-03-01', service: 'cut' }, { channel: 'test' });
+// { status: 'completed', goal: 'met', results: { reference: 'R-204' } }
+```
+
+- `args` are checked against the `fill` and `choose` schemas first. A wrong one answers `not_run`
+  and touches nothing.
+- At a `confirm` it waits until the user answers on the site's own control. It never operates that
+  control, and nothing skips it. The WebMCP tool answers `waiting_for_person` there instead.
+- It resolves with `status` (the run's path, `rejected` or `not_run`), `goal`, `results`, `report`
+  and `error`, and never rejects. After `rejected`, a call with a corrected value goes on.
+- `options.signal` stops the call and leaves the run. `options.channel` is `bot` (the default) or
+  `test`.
+- A journey that is not registered answers `not_run` with `not_registered`, and one that settings
+  turn off with `turned_off`.
 
 ## The statechart interpreter
 
@@ -217,8 +251,8 @@ state and the four final paths. There are no parallel or history states and no d
 - **Events.** `done` (at a `read`, with the element's text as `value` when an agent will get it),
   `error` with a step error kind, `approve` and `decline` at a `confirm`, `seen` with the visible
   markers at a `branch`, then `goal.met`, `goal.failed` and `abandon` at any step. An event naming a
-  step the run is not at is ignored. A step event carries `actor: 'webmcp'` when that driver
-  performed the action, and no actor otherwise.
+  step the run is not at is ignored. A step event carries the channel as `actor`, such as `webmcp`, when a
+  call performed the action, and no actor otherwise.
 - **Steps that may be skipped.** A state marked `optional`, or `required: false`, still waits for
   its event. The observer sends `done` (or `approve`) once it sees the step was passed over.
 - **Errors.** `rejected` keeps the run at its step with the site's message in `context.rejected`,

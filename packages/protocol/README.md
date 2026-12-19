@@ -160,6 +160,9 @@ the goal was met by another route, or every step was done and the goal still was
 | `path` | `completed`, `declined`, `abandoned`, `failed` | How the journey went (`runPaths`).     |
 | `goal` | `met`, `not_met`, `unknown`                    | Whether its goal was met (`runGoals`). |
 
+A run's events also carry its channel, which says what drove it: `page` when nobody performed the
+journey, `webmcp`, `url`, `bot` or `test` (`runChannels`). The channel is never part of a journey.
+
 - `completed` means every required step on the branch taken was finished, each `confirm` included.
   `declined` is a no at a `confirm`, `abandoned` a visit that ended first, `failed` a step error.
 - `not_met` means the goal was checked and failed, such as by a response with an error status.

@@ -1,4 +1,4 @@
-import type { Adapter } from './journey';
+import type { RunChannel } from './machine';
 
 /** A journey's `id`: kebab-case, 2 to 63 characters, starting with a letter. Unique per site. */
 export const journeyIdPattern = /^[a-z][a-z0-9-]{1,62}$/;
@@ -35,8 +35,10 @@ export interface JourneyEventIdentity {
   runId: string;
   /** The current step: its `id`, or its marker or key. See `stepId`. */
   step: string;
-  /** The adapter that acted. Absent when the observer saw input that no adapter made. */
-  actor?: Adapter;
+  /** What drove the run. */
+  channel: RunChannel;
+  /** Who did the step: the channel that performed it, or `page` for input on the page itself. */
+  actor?: RunChannel;
   /** The experiment variant, or where the text came from: `settings` or `default`. */
   variant: string;
   /** `null` when running on the defaults in code. */

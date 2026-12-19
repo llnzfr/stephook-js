@@ -5,6 +5,9 @@
 ```ts
 
 import { Journey } from '@stephook/protocol';
+import { RunGoal } from '@stephook/protocol';
+import { RunPath } from '@stephook/protocol';
+import { StepErrorKind } from '@stephook/protocol';
 
 // @public (undocumented)
 export type EventHandler = (event: StephookEvent) => void;
@@ -19,6 +22,52 @@ export interface InitOptions {
     settingsUrl?: string;
     siteKey?: string;
 }
+
+// @public
+export interface JourneyHandle {
+    // (undocumented)
+    readonly id: string;
+    perform(args?: Record<string, unknown>, options?: PerformOptions): Promise<PerformResult>;
+}
+
+// @public (undocumented)
+export interface PerformError {
+    argument?: string;
+    // (undocumented)
+    kind: PerformErrorKind;
+    message: string;
+    step?: string;
+}
+
+// Warning: (ae-forgotten-export) The symbol "performErrorKinds" needs to be exported by the entry point browser.d.ts
+//
+// @public (undocumented)
+export type PerformErrorKind = StepErrorKind | (typeof performErrorKinds)[number];
+
+// @public (undocumented)
+export interface PerformOptions {
+    channel?: 'bot' | 'test';
+    signal?: AbortSignal;
+}
+
+// @public
+export interface PerformResult {
+    // (undocumented)
+    error?: PerformError;
+    fields?: {
+        argument: string;
+        message: string;
+    }[];
+    goal?: RunGoal;
+    message?: string;
+    report?: Record<string, unknown>;
+    results?: Record<string, unknown>;
+    // (undocumented)
+    status: PerformStatus;
+}
+
+// @public
+export type PerformStatus = RunPath | 'rejected' | 'not_run';
 
 // @public
 export type RejectReason = 'bad_shape' |
@@ -58,6 +107,7 @@ export interface SettingsRejectedEvent extends StephookEvent {
 // @public (undocumented)
 export interface Stephook {
     init(options?: InitOptions): void;
+    journey(id: string): JourneyHandle;
     on(type: 'sdk_error', handler: (event: SdkErrorEvent) => void): () => void;
     // (undocumented)
     on(type: 'settings_rejected', handler: (event: SettingsRejectedEvent) => void): () => void;

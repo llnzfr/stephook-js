@@ -1,43 +1,23 @@
 /** Offers journeys to agents over one connection, as one tool each, and answers their calls. */
-import { collectArgs, compileJourney, type Adapter } from '@stephook/protocol';
+import type { Adapter } from '@stephook/protocol';
 import type { AgentDriver } from '../seams';
-import { defaultLimits, notRun, performCall, type Limits, type Memory } from './call';
 import type { AgentConnection } from './connection';
-import { describeTool, type CallResult } from './tool';
+import { describeTool } from './tool';
 
-export function createDriver(
-  name: Adapter,
-  connection: AgentConnection,
-  limits: Limits = defaultLimits,
-): AgentDriver {
+export function createDriver(name: Adapter, connection: AgentConnection): AgentDriver {
   const detachers = new Map<string, () => void>();
 
   const driver: AgentDriver = {
     name,
     attach(journey, context) {
       driver.detach(journey.id);
-      const machine = compileJourney(journey);
-      const schema = collectArgs(journey);
-      const memory: Memory = { values: {} };
       const detached = new AbortController();
       const { toolName } = context;
-      let isBusy = false;
 
       const handle = async (input: unknown, cancelled: AbortSignal) => {
-        if (detached.signal.aborted) return notRun('cancelled', 'This task is turned off.');
-        if (isBusy) return notRun('busy', 'This task is already running. Wait for that call.');
-        isBusy = true;
         const from = Date.now();
-        const signal = AbortSignal.any([cancelled, detached.signal]);
-        const call = { journey, machine, schema, context, memory, signal, limits };
-        const result = await performCall(call, input).catch((error: unknown): CallResult => {
-          context.emit({ type: 'sdk_error', during: `${name}.call`, error });
-          return {
-            status: 'failed',
-            error: { kind: 'unexpected', message: 'This task broke on the page.' },
-          };
-        });
-        isBusy = false;
+        // The steps are done by the same code whoever asks: the adapter only passes the call on.
+        const result = await context.perform(input, AbortSignal.any([cancelled, detached.signal]));
         // Never the message: it can be the site's own, with what the person typed in it.
         const { kind, step } = result.error ?? {};
         context.emit({

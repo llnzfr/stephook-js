@@ -1,6 +1,6 @@
 /** Checks a call's arguments before anything on the page is touched. The site checks them again. */
 import type { ArgsSchema, JsonSchema } from '@stephook/protocol';
-import type { CallError } from './tool';
+import type { CallError } from './result';
 
 const wrong = (argument: string, message: string): CallError => ({
   kind: 'invalid_arguments',

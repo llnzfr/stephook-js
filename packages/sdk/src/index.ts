@@ -5,4 +5,10 @@
 export type * from '@stephook/protocol';
 export type { EventHandler, SdkErrorEvent, SettingsRejectedEvent, StephookEvent } from './events';
 export type { RejectReason, SettingsPublicKey } from './settings';
-export type { InitOptions, Stephook } from './shell';
+export type {
+  PerformError,
+  PerformErrorKind,
+  PerformResult,
+  PerformStatus,
+} from './perform/result';
+export type { InitOptions, JourneyHandle, PerformOptions, Stephook } from './shell';
