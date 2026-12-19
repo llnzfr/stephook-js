@@ -10,7 +10,7 @@ const integrity = `sha384-${createHash('sha384').update(code).digest('base64')}`
 const CDN = 'https://cdn.jsdelivr.net/npm/@stephook/sdk@0.0.0/dist/browser.global.js';
 
 const page = (tagIntegrity: string) => `<!doctype html>
-<form data-agent="form"><button type="button" data-agent="go">Go</button></form>
+<form data-stephook-key="form"><button type="button" data-stephook-key="go">Go</button></form>
 <script src="${CDN}" integrity="${tagIntegrity}" crossorigin="anonymous" data-site-key="sk_test"></script>
 <script>
   window.events = [];
@@ -24,7 +24,7 @@ const page = (tagIntegrity: string) => `<!doctype html>
       steps: [{ click: 'go' }],
     });
     document.querySelector('button').onclick = () =>
-      document.body.insertAdjacentHTML('beforeend', '<p data-agent="done">Done</p>');
+      document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="done">Done</p>');
   }
 </script>`;
 

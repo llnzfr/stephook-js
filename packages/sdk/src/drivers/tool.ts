@@ -3,6 +3,7 @@ import {
   collectArgs,
   collectResults,
   stepErrorKinds,
+  stepId,
   walkSteps,
   type JourneyData,
   type JsonSchema,
@@ -124,8 +125,7 @@ export function describeTool(journey: JourneyData, context: DriverContext): Agen
       required: ['status'],
     },
     consequential: steps.some(
-      (step) =>
-        step.confirm !== undefined && context.confirmRequired(step.id ?? step.confirm).value,
+      (step) => step.confirm !== undefined && context.confirmRequired(stepId(step)).value,
     ),
     untrustedContent: true,
   };

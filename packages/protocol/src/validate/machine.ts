@@ -2,11 +2,12 @@ import { z } from 'zod';
 import { confirmLevels, stepKinds, type StepKind } from '../journey';
 import { MACHINE_FORMAT, outcomes, type StepErrorKind } from '../machine';
 import { journeyIdPattern } from '../identity';
-import { argument, NAME, registry, toPublished } from './schema';
+import { argument, KEY, markerValue, registry, toPublished } from './schema';
 
 export const MACHINE_SCHEMA_ID = 'https://stephook.com/schemas/machine/v0.json';
 
-const marker = z.string().regex(NAME);
+const marker = z.string().regex(KEY);
+const value = markerValue.optional();
 /** A state's name: a step id, a waiting state or an outcome. */
 const target = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 registry.add(target, { id: 'stateName', description: 'The name of a state in `states`.' });
@@ -35,13 +36,14 @@ const done = z.strictObject({ done: target });
 
 /** One strict object per step kind, so a state has exactly its kind's fields. */
 const stepStates = {
-  fill: z.strictObject({ kind: z.literal('fill'), marker, optional, on: done, ...base }),
-  choose: z.strictObject({ kind: z.literal('choose'), marker, optional, on: done, ...base }),
-  click: z.strictObject({ kind: z.literal('click'), marker, on: done, ...base }),
-  waitFor: z.strictObject({ kind: z.literal('waitFor'), marker, on: done, ...base }),
+  fill: z.strictObject({ kind: z.literal('fill'), marker, value, optional, on: done, ...base }),
+  choose: z.strictObject({ kind: z.literal('choose'), marker, value, optional, on: done, ...base }),
+  click: z.strictObject({ kind: z.literal('click'), marker, value, on: done, ...base }),
+  waitFor: z.strictObject({ kind: z.literal('waitFor'), marker, value, on: done, ...base }),
   confirm: z.strictObject({
     kind: z.literal('confirm'),
     marker,
+    value,
     required: z.literal(false).optional(),
     level: z.enum(confirmLevels),
     on: z.strictObject({ approve: target, decline: target }),
@@ -55,6 +57,7 @@ const stepStates = {
   read: z.strictObject({
     kind: z.literal('read'),
     marker,
+    value,
     optional,
     schema: argument.optional(),
     on: done,

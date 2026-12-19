@@ -1,39 +1,45 @@
 /** What the observer reads from the page. Nothing here writes to it. */
+import type { StepKind } from '@stephook/protocol';
+import { allMarked, markedAround, markerProblem, type Mark, type MarkerProblem } from '../markers';
 
 const NATIVE = 'input, select, textarea';
 const PICKS = '[role=option], [role=radio], [role=menuitemradio]';
 
-export const withMarker = (marker: string) => `[data-agent=${JSON.stringify(marker)}]`;
-
 /** Whether an event's target is the marked element, or inside it. */
-export const within = (target: Element, marker: string) =>
-  target.closest(withMarker(marker)) !== null;
+export const within = (target: Element, mark: Mark) => markedAround(target, mark) !== null;
 
 /** Whether a person can see the element. One that is only scrolled out of view counts. */
 export const isVisible = (element: Element) =>
   element.checkVisibility?.({ visibilityProperty: true, contentVisibilityAuto: false }) ??
   element.getClientRects().length > 0;
 
-/** The element with a marker: the first visible one, or else the first. */
-export function find(marker: string): Element | undefined {
-  const all = [...document.querySelectorAll(withMarker(marker))];
+/** The element with a mark: the first visible one, or else the first. */
+export function find(mark: Mark): Element | undefined {
+  const all = allMarked(mark);
   return all.find(isVisible) ?? all[0];
 }
 
-/**
- * Whether two separate elements a person can see have the marker. One may be a copy, such as in a
- * review that a visitor wrote. One inside the other is the same control.
- */
-export function isAmbiguous(marker: string): boolean {
-  const [first, ...others] = [...document.querySelectorAll(withMarker(marker))].filter((each) =>
-    // Many sites hide a checkbox and style its label.
+/** The marked elements a person can see. Many sites hide a checkbox and style its label. */
+const shown = (mark: Mark) =>
+  allMarked(mark).filter((each) =>
     [each, ...((each as HTMLInputElement).labels ?? [])].some(isVisible),
   );
+
+/**
+ * Whether two separate elements a person can see have the mark. One may be a copy, such as in a
+ * review that a visitor wrote. One inside the other is the same control.
+ */
+export function isAmbiguous(mark: Mark): boolean {
+  const [first, ...others] = shown(mark);
   return others.some((other) => !first!.contains(other));
 }
 
-export function isMarkerVisible(marker: string): boolean {
-  const element = find(marker);
+/** What is wrong with how a step's element is marked: missing, the wrong kind, or repeated. */
+export const problemWith = (kind: StepKind, mark: Mark): MarkerProblem | undefined =>
+  markerProblem(kind, allMarked(mark), shown(mark), isAmbiguous(mark));
+
+export function isMarkerVisible(mark: Mark): boolean {
+  const element = find(mark);
   return element !== undefined && isVisible(element);
 }
 
@@ -74,7 +80,11 @@ export function isUsable(element: Element): boolean {
 }
 
 /** Whether a field has an answer, given or preset. An unticked checkbox is an answer. */
-export function hasValue(element: Element): boolean {
+export function hasValue(element: Element, mark?: Mark): boolean {
+  // Radio buttons that share a key are one field: any of them may hold the answer.
+  if (mark && element.matches('[type=radio]')) {
+    return allMarked(mark).some((each) => each.matches(':checked'));
+  }
   const control = controlOf(element);
   if (control?.matches('[type=radio]'))
     return element.querySelector(':checked') !== null || control.matches(':checked');

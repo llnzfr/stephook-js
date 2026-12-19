@@ -3,13 +3,22 @@
  * ever uses a control that a person could use at that moment, and never changes anything else.
  */
 
-/** Why an element can't be used now. */
-export type Obstacle = { kind: 'not_found' | 'not_operable'; message: string };
+import type { StepKind } from '@stephook/protocol';
+import {
+  allMarked,
+  describeMark,
+  explainProblem,
+  markerProblem,
+  type Mark,
+  type MarkerProblem,
+} from '../markers';
 
-const elements = (marker: string) =>
-  [...document.querySelectorAll<HTMLElement>('[data-agent]')].filter(
-    (element) => element.dataset.agent === marker,
-  );
+/** Why an element can't be used now. `marking` when the page's markers are what is wrong. */
+export type Obstacle = {
+  kind: 'not_found' | 'not_operable';
+  message: string;
+  marking?: MarkerProblem;
+};
 
 function isVisible(element: Element): boolean {
   if (typeof element.checkVisibility !== 'function') return element.isConnected;
@@ -17,23 +26,12 @@ function isVisible(element: Element): boolean {
 }
 
 /** The marked element, the visible one first: a page that is changing can hold two. */
-export function find(marker: string): HTMLElement | undefined {
-  const found = elements(marker);
+export function find(mark: Mark): HTMLElement | undefined {
+  const found = allMarked(mark);
   return found.find(isVisible) ?? found[0];
 }
 
-/**
- * Whether two separate elements a person can see have the marker. One may be a copy, such as in a
- * review that a visitor wrote, so neither is safe to use. One inside the other is the same control.
- */
-function isAmbiguous(marker: string): boolean {
-  const [first, ...others] = elements(marker).filter((each) =>
-    [each, ...labelsOf(each)].some(isVisible),
-  );
-  return others.some((other) => !first!.contains(other));
-}
-
-export const isShown = (marker: string) => elements(marker).some(isVisible);
+export const isShown = (mark: Mark) => allMarked(mark).some(isVisible);
 
 const isDisabled = (element: Element) =>
   element.matches(':disabled') ||
@@ -65,20 +63,28 @@ function isCovered(element: Element): boolean {
   return at !== null && at !== undefined && !reaches(at);
 }
 
-/** What stops a person from using the element now, or nothing. */
-export function obstacle(marker: string): Obstacle | undefined {
-  const element = find(marker);
-  const named = `The element marked "${marker}"`;
-  if (element === undefined) {
-    return { kind: 'not_found', message: `${named} is not on the page.` };
-  }
-  const wrong = (why: string): Obstacle => ({ kind: 'not_operable', message: `${named} ${why}.` });
-  if (isAmbiguous(marker)) {
+/**
+ * What stops a person from using the element now, or nothing. An element of the wrong kind for the
+ * step, or one of two a person can see with the mark, is not used: one may be a copy, such as in
+ * a review that a visitor wrote. One inside the other is the same control.
+ */
+export function obstacle(mark: Mark, kind: StepKind): Obstacle | undefined {
+  const all = allMarked(mark);
+  const seen = all.filter((each) => [each, ...labelsOf(each)].some(isVisible));
+  const separate = seen.slice(1).some((other) => !seen[0]!.contains(other));
+  const marking = markerProblem(kind, all, seen, separate);
+  if (marking) {
     return {
-      kind: 'not_operable',
-      message: `More than one element on the page is marked "${marker}", so none was used.`,
+      kind: marking.problem === 'missing' ? 'not_found' : 'not_operable',
+      message: explainProblem(marking, kind, mark),
+      marking,
     };
   }
+  const element = find(mark)!;
+  const wrong = (why: string): Obstacle => ({
+    kind: 'not_operable',
+    message: `The element with ${describeMark(mark)} ${why}.`,
+  });
   const shown = [element, ...labelsOf(element)].find(isVisible);
   if (shown === undefined) return wrong('is hidden');
   if (isDisabled(element)) return wrong('is disabled');
@@ -130,6 +136,25 @@ export function fill(element: HTMLElement, value: unknown): void {
     return;
   }
   if (element instanceof HTMLSelectElement) return choose(element, value);
+  if (
+    element.isContentEditable ||
+    element.matches('[contenteditable]:not([contenteditable=false])')
+  ) {
+    element.focus({ preventScroll: true });
+    element.textContent = String(value);
+    element.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        composed: true,
+        inputType: 'insertText',
+        data: String(value),
+      }),
+    );
+    element.blur();
+    // An editable element fires no `change`, and one that never had the focus no `focusout`.
+    element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+    return;
+  }
   if (!isText(element)) throw new NotAControl('is not a field that takes a value');
 
   const wanted = String(value);
@@ -166,7 +191,7 @@ interface Choice {
   pick(): void;
 }
 
-function choices(element: HTMLElement): Choice[] {
+function choices(element: HTMLElement, group: HTMLElement[] = [element]): Choice[] {
   if (element instanceof HTMLSelectElement) {
     return [...element.options].map((option) => ({
       value: option.value,
@@ -182,9 +207,11 @@ function choices(element: HTMLElement): Choice[] {
       },
     }));
   }
-  const options = 'input[type="radio"], [role="radio"], [role="option"]';
-  const marked = element.matches(options) ? [element] : [];
-  return [...marked, ...element.querySelectorAll<HTMLElement>(options)].map((option) => {
+  const options = 'input[type="radio"], input[type="checkbox"], [role="radio"], [role="option"]';
+  // Radio buttons or checkboxes that share a key are one control.
+  const marked = element.matches(options) ? group : [];
+  const all = new Set([...marked, ...element.querySelectorAll<HTMLElement>(options)]);
+  return [...all].map((option) => {
     const label = labelsOf(option)[0] as HTMLElement | undefined;
     const isInput = option instanceof HTMLInputElement;
     return {
@@ -199,9 +226,12 @@ function choices(element: HTMLElement): Choice[] {
   });
 }
 
-/** Picks from a select, a radio group or a list of options, by value or by the words it shows. */
-export function choose(element: HTMLElement, value: unknown): void {
-  const all = choices(element);
+/**
+ * Picks from a select, a radio group or a list of options, by value or by the words it shows.
+ * `group` is every element that shares the mark.
+ */
+export function choose(element: HTMLElement, value: unknown, group?: HTMLElement[]): void {
+  const all = choices(element, group);
   if (all.length === 0 && !(element instanceof HTMLSelectElement)) {
     throw new NotAControl('has no options to choose from');
   }
@@ -218,30 +248,35 @@ export function choose(element: HTMLElement, value: unknown): void {
       `The page doesn't offer "${wanted}".${list.length > 0 ? ` It offers: ${list.slice(0, 50).join(', ')}.` : ''}`,
     );
   }
-  if (choice.isChosen) changed(element instanceof HTMLSelectElement ? element : chosenIn(element));
-  else choice.pick();
+  if (choice.isChosen) {
+    changed(element instanceof HTMLSelectElement ? element : chosenIn(element, group));
+  } else choice.pick();
 }
 
-const chosenIn = (group: HTMLElement) =>
-  group.querySelector<HTMLElement>(
-    'input[type="radio"]:checked, [aria-checked="true"], [aria-selected="true"]',
-  ) ?? group;
+const CHOSEN = 'input:checked, [aria-checked="true"], [aria-selected="true"]';
+
+const chosenIn = (element: HTMLElement, group: HTMLElement[] = []) =>
+  group.find((each) => each.matches(CHOSEN)) ??
+  element.querySelector<HTMLElement>(CHOSEN) ??
+  element;
 
 /** Whether the control already has this value. */
-export function holds(element: HTMLElement, value: unknown): boolean {
+export function holds(element: HTMLElement, value: unknown, group?: HTMLElement[]): boolean {
   const wanted = squash(String(value));
   if (element instanceof HTMLInputElement && element.type === 'checkbox') {
     return element.checked === (wanted === 'true');
   }
   if (isText(element)) return squash(element.value) === wanted;
-  return choices(element).some(
+  if (group === undefined && element.isContentEditable)
+    return squash(element.textContent) === wanted;
+  return choices(element, group).some(
     (each) => each.isChosen && (each.value === wanted || same(each.label, wanted)),
   );
 }
 
 /** The site's message on a field it marks as invalid (WCAG 3.3.1), or nothing if it is not. */
-export function complaint(marker: string): string | undefined {
-  const element = find(marker);
+export function complaint(mark: Mark): string | undefined {
+  const element = find(mark);
   const invalid = element?.matches('[aria-invalid]:not([aria-invalid="false"])')
     ? element
     : element?.querySelector('[aria-invalid]:not([aria-invalid="false"])');
