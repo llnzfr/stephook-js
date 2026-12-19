@@ -34,6 +34,6 @@ export default defineConfig([
       '@w3c/webmcp-polyfill/auto': stub('polyfill.ts'),
       '@stephook/protocol/validate': stub('validate.ts'),
     },
-    outputOptions: { codeSplitting: false, entryFileNames: '[name].global.js' },
+    outputOptions: { codeSplitting: false, entryFileNames: '[name].global.js', comments: false },
   },
 ]);

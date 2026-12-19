@@ -93,15 +93,9 @@ const isField = ({ kind }: StepState) => kind === 'fill' || kind === 'choose';
 const isPassive = ({ kind }: StepState) =>
   kind === 'waitFor' || kind === 'read' || kind === 'branch';
 
-/** `randomUUID` is only there on a secure page. */
+/** `randomUUID` is only there on a secure page. Elsewhere any random id will do. */
 const uuid = () =>
-  crypto.randomUUID?.() ??
-  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (digit) =>
-    (
-      Number(digit) ^
-      (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(digit) / 4)))
-    ).toString(16),
-  );
+  crypto.randomUUID?.() ?? String(crypto.getRandomValues(new Uint32Array(4))).replaceAll(',', '-');
 
 export function observeJourney(
   journey: JourneyData,

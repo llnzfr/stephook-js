@@ -9,7 +9,22 @@
  *
  * `window.stephook` is the same object `@stephook/sdk/browser` exports.
  */
-import { stephook } from '../browser';
+import { driver } from '../drivers/webmcp';
+import { engine } from '../engine';
+import { createObserver } from '../observer';
+import { performer } from '../perform';
+import { createSettingsClient } from '../settings';
+import { createStephook } from '../shell';
+
+// The same parts as `../browser`, imported outright: one file has nothing to load later.
+const stephook = createStephook({
+  engine,
+  observer: createObserver(),
+  createSettings: createSettingsClient,
+  drivers: { webmcp: () => Promise.resolve(driver) },
+  performer: () => Promise.resolve(performer),
+  hasPage: () => true,
+});
 
 const tag = document.currentScript;
 const siteKey = tag instanceof HTMLScriptElement ? tag.dataset.siteKey : undefined;
