@@ -6,25 +6,31 @@ and never says whether that user is a person or an agent.
 
 Pre-release: the format is `v0` and will change.
 
-```ts
-import { defineJourney } from '@stephook/protocol';
+A journey is data. Product teams write it in the StepHook dashboard; nothing in a customer's
+repository defines one (ADR-051). This is one as the site bundle holds it:
 
-export default defineJourney({
-  id: 'get-quote',
-  intent: 'check.quote',
-  tool: { name: 'get_quote', description: 'Get a car insurance quote' },
-  expose: ['webmcp'],
-  goal: {
-    start: { marker: 'quote-form' },
-    done: { response: { url: '/api/quotes', method: 'POST', status: 201 } },
+```json
+{
+  "id": "get-quote",
+  "intent": "check.quote",
+  "tool": { "name": "get_quote", "description": "Get a car insurance quote" },
+  "expose": ["webmcp"],
+  "goal": {
+    "start": { "marker": "quote-form" },
+    "done": { "response": { "url": "/api/quotes", "method": "POST", "status": 201 } }
   },
-  steps: [
-    { fill: 'zip-code', schema: { type: 'string', pattern: '^\\d{5}$' } },
-    { click: 'continue' },
-    { confirm: 'share-details' },
-  ],
-});
+  "steps": [
+    { "fill": "zip-code", "schema": { "type": "string", "pattern": "^\\d{5}$" } },
+    { "click": "continue" },
+    { "confirm": "share-details" }
+  ]
+}
 ```
+
+`validateJourney` (see [Entry points](#entry-points)) checks a journey like this one. `defineJourney`
+gives the same shape types, for this package's own tests and for tooling. A site's own code does not
+call it, and does not call `perform`: the SDK opens a journey from its registered link, or the WebMCP
+adapter calls it.
 
 ## Steps
 
@@ -336,7 +342,7 @@ declare module '@stephook/protocol' {
 
 ## Entry points
 
-- `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
+- `@stephook/protocol`: the types, `defineJourney` (for tests and tooling), `toJourneyData`, `collectArgs`, `collectResults`,
   `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
 - `@stephook/protocol/validate`: `validateJourney`, `validateBundle`, `validateEvent`,
   `validateEventBatch` and the Zod schemas, for tools and tests.

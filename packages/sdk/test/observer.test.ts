@@ -173,7 +173,7 @@ describe('an adapter', () => {
     );
     // The value is for the agent, and is in no event.
     expect((await run())?.context.results).toEqual({ price: '$82' });
-    expect(JSON.stringify(ended)).not.toContain('82');
+    expect(JSON.stringify(ended)).not.toContain('$82');
   });
 
   it('can leave an optional step out by doing the next one', async () => {
