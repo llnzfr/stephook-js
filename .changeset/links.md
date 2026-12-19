@@ -26,3 +26,5 @@ in, as far as the first confirmation.
   both whatever it says.
 - The code that acts on a link is a chunk of its own, loaded only where a journey is offered by
   link.
+- The script tag is one file with every part in it, so it now has a size limit of its own, 25 kB
+  gzipped. What the npm build loads on every page keeps its limit of 20 kB.
