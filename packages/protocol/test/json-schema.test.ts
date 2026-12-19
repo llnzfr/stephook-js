@@ -9,7 +9,7 @@ import {
   machineSchema,
   SCHEMA_ID,
 } from '../src/validate';
-import { demos, invalid } from './fixtures';
+import { demos, invalid, omit } from './fixtures';
 
 const published = (file: string) =>
   JSON.parse(readFileSync(new URL(`../schema/${file}`, import.meta.url), 'utf8'));
@@ -28,8 +28,9 @@ describe('journey.v0.json', () => {
     expect(validate.errors).toBeNull();
   });
 
-  // Duplicate ids, "only confirm" and a step after takeOver are beyond JSON Schema.
+  // Duplicate ids and "only confirm" are beyond JSON Schema.
   it.each([
+    'take-over-step',
     'unknown-kind',
     'mixed-kinds',
     'run-step',
@@ -38,6 +39,13 @@ describe('journey.v0.json', () => {
     'selector-marker',
   ])('rejects %s', (name) => {
     expect(validate(invalid(name))).toBe(false);
+  });
+
+  it('needs a tool when a driver exposes the journey, and only then', () => {
+    const observed = omit(toJourneyData(demos[0]!), 'tool');
+    expect(validate(observed)).toBe(true);
+    expect(validate({ ...observed, expose: [] })).toBe(true);
+    expect(validate({ ...observed, expose: ['webmcp'] })).toBe(false);
   });
 });
 
@@ -57,9 +65,9 @@ describe('machine.v0.json', () => {
       { choose: 'b', schema: { type: 'string' } },
       { click: 'c' },
       { waitFor: 'd' },
-      { confirm: 'e', text: 'Approve.', level: 'out-of-band', required: false },
+      { confirm: 'e', level: 'out-of-band', required: false },
       { read: 'f', optional: true },
-      { branch: [{ when: { marker: 'g' }, steps: [{ takeOver: 'h', text: 'Pay.' }] }] },
+      { branch: [{ when: { marker: 'g' }, steps: [{ confirm: 'h' }] }] },
     ],
   });
 

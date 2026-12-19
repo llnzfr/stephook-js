@@ -144,11 +144,10 @@ class Performance {
       const step = this.#nextToDo(current, args);
       const state = machine.states[step] as MachineState;
       const kind = state.type === 'step' ? state.kind : undefined;
-      if (kind === 'takeOver') return this.#handedOver(step);
       if (kind === 'confirm') {
         return this.#result({
           status: 'waiting_for_person',
-          message: `${this.#text(step)} Only the person can do this, on the page. Once they have, call ${context.toolName} again with the same arguments.`,
+          message: `The page asks the user to confirm, at "${step}". Only they can do this, on the page. Once they have, call ${context.toolName} again with the same arguments.`,
         });
       }
 
@@ -293,11 +292,6 @@ class Performance {
     return undefined;
   }
 
-  #text(step: string): string {
-    const { context, journey } = this.call;
-    return context.resolve(`${journey.id}.${step}.text`).value ?? '';
-  }
-
   /** Adds what the run has read so far. */
   #result(result: CallResult): CallResult {
     const { results = {}, report } = this.call.memory.run?.snapshot().context ?? {};
@@ -318,7 +312,7 @@ class Performance {
   #handedOver(step: string): CallResult {
     return this.#result({
       status: 'handed_over',
-      message: `${this.#text(step)} The person finishes this on the page.`,
+      message: `The user finishes this on the page, from "${step}".`,
     });
   }
 

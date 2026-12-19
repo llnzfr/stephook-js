@@ -24,12 +24,13 @@ export const file = (
 export const quote = defineJourney({
   id: 'get-quote',
   intent: 'check.quote',
-  description: 'Get a quote',
+  tool: { name: 'get_quote', description: 'Get a quote' },
+  expose: ['webmcp'],
   goal: { start: { marker: 'form' }, done: { marker: 'price' } },
   steps: [
     { fill: 'zip', schema: { type: 'string', description: 'ZIP code' } },
-    { confirm: 'share', text: 'Ask the person to confirm.' },
-    { confirm: 'remind', text: 'Ask about a reminder.', required: false },
+    { confirm: 'share' },
+    { confirm: 'remind', required: false },
   ],
 });
 
@@ -121,4 +122,11 @@ export function fakes(saved?: Settings) {
     createSettings: () => client,
   };
   return { parts, log, names, runs, observed, driven, driver, observer, publish };
+}
+
+/** A copy of `value` without the given fields. */
+export function omit<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
+  const copy = { ...value };
+  for (const key of keys) delete copy[key];
+  return copy;
 }

@@ -2,5 +2,6 @@
 '@stephook/sdk': minor
 ---
 
-A journey's own `toolName` names its tool, after settings and before the name made from its id. In
-debug mode the SDK logs a warning for a journey without one.
+A journey is offered to agents only when its `expose`, or settings, list a driver. Its tool's name
+and description come from settings, then from the journey's `tool`. An exposed journey with neither
+is observed but not offered, and the SDK reports an `sdk_error`.

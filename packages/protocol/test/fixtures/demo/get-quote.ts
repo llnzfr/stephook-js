@@ -1,4 +1,4 @@
-/** The demo car insurer's quote: five pages, ending in a price or a handover. */
+/** The demo car insurer's quote: five pages, ending in a price or the site's error. */
 import { defineJourney } from '../../../src';
 
 const text = (description: string, values?: string[]) => ({
@@ -10,7 +10,7 @@ const text = (description: string, values?: string[]) => ({
 export default defineJourney({
   id: 'get-quote',
   intent: 'check.quote',
-  description: 'Get a car insurance quote',
+  tool: { name: 'get_quote', description: 'Get a car insurance quote' },
   goal: {
     start: { marker: 'quote-start-form' },
     done: {
@@ -75,8 +75,8 @@ export default defineJourney({
           when: { marker: 'quote-error' },
           steps: [
             {
-              takeOver: 'quote-failed',
-              text: 'No quote was returned. Hand back to the person.',
+              read: 'quote-error',
+              schema: { type: 'string', description: 'Why the site gave no quote' },
             },
           ],
         },

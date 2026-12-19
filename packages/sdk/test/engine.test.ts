@@ -11,7 +11,7 @@ import {
 } from '@stephook/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMachine, type Run } from '../src/engine';
-import { buyPolicy, checkoutForm, getQuote, quoteForm, scenarios } from './sequences';
+import { buyPolicy, getQuote, quoteForm, scenarios } from './sequences';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -167,7 +167,7 @@ describe('every exit', () => {
     const run = start(buyPolicy);
     run.restore({ ...run.snapshot(), value: 'checkout-confirm-accurate' });
     run.send({ type: 'approve' });
-    expect(run.snapshot().value).toBe('card-details');
+    expect(run.snapshot().value).toBe('checkout-read-documents');
   });
 
   it('confirm no: person_declined', () => {
@@ -192,38 +192,25 @@ describe('every exit', () => {
     });
   });
 
-  describe('take-over', () => {
+  // No step leads to the handover state any more; it goes with the run-results change.
+  describe('the handover state', () => {
     const handedOver = () => {
       const run = start(buyPolicy);
-      play(run, [...checkoutForm, { type: 'approve' }, { type: 'done', step: 'card-details' }]);
+      run.restore({ ...run.snapshot(), value: 'goal_after_handover', enteredAt: Date.now() });
       return run;
     };
 
-    it('does not end the run: it waits for the goal', () => {
-      expect(handedOver().snapshot()).toMatchObject({
-        value: 'goal_after_handover',
-        status: 'active',
-        context: { handedOver: 'card-details' },
-      });
-    });
-
-    it('succeeds when the person reaches the goal, and says they were handed it', () => {
+    it('succeeds when the goal is met', () => {
       const run = handedOver();
       vi.advanceTimersByTime(defaultTimeouts.handover - 1);
       run.send({ type: 'goal.met' });
-      expect(run.snapshot()).toMatchObject({
-        value: 'succeeded',
-        context: { handedOver: 'card-details' },
-      });
+      expect(run.snapshot().value).toBe('succeeded');
     });
 
-    it('ends as handed_over when the goal is not met in time', () => {
+    it('ends as handed_over when the goal is not met in time, or the visit ends', () => {
       const run = handedOver();
       vi.advanceTimersByTime(defaultTimeouts.handover);
       expect(run.snapshot()).toMatchObject({ value: 'handed_over', status: 'done' });
-    });
-
-    it('ends as handed_over, not abandoned, when the visit ends', () => {
       expect(play(handedOver(), [{ type: 'abandon' }]).value).toBe('handed_over');
     });
 
@@ -242,7 +229,7 @@ describe('every exit', () => {
     it('takes the case whose marker appeared', () => {
       const run = atBranch();
       run.send({ type: 'seen', markers: ['quote-error'] });
-      expect(run.snapshot().value).toBe('quote-failed');
+      expect(run.snapshot().value).toBe('quote-error');
     });
 
     it('takes the first case in list order when both appear', () => {
@@ -392,7 +379,7 @@ describe('snapshot and restore', () => {
 
   it('refuses a snapshot of another version of the journey', () => {
     const saved = { ...start().snapshot(), value: 'quote-start' };
-    const changed = defineJourney({ ...getQuote, description: 'Get a quote' });
+    const changed = defineJourney({ ...getQuote, title: 'Get a quote' });
     const run = createMachine(compileJourney(changed), { snapshot: saved });
     expect(run.snapshot().value).toBe('quote-zip');
     expect(run.restore(saved)).toBe(false);

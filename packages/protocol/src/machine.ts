@@ -13,7 +13,6 @@ import type {
   StepData,
   StepKind,
 } from './journey';
-import { stepKeys } from './keys';
 import { kindsOf, stepId, walkSteps } from './walk';
 
 /** The name and version of the machine format. A change that breaks readers bumps the version. */
@@ -34,7 +33,10 @@ export type Outcome = (typeof outcomes)[number];
 /** The state a run waits in, after its last step, for the goal's done condition. */
 export const GOAL_STATE = 'goal';
 
-/** The state a run waits in for the goal once a `takeOver` has given the person control. */
+/**
+ * A waiting state that no step leads to any more. It stays in the format until run results record
+ * the path and the goal separately.
+ */
 export const HANDOVER_STATE = 'goal_after_handover';
 
 /** State names a step id cannot take. */
@@ -73,11 +75,11 @@ export interface Timeouts {
 export const defaultTimeouts: Readonly<Timeouts> = {
   /** Every step but `confirm`. Running out fails the step with `timeout`. */
   step: 30_000,
-  /** The same, at a `confirm`: a person reads the question and decides. */
+  /** The same, at a `confirm`: the user reads the question and decides. */
   confirm: 300_000,
   /** After the last step, for the goal. Running out ends the run as `wrong_outcome`. */
   goal: 30_000,
-  /** After a `takeOver`, for the goal. Running out ends the run as `handed_over`. */
+  /** In the handover state, for the goal. Running out ends the run as `handed_over`. */
   handover: 1_800_000,
 };
 
@@ -91,7 +93,7 @@ interface StepEventBase {
 
 /**
  * What the observer sends the run. It is the only sender: a driver acts on the page, and the
- * observer sees that as it sees a person's input.
+ * observer sees that as it sees any other input on the page.
  */
 export type StepEvent =
   /** The step is done. At a `read`, `value` is the element's text, when an agent will get it. */
@@ -100,9 +102,9 @@ export type StepEvent =
   | (StepEventBase & { type: 'error'; kind: FatalStepErrorKind })
   /** The site refused the input. `message` is the site's own, as the page shows it. */
   | (StepEventBase & { type: 'error'; kind: 'rejected'; message: string })
-  /** The person approved, at a `confirm`, on the site's own control. */
+  /** The user approved, at a `confirm`, on the site's own control. */
   | (StepEventBase & { type: 'approve' })
-  /** The person declined, at a `confirm`, on the site's own control. */
+  /** The user declined, at a `confirm`, on the site's own control. */
   | (StepEventBase & { type: 'decline' })
   /** At a `branch`: the `when` markers now visible. List order breaks a tie. */
   | (StepEventBase & { type: 'seen'; markers: readonly string[] })
@@ -123,10 +125,8 @@ export type Exits = Partial<Record<ExitEvent, string>>;
 export interface StepState {
   type: 'step';
   kind: StepKind;
-  /** The marker the step acts on, waits for or reads. `branch` and `takeOver` have none. */
+  /** The marker the step acts on, waits for or reads. A `branch` has none. */
   marker?: string;
-  /** The step's keyed texts, as `listKeys` names them. */
-  keys?: string[];
   /** A `fill`, `choose` or `read` the run may skip. */
   optional?: true;
   /** A `confirm` the product team may turn off. Defaults to required. */
@@ -202,8 +202,6 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
         marker: when.marker,
         to: addList(steps, next),
       }));
-    } else if (step.takeOver !== undefined) {
-      own.on = { done: HANDOVER_STATE };
     } else {
       own.marker = String((step as unknown as Record<string, unknown>)[kind]);
       if (step.optional) own.optional = true;
@@ -216,13 +214,10 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
         own.on = { done: next };
       }
     }
-    const keys = stepKeys(data.id, step).map(({ key }) => key);
-
     states[id] = {
       type: 'step',
       kind,
       ...own,
-      ...(keys.length > 0 && { keys }),
       timeout: step.timeout ?? (kind === 'confirm' ? timeouts.confirm : timeouts.step),
       errors: {
         not_found: 'failed',
@@ -241,7 +236,6 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
     type: 'wait',
     timeout: timeouts.handover,
     expired: 'handed_over',
-    // The agent's part is finished, so a visit that ends here was handed over, not abandoned.
     on: { abandon: 'handed_over' },
   };
   for (const outcome of outcomes) states[outcome] = { type: 'final' };

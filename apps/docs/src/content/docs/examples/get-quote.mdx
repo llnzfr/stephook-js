@@ -13,7 +13,8 @@ This journey describes one task on a car insurer's site. Each step names an elem
 
 <Code code={getQuote} lang="ts" title="get-quote.journey.ts" />
 
-The `confirm` step names the site's own button. The agent stops there for the person to answer.
-The `read` step returns the price the page shows.
+The `confirm` step names the site's own button: the run stops there until the user answers it. The
+`read` step returns the price the page shows. `tool` is what agents read when `expose` offers the
+journey over WebMCP.
 
 The journey format is `v0` and will change.

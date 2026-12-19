@@ -7,7 +7,8 @@ import type { CallResult } from '../src/drivers/tool';
 const journey = {
   id: 'get-quote',
   intent: 'check.quote',
-  description: 'Get a quote',
+  tool: { name: 'get_quote', description: 'Get a quote' },
+  expose: ['webmcp'],
   goal: { start: { marker: 'form' }, done: { marker: 'result' } },
   steps: [
     { fill: 'zip', schema: { type: 'string', description: 'ZIP code' } },
