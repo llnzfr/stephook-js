@@ -6,6 +6,9 @@ sidebar:
   order: 2
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import installBrowser from '../../../samples/install-browser.ts?raw';
+
 StepHook is one package, `@stephook/sdk`. Install it from npm if your site has a build step. Use the
 script tag if it doesn't.
 
@@ -23,11 +26,7 @@ Import from the entry point for the place your code runs:
 | `@stephook/sdk/server`  | Code for your server | Server helpers. If a page loads it, it throws and names the import.     |
 | `@stephook/sdk`         | Types only           | The shared types. It holds no code, so it can't load the wrong runtime. |
 
-```ts
-import { stephook } from '@stephook/sdk/browser';
-
-stephook.init({ siteKey: 'sk_live_…' });
-```
+<Code code={installBrowser} lang="ts" title="main.ts" />
 
 Your bundler keeps server code out of the page: the browser entry never imports the server one.
 
@@ -41,7 +40,7 @@ hash, so the browser refuses any file that differs from the one you checked:
   src="https://cdn.jsdelivr.net/npm/@stephook/sdk@VERSION/dist/browser.global.js"
   integrity="sha384-HASH"
   crossorigin="anonymous"
-  data-site-key="sk_live_…"
+  data-site-key="sk_live_abc123"
 ></script>
 ```
 
