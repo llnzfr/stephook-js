@@ -38,7 +38,8 @@ pnpm test
 
 A change to a published package also needs a changeset (`pnpm changeset`) and a docs change in the
 same pull request (a page or sample in `apps/docs`). If no reader would notice the change, ask a
-maintainer for the `no-docs-needed` label.
+maintainer for the `no-docs-needed` label. See [RELEASING.md](RELEASING.md) for versions and
+releases.
 
 `pnpm check:packages` runs three gates on the built packages:
 
