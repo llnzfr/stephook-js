@@ -30,6 +30,7 @@ pnpm lint
 pnpm format:check
 pnpm typecheck
 pnpm build
+pnpm check:pack
 pnpm test
 ```
 

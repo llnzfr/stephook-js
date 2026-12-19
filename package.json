@@ -19,6 +19,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:pack": "node scripts/check-pack.mjs",
     "changeset": "changeset"
   },
   "devDependencies": {
