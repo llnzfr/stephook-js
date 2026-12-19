@@ -47,7 +47,8 @@ releases.
 - **Size budget** (size-limit) fails if the SDK grows past its gzipped budget.
 - **API report** (API Extractor) fails if the public API changed. The report is in each package's
   `etc/` folder. If the change is intended, run `pnpm build && pnpm update:api` and commit the
-  updated report, so the change shows in review. A breaking change needs a major changeset.
+  updated report, so the change shows in review. The check ignores the order of union
+  members and object properties, which TypeScript changes from one build to the next. A breaking change needs a major changeset.
 
 ## Conduct and security
 
