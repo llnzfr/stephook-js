@@ -22,7 +22,7 @@ to the page, or on the server that hosts it, can't change what your journeys do.
 - Each version has a higher number than the last. The SDK rejects a file older than the one it has.
 
 If a file fails any check, the page carries on with the last good settings saved in the browser, or
-with the defaults in your code.
+with its built-in defaults.
 
 The saved copy keeps its signatures, and the SDK checks them again on every page. Until it has, the
 saved copy can only stop journeys. A script that edits the copy can't change your tools' text, turn
