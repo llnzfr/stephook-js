@@ -100,8 +100,8 @@ describe('a person', () => {
     expect((await events()).map(({ type }) => type)).toEqual(['run_started']);
   });
 
-  it('may take minutes over a step', async () => {
-    const { page, story, run } = await open(
+  it('may take minutes over a step, until nothing has happened for too long', async () => {
+    const { page, story, run, events } = await open(
       shop,
       journey([
         { fill: 'zip', schema: text },
@@ -112,10 +112,15 @@ describe('a person', () => {
     );
     await page.getByLabel('ZIP').fill('94110');
     await page.keyboard.press('Tab');
-    await page.clock.runFor(240_000);
+    await page.clock.runFor(100_000);
     expect((await run())?.value).toBe('make');
-    await page.clock.runFor(120_000);
+    // Anything they do on the page, even outside the journey, says they are still there.
+    await page.evaluate(() => document.body.click());
+    await page.clock.runFor(100_000);
+    expect((await run())?.value).toBe('make');
+    await page.clock.runFor(30_000);
     expect(await story()).toEqual(['zip done', '= abandoned unknown']);
+    expect((await events()).at(-1)).toMatchObject({ reason: 'stale', step: 'make' });
   });
 
   it('abandons the run by leaving', async () => {

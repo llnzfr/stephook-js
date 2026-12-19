@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   coerceRead,
   compileJourney,
+  defaultMaxGaps,
   defaultTimeouts,
   defineJourney,
   hashJourney,
@@ -55,6 +56,7 @@ describe('compileJourney', () => {
       marker: 'quote-zip',
       on: { done: 'quote-start' },
       timeout: defaultTimeouts.step,
+      maxGap: defaultMaxGaps.fill,
       errors: {
         not_found: 'failed',
         not_operable: 'failed',
@@ -65,6 +67,38 @@ describe('compileJourney', () => {
     });
     // A step's own timeout replaces the default.
     expect(states['vehicle-model']).toMatchObject({ timeout: 5000 });
+  });
+
+  it('gives each step the gap of its kind, or its own, and none to a read or a branch', () => {
+    const { states } = compileJourney({
+      ...getQuote,
+      steps: [
+        { fill: 'a', schema: { type: 'string' } },
+        { choose: 'b', schema: { type: 'string' } },
+        { click: 'c' },
+        { confirm: 'd' },
+        { waitFor: 'e' },
+        { read: 'f' },
+        { id: 'g', branch: [{ when: { marker: 'h' }, steps: [{ click: 'i', maxGap: 5000 }] }] },
+        { read: 'j', maxGap: 1000 },
+      ],
+    });
+    const gaps = Object.fromEntries(
+      Object.entries(states).flatMap(([id, state]) =>
+        state.type === 'step' ? [[id, state.maxGap]] : [],
+      ),
+    );
+    expect(gaps).toEqual({
+      a: 120_000,
+      b: 120_000,
+      c: 120_000,
+      d: 300_000,
+      e: 600_000,
+      f: undefined,
+      g: undefined,
+      i: 5000,
+      j: 1000,
+    });
   });
 
   it('keeps the value that narrows a key, and names the step after the key', () => {

@@ -763,6 +763,7 @@ export const machineSchema: z.ZodObject<{
             type: z.ZodLiteral<"final">;
         }, z.core.$strict>;
     }, z.core.$catchall<z.ZodUnion<readonly [...(z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -780,6 +781,7 @@ export const machineSchema: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -797,6 +799,7 @@ export const machineSchema: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -813,6 +816,7 @@ export const machineSchema: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -829,6 +833,7 @@ export const machineSchema: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -852,6 +857,7 @@ export const machineSchema: z.ZodObject<{
             decline: z.ZodString;
         }, z.core.$strict>;
     }, z.core.$strict> | z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -867,6 +873,7 @@ export const machineSchema: z.ZodObject<{
             to: z.ZodString;
         }, z.core.$strict>>;
     }, z.core.$strict> | z.ZodObject<{
+        maxGap: z.ZodOptional<z.ZodInt>;
         timeout: z.ZodInt;
         type: z.ZodLiteral<"step">;
         errors: z.ZodObject<{
@@ -966,8 +973,8 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:926:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:930:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:933:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:937:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

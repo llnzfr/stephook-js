@@ -83,7 +83,14 @@ export const doneByResponse = z.strictObject({ response });
 
 /** One strict object per step kind. `step` is what a branch holds. */
 export function stepSchemas<T extends z.ZodType>(step: T) {
-  const base = { id: name('Names the step.').optional(), timeout: z.int().positive().optional() };
+  const base = {
+    id: name('Names the step.').optional(),
+    timeout: z.int().positive().optional(),
+    maxGap: described(
+      z.int().positive(),
+      'Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind.',
+    ).optional(),
+  };
   const argumentStep = { schema: argument, optional: z.boolean().optional(), ...base };
   return {
     fill: z.strictObject({ fill: locator('Type into the marked field.'), ...argumentStep }),

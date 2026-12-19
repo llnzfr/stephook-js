@@ -111,6 +111,11 @@ interface StepBase {
   id?: string;
   /** Milliseconds. */
   timeout?: number;
+  /**
+   * How long nothing may happen on the page while the run is at this step, in milliseconds. After
+   * that the run is abandoned as stale. Defaults by kind: see `defaultMaxGaps`.
+   */
+  maxGap?: number;
 }
 
 export type FillStep<S = SchemaInput> = StepBase &

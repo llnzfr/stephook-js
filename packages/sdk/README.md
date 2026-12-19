@@ -145,14 +145,20 @@ It reports these step errors:
 | `timeout`      | What a `waitFor` or `branch` waits for never showed.                                                                                                                  |
 
 A shorter step `timeout` shortens the 10 seconds. The timeout of a `fill`, `choose` or `click` counts
-only while the page isn't ready for it, so a person can take their time. After 5 minutes with no
-input the run is `abandoned`.
+only while the page isn't ready for it, so a person can take their time. The same now goes for a
+`confirm`.
+
+What ends a run that nobody comes back to is the step's `maxGap`: 2 minutes at a `fill`, `choose`
+or `click`, 5 at a `confirm`, 10 at a `waitFor`, or the step's own. Any input on the page, on a
+marked element or not, starts the gap again. When it runs out the run ends `abandoned`, and
+`run_ended` has `reason: 'stale'` and the step. A stale run is over: only the journey's first step
+starts another.
 
 | Event          | Fields                                                                                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run_started`  | `runId`, `journeyVersion`, `channel`                                                                                                                        |
 | `step`         | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), and when someone acted `trusted` (the browser's `isTrusted`) and `actor` |
-| `run_ended`    | those three, `path` and `goal`, and where they apply `step`, `errorKind` and `marker`                                                                       |
+| `run_ended`    | those three, `path` and `goal`, and where they apply `step`, `reason`, `errorKind` and `marker`                                                             |
 | `marker_error` | those three when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`     |
 
 `channel` says what drove the run: `page` when nobody performed it, `webmcp`, `url` (links, not
@@ -250,7 +256,7 @@ state and the four final paths. There are no parallel or history states and no d
   the current state and acts on the page, where the observer sees it.
 - **Events.** `done` (at a `read`, with the element's text as `value` when an agent will get it),
   `error` with a step error kind, `approve` and `decline` at a `confirm`, `seen` with the visible
-  markers at a `branch`, then `goal.met`, `goal.failed` and `abandon` at any step. An event naming a
+  markers at a `branch`, then `goal.met`, `goal.failed`, `abandon` and `activity` at any step. An event naming a
   step the run is not at is ignored. A step event carries the channel as `actor`, such as `webmcp`, when a
   call performed the action, and no actor otherwise.
 - **Steps that may be skipped.** A state marked `optional`, or `required: false`, still waits for

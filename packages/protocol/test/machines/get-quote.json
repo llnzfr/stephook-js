@@ -15,6 +15,7 @@
         "done": "quote-start"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -31,6 +32,7 @@
         "done": "vehicle-year"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -47,6 +49,7 @@
         "done": "vehicle-make"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -63,6 +66,7 @@
         "done": "vehicle-model"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -79,6 +83,7 @@
         "done": "vehicle-next"
       },
       "timeout": 5000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -95,6 +100,7 @@
         "done": "driver-dob"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -111,6 +117,7 @@
         "done": "driver-license-years"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -127,6 +134,7 @@
         "done": "driver-next"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -143,6 +151,7 @@
         "done": "history-accidents"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -159,6 +168,7 @@
         "done": "history-violations"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -175,6 +185,7 @@
         "done": "history-next"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -191,6 +202,7 @@
         "done": "branch-quote-total"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",

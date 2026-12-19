@@ -40,8 +40,6 @@ const MARGIN = 250;
 const HOLD = 2_000;
 /** How long a step nobody has to do waits for someone to do it, when no action comes after it. */
 const LINGER = 1_000;
-/** With no input for this long, at a step that is ready for it, the run is abandoned. */
-const IDLE = 300_000;
 
 /** Who did something, as far as the page can tell. */
 interface Act {
@@ -198,7 +196,7 @@ export function observeJourney(
     send(event);
   };
 
-  const ended = ({ value, context: { goal: met, step, error } }: RunSnapshot) => {
+  const ended = ({ value, context: { goal: met, step, error, reason } }: RunSnapshot) => {
     clearTimeout(timer);
     run = visit = click = held = undefined;
     emit('run_ended', {
@@ -206,6 +204,7 @@ export function observeJourney(
       path: value,
       goal: met,
       ...(step !== undefined && { step }),
+      ...(reason && { reason }),
       ...(error && {
         errorKind: error.kind,
         ...(error.marker !== undefined && { marker: error.marker }),
@@ -314,9 +313,9 @@ export function observeJourney(
     if (usable || elsewhere) {
       here.seen ||= usable;
       here.badSince = undefined;
-      if (state.kind === 'read' || state.kind === 'confirm') return;
-      if (now - Math.max(lastInput, here.since) > IDLE) send({ type: 'abandon' });
-      else hold(state.timeout);
+      // The step waits for someone, not for the page: its timeout stands still, and the run's own
+      // gap says when nobody is coming.
+      if (state.kind !== 'read') hold(state.timeout);
       return;
     }
     here.badSince ??= now;
@@ -551,7 +550,11 @@ export function observeJourney(
       if (starts) begin();
       if (run === undefined) return;
     }
-    if (event.type !== 'focusout') lastInput = Date.now();
+    if (event.type !== 'focusout') {
+      lastInput = Date.now();
+      // Anything done on the page, part of the journey or not, says the visit is alive.
+      run.send({ type: 'activity' });
+    }
 
     let matters = false;
     if (

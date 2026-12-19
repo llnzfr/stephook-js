@@ -15,6 +15,7 @@
         "done": "cover-deductible"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -31,6 +32,7 @@
         "done": "cover-roadside"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -48,6 +50,7 @@
         "done": "cover-rental"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -65,6 +68,7 @@
         "done": "cover-submit"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
@@ -81,6 +85,7 @@
         "done": "goal"
       },
       "timeout": 30000,
+      "maxGap": 120000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
