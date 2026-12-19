@@ -57,7 +57,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -80,6 +81,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -91,7 +93,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "runId": {
           "type": "string",
@@ -187,7 +189,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -210,6 +213,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -221,7 +225,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "runId": {
           "type": "string",
@@ -249,7 +253,7 @@
         "stepId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The id of the step."
         },
         "stepKind": {
           "type": "string",
@@ -261,17 +265,18 @@
             "confirm",
             "branch",
             "read"
-          ]
+          ],
+          "description": "The kind of the step."
         },
         "from": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The state the run was in: a step id."
         },
         "to": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The state it is in now: a step id, goal, or the path it ended on."
         },
         "cause": {
           "type": "string",
@@ -367,7 +372,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -390,6 +396,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -401,7 +408,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "runId": {
           "type": "string",
@@ -429,7 +436,7 @@
         "stepId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The id of the step."
         },
         "stepKind": {
           "type": "string",
@@ -441,7 +448,8 @@
             "confirm",
             "branch",
             "read"
-          ]
+          ],
+          "description": "The kind of the step."
         },
         "errorKind": {
           "type": "string",
@@ -451,7 +459,8 @@
             "rejected",
             "timeout",
             "unexpected"
-          ]
+          ],
+          "description": "What went wrong."
         },
         "marker": {
           "type": "string",
@@ -553,7 +562,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -576,6 +586,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -587,7 +598,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "runId": {
           "type": "string",
@@ -615,7 +626,7 @@
         "stepId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The id of the step."
         },
         "stepKind": {
           "type": "string",
@@ -627,7 +638,8 @@
             "confirm",
             "branch",
             "read"
-          ]
+          ],
+          "description": "The kind of the step."
         },
         "level": {
           "type": "string",
@@ -635,7 +647,8 @@
             "ask",
             "passkey",
             "out-of-band"
-          ]
+          ],
+          "description": "The level the journey declares for the step."
         },
         "answer": {
           "type": "string",
@@ -643,7 +656,8 @@
             "confirmed",
             "declined",
             "stale"
-          ]
+          ],
+          "description": "What the user did. stale: nobody answered before the run went stale."
         },
         "isTrusted": {
           "type": "boolean",
@@ -723,7 +737,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -746,6 +761,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -757,7 +773,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "runId": {
           "type": "string",
@@ -789,7 +805,8 @@
             "declined",
             "abandoned",
             "failed"
-          ]
+          ],
+          "description": "How the journey went."
         },
         "goal": {
           "type": "string",
@@ -797,7 +814,8 @@
             "met",
             "not_met",
             "unknown"
-          ]
+          ],
+          "description": "Whether its goal was met."
         },
         "stepId": {
           "type": "string",
@@ -820,7 +838,8 @@
             "rejected",
             "timeout",
             "unexpected"
-          ]
+          ],
+          "description": "What failed the run."
         },
         "marker": {
           "type": "string",
@@ -916,7 +935,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -939,6 +959,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -950,7 +971,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "missing": {
           "maxItems": 64,
@@ -960,7 +981,7 @@
             "maxLength": 64,
             "pattern": "^[a-z][a-z0-9-]*$"
           },
-          "description": "Arguments no link may fill, such as a password."
+          "description": "Required arguments the link left out."
         },
         "invalid": {
           "maxItems": 64,
@@ -970,7 +991,7 @@
             "maxLength": 64,
             "pattern": "^[a-z][a-z0-9-]*$"
           },
-          "description": "Arguments no link may fill, such as a password."
+          "description": "Arguments whose value the journey does not take."
         },
         "ignored": {
           "maxItems": 64,
@@ -1066,7 +1087,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1089,6 +1111,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1102,7 +1125,7 @@
             {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]{1,62}$",
-              "description": "Never changes once published."
+              "description": "The journey's id."
             },
             {
               "type": "string",
@@ -1179,7 +1202,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1202,6 +1226,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1213,7 +1238,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "reason": {
           "type": "string",
@@ -1224,7 +1249,8 @@
             "not_exposed",
             "wrong_page",
             "no_confirm"
-          ]
+          ],
+          "description": "Why the link was left alone."
         }
       },
       "required": [
@@ -1294,7 +1320,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1317,6 +1344,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1328,7 +1356,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "status": {
           "type": "string",
@@ -1349,7 +1377,8 @@
             "met",
             "not_met",
             "unknown"
-          ]
+          ],
+          "description": "Whether the goal was met, once the run is over."
         },
         "ms": {
           "type": "integer",
@@ -1371,12 +1400,13 @@
             "cancelled",
             "not_registered",
             "turned_off"
-          ]
+          ],
+          "description": "What stopped the call."
         },
         "stepId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The id of the step."
         }
       },
       "required": [
@@ -1448,7 +1478,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1471,6 +1502,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1482,7 +1514,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "status": {
           "type": "string",
@@ -1503,7 +1535,8 @@
             "met",
             "not_met",
             "unknown"
-          ]
+          ],
+          "description": "Whether the goal was met, once the run is over."
         },
         "ms": {
           "type": "integer",
@@ -1525,12 +1558,13 @@
             "cancelled",
             "not_registered",
             "turned_off"
-          ]
+          ],
+          "description": "What stopped the call."
         },
         "stepId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "The step the run ended at."
+          "description": "The id of the step."
         },
         "toolName": {
           "$ref": "#/$defs/toolName"
@@ -1618,7 +1652,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1641,6 +1676,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1652,7 +1688,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "toolName": {
           "$ref": "#/$defs/toolName"
@@ -1666,10 +1702,12 @@
         "protocolVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "Its version, where it has one."
         },
         "ok": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the tool is offered."
         },
         "binding": {
           "type": "string",
@@ -1769,7 +1807,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1792,6 +1831,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1810,7 +1850,8 @@
             "unverifiable",
             "wrong_site",
             "rollback"
-          ]
+          ],
+          "description": "The check that failed."
         }
       },
       "required": [
@@ -1880,7 +1921,8 @@
         "sdkVersion": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32
+          "maxLength": 32,
+          "description": "The version of the SDK on the page."
         },
         "install": {
           "type": "string",
@@ -1903,6 +1945,7 @@
           "description": "The page's own analytics id for the person, when its code gives one."
         },
         "intent": {
+          "description": "The journey's intent, on an event about a journey.",
           "$ref": "#/$defs/intent"
         },
         "variant": {
@@ -1914,7 +1957,7 @@
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Never changes once published."
+          "description": "The journey's id."
         },
         "during": {
           "type": "string",

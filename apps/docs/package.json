@@ -12,6 +12,7 @@
     "typecheck": "astro check",
     "test": "vitest run",
     "changelog": "node scripts/build-changelog.mjs",
+    "events": "node scripts/build-events.mjs",
     "predev": "node scripts/build-changelog.mjs",
     "prebuild": "node scripts/build-changelog.mjs",
     "pretypecheck": "node scripts/build-changelog.mjs"

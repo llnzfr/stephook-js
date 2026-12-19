@@ -131,9 +131,7 @@ export function createBundleClient(options: BundleOptions): BundleClient {
   const local =
     options.localUrl !== undefined && isLoopback(location.hostname) ? options.localUrl : undefined;
   if (options.localUrl !== undefined && local === undefined) {
-    console.warn(
-      `[stephook] The local bundle is ignored on ${location.hostname}: it is used only on localhost.`,
-    );
+    console.warn(`[stephook] bundleUrl is ignored: ${location.hostname} is not localhost.`);
   }
   const url = local ?? (siteKey && `${CDN}/${encodeURIComponent(siteKey)}/bundle.json`);
   const signed = local === undefined;

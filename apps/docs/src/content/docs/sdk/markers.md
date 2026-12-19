@@ -70,7 +70,7 @@ about 10 seconds, one of these is true:
   copy, such as in a review that a visitor wrote. An element inside another with the same key
   counts as one.
 
-The run ends with the step error `not_found` or `not_operable`. A `marker_error` event says what
+The run ends with the step error `not_found` or `not_operable`. A `step_error` event says what
 was looked for and what was there:
 
 <Code code={markerError} lang="ts" title="marker-error.ts" />

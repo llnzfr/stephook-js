@@ -116,6 +116,8 @@ describe('debug mode', () => {
     expect([...observed.keys()]).toEqual(['get-quote']);
     expect(events).toMatchObject([{ type: 'sdk_error', during: 'validate', journeyId: 'bad' }]);
     expect(String(events[0]!.error)).toContain('$.intent');
+    // What is stored is the name of what was thrown. Its message stays on the page.
+    expect(events[0]!.thrown).toBe('Error');
     expect(error).toHaveBeenCalledTimes(1);
   });
 
@@ -302,7 +304,7 @@ describe('the journeys of the bundle', () => {
     expect(events).toMatchObject([
       { type: 'sdk_error', during: 'register', journeyId: 'get-quote' },
     ]);
-    expect(String((events[0] as unknown as { error: Error }).error)).toContain('Remove it');
+    expect(String((events[0] as unknown as { error: Error }).error)).toContain('the published one is not used');
   });
 });
 

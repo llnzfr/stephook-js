@@ -3,7 +3,7 @@ import type { EventEnvelope, EventMap, EventType } from '@stephook/protocol';
 /** An event as a module emits it. The bus adds the time. */
 export interface EventInput {
   type: string;
-  journeyId?: string;
+  journeyId?: string | undefined;
   [field: string]: unknown;
 }
 
@@ -27,8 +27,10 @@ export type EventHandler<Type extends EventType = EventType> = (event: EventOf<T
 /** An event as the bus sends it out: what a module emitted, and what every event carries. */
 export interface SentEvent extends EventInput, Omit<EventEnvelope, 'type' | 'journeyId'> {}
 
-/** What the bus adds to each event besides the time. */
-export type Stamp = (event: EventInput) => Omit<EventEnvelope, 'type' | 'at'>;
+/** What the bus adds to each event besides the time. A field that is `undefined` is left out. */
+export type Stamp = (event: EventInput) => {
+  [Field in keyof Omit<EventEnvelope, 'type' | 'at'>]: EventEnvelope[Field] | undefined;
+};
 
 type Handler = (event: SentEvent) => void;
 
@@ -51,13 +53,15 @@ export function createEventBus(stamp: Stamp): EventBus {
   const reported = new WeakSet<object>();
 
   const emit = (input: EventInput) => {
-    const event: SentEvent = {
+    const event = {
       ...input,
       // The name is what is stored. What was thrown itself stays with the page's handlers.
       ...('error' in input && { thrown: nameOf(input.error) }),
       ...stamp(input),
       at: Date.now(),
-    };
+    } as SentEvent;
+    // An event says only what is known: no field is there with nothing in it.
+    for (const field in event) if (event[field] === undefined) delete event[field];
     // A copy, so a handler that subscribes another doesn't have it called for this event.
     for (const subscription of [...subscriptions]) {
       if (subscription.type !== 'event' && subscription.type !== event.type) continue;
@@ -78,7 +82,7 @@ export function createEventBus(stamp: Stamp): EventBus {
       if (reported.has(error)) return;
       reported.add(error);
     }
-    emit({ type: 'sdk_error', during, error, ...(journeyId !== undefined && { journeyId }) });
+    emit({ type: 'sdk_error', during, error, journeyId });
   };
 
   return {

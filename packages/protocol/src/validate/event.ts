@@ -20,7 +20,8 @@ import {
 import { confirmLevels, stepKinds } from '../journey';
 import { runChannels, runGoals, runPaths, stepErrorKinds } from '../machine';
 import type { ValidationError } from './rules';
-import { intentSchema, journeySchema, KEY, markerValue, NAME, registry, toolName } from './schema';
+import { journeyIdPattern } from '../identity';
+import { intentSchema, KEY, markerValue, NAME, registry, toolName } from './schema';
 
 export const EVENT_SCHEMA_ID = `https://stephook.com/schemas/event/v${EVENT_SCHEMA_VERSION}.json`;
 
@@ -29,11 +30,11 @@ function described<T extends z.ZodType>(schema: T, description: string): T {
   return schema;
 }
 
-const journeyId = journeySchema.shape.id;
-/** A step id, a path, or the state after the last step. */
-const state = z.string().regex(NAME);
-const stepId = described(state, 'The id of the step.');
-const stepKind = z.enum(stepKinds);
+const journeyId = described(z.string().regex(journeyIdPattern), "The journey's id.");
+/** A step id, a path, or the state after the last step. A new one each time, with its own words. */
+const state = () => z.string().regex(NAME);
+const stepId = described(state(), 'The id of the step.');
+const stepKind = described(z.enum(stepKinds), 'The kind of the step.');
 const marker = described(z.string().regex(KEY), 'The data-stephook-key the step looks for.');
 const ms = described(z.int().nonnegative(), 'How long it took, in milliseconds.');
 const isTrusted = described(
@@ -44,7 +45,8 @@ const isTrusted = described(
 const label = (max: number) => z.string().min(1).max(max);
 const thrown = described(label(64), 'The name of what was thrown. Never its message.');
 /** The names of arguments. Never their values. */
-const names = z.array(z.string().regex(NAME).max(64)).max(64);
+const names = (description: string) =>
+  described(z.array(z.string().regex(NAME).max(64)).max(64), description);
 
 /** What every event carries. */
 const envelope = {
@@ -67,7 +69,7 @@ const envelope = {
     z.enum(bundleSources),
     'Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none.',
   ),
-  sdkVersion: label(32),
+  sdkVersion: described(label(32), 'The version of the SDK on the page.'),
   install: described(z.enum(installs), 'How the SDK got onto the page.'),
   sessionId: described(
     label(128),
@@ -77,7 +79,7 @@ const envelope = {
     label(128),
     "The page's own analytics id for the person, when its code gives one.",
   ).optional(),
-  intent: intentSchema.optional(),
+  intent: described(intentSchema.optional(), "The journey's intent, on an event about a journey."),
   variant: described(
     label(64),
     'The variant of an experiment the visit is in, when there is one.',
@@ -107,9 +109,9 @@ const call = {
     z.enum(callStatuses),
     'How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_person at a confirmation.',
   ),
-  goal: z.enum(runGoals).optional(),
+  goal: described(z.enum(runGoals), 'Whether the goal was met, once the run is over.').optional(),
   ms,
-  errorKind: z.enum(callErrorKinds).optional(),
+  errorKind: described(z.enum(callErrorKinds), 'What stopped the call.').optional(),
   stepId: stepId.optional(),
 };
 
@@ -119,8 +121,8 @@ const kinds = [
     ...run,
     stepId,
     stepKind: stepKind.optional(),
-    from: described(state, 'The state the run was in: a step id.'),
-    to: described(state, 'The state it is in now: a step id, goal, or the path it ended on.'),
+    from: described(state(), 'The state the run was in: a step id.'),
+    to: described(state(), 'The state it is in now: a step id, goal, or the path it ended on.'),
     cause: described(z.enum(transitionCauses), 'Why the run moved.'),
     isTrusted: isTrusted.optional(),
     offPath: described(
@@ -138,7 +140,7 @@ const kinds = [
       channel: run.channel.optional(),
       stepId,
       stepKind: stepKind.optional(),
-      errorKind: z.enum(stepErrorKinds),
+      errorKind: described(z.enum(stepErrorKinds), 'What went wrong.'),
       marker: marker.optional(),
       value: described(
         markerValue,
@@ -159,8 +161,11 @@ const kinds = [
     ...run,
     stepId,
     stepKind: stepKind.optional(),
-    level: z.enum(confirmLevels),
-    answer: z.enum(confirmAnswers),
+    level: described(z.enum(confirmLevels), 'The level the journey declares for the step.'),
+    answer: described(
+      z.enum(confirmAnswers),
+      'What the user did. stale: nobody answered before the run went stale.',
+    ),
     isTrusted: isTrusted.optional(),
   }),
   kind(
@@ -168,11 +173,11 @@ const kinds = [
     'A run is over. Two facts: how the journey went (path), and whether its goal was met (goal).',
     {
       ...run,
-      path: z.enum(runPaths),
-      goal: z.enum(runGoals),
-      stepId: described(state, 'The step the run ended at.').optional(),
+      path: described(z.enum(runPaths), 'How the journey went.'),
+      goal: described(z.enum(runGoals), 'Whether its goal was met.'),
+      stepId: described(state(), 'The step the run ended at.').optional(),
       reason: described(z.enum(runEndReasons), 'Why an abandoned run ended.').optional(),
-      errorKind: z.enum(stepErrorKinds).optional(),
+      errorKind: described(z.enum(stepErrorKinds), 'What failed the run.').optional(),
       marker: marker.optional(),
       ms: described(
         z.int().nonnegative(),
@@ -189,9 +194,9 @@ const kinds = [
     'A link was opened. The names of the arguments it left for the user. Never a value, never the link.',
     {
       journeyId,
-      missing: names,
-      invalid: names,
-      ignored: described(names, 'Arguments no link may fill, such as a password.'),
+      missing: names('Required arguments the link left out.'),
+      invalid: names('Arguments whose value the journey does not take.'),
+      ignored: names('Arguments no link may fill, such as a password.'),
       unknown: described(z.int().nonnegative(), 'How many names the journey does not have.'),
       via: described(label(64), 'What the link says sent it. Checked by nobody.').optional(),
     },
@@ -204,7 +209,7 @@ const kinds = [
   }),
   kind('link_ignored', 'A link was read and not acted on.', {
     journeyId: journeyId.optional(),
-    reason: z.enum(linkIgnoredReasons),
+    reason: described(z.enum(linkIgnoredReasons), 'Why the link was left alone.'),
   }),
   kind('link_performed', 'A link did what it could, up to the first confirmation.', call),
   kind('tool_call', "An agent called a journey's tool, and the call answered.", {
@@ -216,8 +221,8 @@ const kinds = [
     journeyId,
     toolName,
     protocol: described(label(32), 'The interface, such as webmcp.'),
-    protocolVersion: label(32).optional(),
-    ok: z.boolean(),
+    protocolVersion: described(label(32), 'Its version, where it has one.').optional(),
+    ok: described(z.boolean(), 'Whether the tool is offered.'),
     binding: described(
       z.enum(bindings),
       'What answers: the browser itself, a polyfill, or something else.',
@@ -226,7 +231,7 @@ const kinds = [
     thrown: thrown.optional(),
   }),
   kind('settings_rejected', 'A site bundle failed a check. The bundle in use stays.', {
-    reason: z.enum(bundleRejections),
+    reason: described(z.enum(bundleRejections), 'The check that failed.'),
   }),
   kind('sdk_error', 'Something went wrong inside the SDK. The page carries on.', {
     journeyId: journeyId.optional(),

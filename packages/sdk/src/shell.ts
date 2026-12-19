@@ -11,7 +11,7 @@ import {
   type PerformChannel,
 } from '@stephook/protocol';
 import type { Run } from './engine';
-import { createEventBus, type EventHandler, type StephookEvent } from './events';
+import { createEventBus, type EventHandler, type SentEvent, type StephookEvent } from './events';
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
 import { createResolver, type Resolver } from './resolver';
 import type {
@@ -24,7 +24,6 @@ import type {
   Performer,
   PerformRequest,
 } from './seams';
-import type { Beacon } from './beacon';
 import type { BundleClient } from './bundle';
 import { sdkVersion } from './version';
 
@@ -129,32 +128,32 @@ interface Registered {
   attachment?: Attachment | undefined;
 }
 
-/** The longest analytics id an event carries. */
-const ID_LENGTH = 128;
+/** An analytics id as an event carries it: a string of at most 128 characters, or nothing. */
+const idOf = (id: unknown) =>
+  typeof id === 'string' && id !== '' && id.length <= 128 ? id : undefined;
 
-const newId = () =>
-  crypto.randomUUID?.() ?? String(crypto.getRandomValues(new Uint32Array(4))).replaceAll(',', '-');
+/**
+ * One per event, so that an event received twice is counted once. `randomUUID` is only there on a
+ * secure page. Elsewhere the time and a random number tell two events apart well enough.
+ */
+const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${String(Math.random()).slice(2)}`;
 
 export function createStephook(parts: Parts): Stephook {
   const registry = new Map<string, Registered>();
-  const ids: { sessionId?: string; personId?: string } = {};
-  let beacon: Beacon | undefined;
-  const bus = createEventBus(({ journeyId }) => {
-    const intent = journeyId === undefined ? undefined : registry.get(journeyId)?.journey.intent;
-    const site = options?.siteKey;
-    return {
-      schemaVersion: EVENT_SCHEMA_VERSION,
-      eventId: newId(),
-      ...(site !== undefined && { site }),
-      ...(bundle?.configHash !== undefined && { configHash: bundle.configHash }),
-      ...(bundle?.version !== undefined && { bundleVersion: bundle.version }),
-      source: bundle?.source ?? 'defaults',
-      sdkVersion,
-      install: parts.install ?? 'npm',
-      ...ids,
-      ...(intent !== undefined && { intent }),
-    };
-  });
+  let ids: { sessionId?: string | undefined; personId?: string | undefined } = {};
+  // The bus leaves out what is not there.
+  const bus = createEventBus(({ journeyId }) => ({
+    schemaVersion: EVENT_SCHEMA_VERSION,
+    eventId: newId(),
+    site: options?.siteKey,
+    configHash: bundle?.configHash,
+    bundleVersion: bundle?.version,
+    source: bundle?.source ?? 'defaults',
+    sdkVersion,
+    install: parts.install ?? 'npm',
+    ...ids,
+    intent: journeyId === undefined ? undefined : registry.get(journeyId)?.journey.intent,
+  }));
   const { guard, report } = bus;
   const loading = new Map<Adapter, Promise<AgentDriver | undefined>>();
   let options: InitOptions | undefined;
@@ -268,8 +267,7 @@ export function createStephook(parts: Parts): Stephook {
     status: 'not_run',
     error: { kind, message },
   });
-  const turnedOff = (id: string) =>
-    notRun('turned_off', `The journey "${id}" is turned off, so it is not performed.`);
+  const turnedOff = (id: string) => notRun('turned_off', `The journey "${id}" is turned off.`);
 
   /** Performs a journey for one call, on any channel. Never rejects. */
   const perform = async (
@@ -285,7 +283,7 @@ export function createStephook(parts: Parts): Stephook {
     const { ended } = attachment;
     try {
       const loading = (performer ??= Promise.resolve().then(() => {
-        if (!parts.performer) throw new Error('This build of the SDK can not perform a journey.');
+        if (!parts.performer) throw new Error('This build can not perform a journey.');
         return parts.performer();
       }));
       // A chunk that did not load is asked for again by the next call.
@@ -351,7 +349,7 @@ export function createStephook(parts: Parts): Stephook {
     if (options === undefined || entry === undefined || registry.get(id) !== entry) {
       return notRun(
         'not_registered',
-        `No journey "${id}" is registered${options === undefined ? ', and init has not been called' : ''}, so it is not performed.`,
+        `No journey "${id}" is registered${options === undefined ? ': call init first' : ''}.`,
       );
     }
     const { attachment } = entry;
@@ -365,7 +363,7 @@ export function createStephook(parts: Parts): Stephook {
 
   const ignoreLink = (reason: string, journeyId?: string) => {
     link = undefined;
-    bus.emit({ type: 'link_ignored', reason, ...(journeyId !== undefined && { journeyId }) });
+    bus.emit({ type: 'link_ignored', reason, journeyId });
   };
 
   /** Hands the waiting link to the link adapter, once its journey is attached there. */
@@ -481,9 +479,8 @@ export function createStephook(parts: Parts): Stephook {
         report(
           'tool',
           new Error(
-            `The journey "${id}" is exposed to ${expose.join(', ')}, but has no tool ` +
-              `${missing.join(' or ')} in the journey or in settings, so agents are not offered it. ` +
-              'Give it `tool: { name, description }`.',
+            `The journey "${id}" is exposed to ${expose.join(', ')} but has no tool ` +
+              `${missing.join(' or ')}, so agents are not offered it.`,
           ),
           id,
         );
@@ -501,8 +498,8 @@ export function createStephook(parts: Parts): Stephook {
       report(
         'toolName',
         new Error(
-          `The journeys "${owner}" and "${id}" have the same tool name, "${name}", so agents ` +
-            `are not offered "${id}". Give one of them another name.`,
+          `The journeys "${owner}" and "${id}" share the tool name "${name}", so agents ` +
+            `are not offered "${id}".`,
         ),
         id,
       );
@@ -618,7 +615,7 @@ export function createStephook(parts: Parts): Stephook {
         report(
           'register',
           new Error(
-            `The page's code registered a journey with the id "${journey.id}", so the one StepHook published is not used. Remove it from the page's code.`,
+            `The page's code registered the journey "${journey.id}", so the published one is not used.`,
           ),
           journey.id,
         );
@@ -633,8 +630,7 @@ export function createStephook(parts: Parts): Stephook {
       guard('init', () => {
         if (parts.hasPage?.() === false) return;
         if (options !== undefined) {
-          if (options.debug)
-            console.warn('[stephook] init was already called. Ignoring this call.');
+          if (options.debug) console.warn('[stephook] init was already called.');
           return;
         }
         options = { ...input };
@@ -643,10 +639,18 @@ export function createStephook(parts: Parts): Stephook {
           bus.on('sdk_error', ({ during, error }) => console.error(`[stephook] ${during}:`, error));
         }
         if (siteKey !== undefined && parts.createBeacon) {
-          guard('beacon', () => {
-            beacon = parts.createBeacon?.(() => bundle?.ingest);
-            bus.on('event', (event) => beacon?.add(event));
-          });
+          // The code that sends is loaded apart. Each event goes to it once it is there, in order.
+          const { createBeacon } = parts;
+          const made = Promise.resolve().then(() => createBeacon(() => bundle?.ingest));
+          made.catch((error: unknown) => report('beacon', error));
+          bus.on(
+            'event',
+            (event) =>
+              void made.then(
+                (beacon) => beacon.add(event),
+                () => undefined,
+              ),
+          );
         }
         const localUrl = debug ? bundleUrl : undefined;
         if (siteKey !== undefined || localUrl !== undefined) {
@@ -675,11 +679,7 @@ export function createStephook(parts: Parts): Stephook {
     register: add,
     journey: (id) => ({ id, perform: (args, given) => performById(id, args, given) }),
     identify(given) {
-      for (const name of ['sessionId', 'personId'] as const) {
-        const id: unknown = given?.[name];
-        if (typeof id === 'string' && id !== '' && id.length <= ID_LENGTH) ids[name] = id;
-        else delete ids[name];
-      }
+      ids = { sessionId: idOf(given?.sessionId), personId: idOf(given?.personId) };
     },
     on: (type: string, handler: (event: never) => void) =>
       bus.on(type, handler as (event: unknown) => void),

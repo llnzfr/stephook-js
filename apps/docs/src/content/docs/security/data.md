@@ -8,21 +8,32 @@ sidebar:
 
 ## What the SDK sends today
 
-Nothing leaves the page except one request for your site bundle, and only when you give the SDK a
-site key. See [Content Security Policy](/security/csp/).
+Without a site key, nothing leaves the page. A journey raises events on the page, and they go
+nowhere unless your own code subscribes to them.
 
-The SDK doesn't send events anywhere. A journey raises events on the page, and they go nowhere
-unless your own code subscribes to them.
+With a site key, the SDK makes two kinds of request. See
+[Content Security Policy](/security/csp/).
+
+- One request for your site bundle.
+- Batches of journey events, to the address your site bundle names. A batch holds at most 50
+  events and 32 KB. It leaves when it is full and when the page is left. If the bundle names no
+  address, no event is sent.
 
 ## What a journey event holds
 
 An event describes where a journey is, not what the person typed.
 
 - When it happened, and the journey it belongs to.
-- A random id for the run, and a fingerprint of the journey's version.
-- For a step: which step, its status, and for a failure only the kind of failure.
-- For the end of a run: how the journey went, whether its goal was met, the step it ended on, and
-  who acted (a person, or an agent).
+- A random id for the event and for the run, and a fingerprint of the journey's version.
+- Your site key, the release of the site bundle in use, and the SDK's version.
+- The ids your own analytics uses for the visit and the person, only if your code gives them
+  with `stephook.identify`.
+- For a step: which step, where the run went, and for a failure only the kind of failure.
+- For the end of a run: how the journey went, whether its goal was met, the step it ended on, how
+  long it took, and what drove it (the page, a tool call, a link, your own code, or a test).
+
+The [events reference](/reference/events/) lists every field of every event. StepHook refuses an
+event with a field that is not on that list.
 
 ## What the SDK keeps in the browser
 
@@ -40,10 +51,12 @@ kept, and never filled.
 - **What a person types.** The SDK doesn't record it. A site's own error message can quote it, so
   an event carries the kind of error and never the message.
 - **Response bodies.** A journey can name fields of a response to report. Only those fields are
-  read, and nothing else.
+  read, and they are in the event that ends the run. Nothing else of the response is.
+- **What was thrown.** When something goes wrong inside the SDK, your handlers get the error. An
+  error's message can quote anything, so StepHook receives only its name, such as `TypeError`.
 - **A page's content,** other than what a `read` step returns to the agent that asked for it.
 
 ## Planned
 
-When StepHook receives results, this page will say what is stored, for how long, and where. That
-isn't built yet.
+The SDK can send events, but StepHook doesn't store them yet. When it does, this page will say
+what is stored, for how long, and where.

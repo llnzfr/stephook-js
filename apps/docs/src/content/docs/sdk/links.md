@@ -108,23 +108,23 @@ So a link is right for what the user would type into the form anyway, and wrong 
 
 ## Events
 
-Every event has the journey's id. None holds a value or the link itself.
+Every event below has the journey's id, except `unknown_journey`. None holds a value or the link
+itself. The [events reference](/reference/events/) lists every field.
 
-| Event                | When                                                                                                                                                                                                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `link_opened`        | A link started to fill the page. `missing`, `invalid` and `sensitive` each list argument names: required ones the link left out, ones whose value the journey doesn't take, and ones for a secret field. `unknown` is a count of names the journey has no argument for. `declaredAgent` is the link's `sh.via`. |
-| `link_value_ignored` | A field that came later turned out to take a secret, so its value was dropped. `argument` names it.                                                                                                                                                                                                             |
-| `link_performed`     | The link is done. `status` is `waiting_for_person` when it stopped at a `confirm`, or how the run ended.                                                                                                                                                                                                        |
-| `link_ignored`       | A link was left alone. `reason` says why: see below.                                                                                                                                                                                                                                                            |
+| Event             | When                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `partial_fill`    | A link started to fill the page. `missing`, `invalid` and `ignored` each list argument names: required ones the link left out, ones whose value the journey doesn't take, and ones for a secret field. `unknown` is a count of names the journey has no argument for. `via` is the link's `sh.via`. It is raised again, with `ignored` only, when a later page has a secret field. |
+| `link_performed`  | The link is done. `status` is `waiting_for_person` when it stopped at a `confirm`, or how the run ended.                                                                                                                                                                                                                                                                           |
+| `link_ignored`    | A link was left alone. `reason` says why: see below.                                                                                                                                                                                                                                                                                                                               |
+| `unknown_journey` | No journey with the id the link named was registered within 10 seconds. `name` is that id if it could be a journey's, or `invalid`.                                                                                                                                                                                                                                                |
 
 The run itself is recorded as any other, with `channel: 'url'`.
 
-| `reason`          | Why the link was left alone                                                 |
-| ----------------- | --------------------------------------------------------------------------- |
-| `unknown_journey` | No journey with this id was registered within 10 seconds.                   |
-| `not_ready`       | The journey is registered but was not ready within 10 seconds.              |
-| `turned_off`      | The journey, or every journey, is turned off or stopped by a kill switch.   |
-| `not_exposed`     | The journey is not offered by link.                                         |
-| `wrong_page`      | The journey starts on another page.                                         |
-| `no_confirm`      | The journey changes something and has no `confirm`.                         |
-| `framed`          | The page is inside another site's frame. The address bar is left as it was. |
+| `reason`      | Why the link was left alone                                                 |
+| ------------- | --------------------------------------------------------------------------- |
+| `not_ready`   | The journey is registered but was not ready within 10 seconds.              |
+| `turned_off`  | The journey, or every journey, is turned off or stopped by a kill switch.   |
+| `not_exposed` | The journey is not offered by link.                                         |
+| `wrong_page`  | The journey starts on another page.                                         |
+| `no_confirm`  | The journey changes something and has no `confirm`.                         |
+| `framed`      | The page is inside another site's frame. The address bar is left as it was. |

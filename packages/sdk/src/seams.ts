@@ -164,8 +164,11 @@ export interface Parts {
   variant?: (key: string) => string | undefined;
   /** How the SDK got onto the page. Defaults to `npm`. */
   install?: Install;
-  /** Sends events to StepHook. Made only with a site key, so without one nothing is sent. */
-  createBeacon?: (target: () => string | undefined) => Beacon;
+  /**
+   * Sends events to StepHook. Made only with a site key, so without one nothing is sent, and the
+   * code that sends is not loaded.
+   */
+  createBeacon?: (target: () => string | undefined) => Beacon | Promise<Beacon>;
   /** `false` where there is no page, such as on a server: `init` then does nothing. */
   hasPage?: () => boolean;
 }

@@ -45,7 +45,8 @@ On a server, `init` does nothing.
 
 Without a site key, the SDK makes no network request, to StepHook or anyone else. Events go only
 to your `stephook.on` handlers on the page. With a site key, it fetches that site's bundle from
-StepHook: data only, never code. A test checks this in Chromium, Firefox and
+StepHook: data only, never code. It then also sends its events to the address that bundle names,
+in batches of at most 50 events and 32 KB, when a batch fills and when the page is left. A test checks this in Chromium, Firefox and
 WebKit, and fails on any request the SDK makes.
 
 ## Script tag
@@ -107,7 +108,7 @@ performed, and while a run waits at it, the element's kind is checked:
 
 A `confirm` may also name a dialog that holds a `<key>-approve` button. An element of the wrong
 kind, a key that is missing, and two separate visible elements where the step needs one all fail the
-step (`not_operable` or `not_found`) and emit `marker_error`. Another element is never used instead.
+step (`not_operable` or `not_found`) and emit `step_error`. Another element is never used instead.
 
 ## The observer
 
@@ -155,19 +156,22 @@ marked element or not, starts the gap again. When it runs out the run ends `aban
 `run_ended` has `reason: 'stale'` and the step. A stale run is over: only the journey's first step
 starts another.
 
-| Event          | Fields                                                                                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run_started`  | `runId`, `journeyVersion`, `channel`                                                                                                                        |
-| `step`         | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), and when someone acted `trusted` (the browser's `isTrusted`) and `actor` |
-| `run_ended`    | those three, `path` and `goal`, and where they apply `step`, `reason`, `errorKind` and `marker`                                                             |
-| `marker_error` | those three when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`     |
+| Event         | Fields                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `run_started` | `runId`, `journeyVersion`, `channel`                                                                                                                               |
+| `transition`  | those, `stepId`, `stepKind`, `from`, `to`, `cause` (`done`, `skipped`, `approved` or `declined`), `isTrusted` when someone acted, and `offPath` when nothing moved |
+| `step_error`  | `stepId`, `stepKind`, `errorKind` and `marker`, and for a marker that is wrong `value`, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`              |
+| `confirm`     | `stepId`, `level` and `answer` (`confirmed`, `declined` or `stale`)                                                                                                |
+| `run_ended`   | `path`, `goal` and `ms`, and where they apply `stepId`, `reason`, `errorKind`, `marker` and `report`                                                               |
 
 `channel` says what drove the run: `page` when nobody performed it, `webmcp`, `url` (a link), `bot`
-or `test`. A run that a call joins takes that call's channel from there on.
-`actor` says who did one step: the channel that performed it, or `page` for input on the page
-itself, such as the user's answer at a `confirm`.
+or `test`. A run that a call joins takes that call's channel from there on. No event says who did
+one step: `isTrusted` is the browser's word on whether a person's own input did it, such as the
+user's answer at a `confirm`. A `step_error` with `rejected` is the site refusing an input: the run
+stays at the step, and no `transition` is raised for it.
 
-No event holds a value, a response body or the site's message.
+No event holds a value or the site's message, and of a response only the fields the goal's
+`report` names, on `run_ended`.
 
 **Across pages.** The observer saves the run to `sessionStorage` (`stephook.run.<journey id>`)
 each time it moves and when the page unloads, and the next page goes on with it: same run id, same
@@ -212,9 +216,10 @@ tool. It is its own chunk, loaded when a journey exposes it.
   | `declined`, `abandoned` | The person said no at a `confirm`, or the visit ended first.                                                            |
   | `not_run`               | The page was left as it was. `error.kind` is `invalid_arguments`, `not_started`, `busy`, `cancelled` or `turned_off`.   |
 
-- **Events**: `tool_registered` says whether the browser's own WebMCP answers (`native`) or the
-  `polyfill`; `tool_unavailable` has a `reason`; `tool_call` has the `status`, the `goal` once the run is over, and the
-  `errorKind` and `step` of an error, never its message.
+- **Events**: `connection` says whether the tool is offered (`ok`), with what answers as `binding`
+  (the browser's own WebMCP is `native`, else the `polyfill`) or the `reason` it is not; `tool_call`
+  has the `status`, the `goal` once the run is over, and the `errorKind` and `stepId` of an error,
+  never its message.
 - **No WebMCP in the browser?** The [official polyfill](https://github.com/w3c-oss/webmcp-polyfill) is
   loaded, unmodified, as another chunk. Scripts and extensions that read the page's tools can then
   find them. WebMCP needs HTTPS or localhost.
@@ -246,12 +251,12 @@ or `/#/book?sh.journey=…` on a site that routes with `#`.
 - The values a later page still has to fill are kept with the run (`RunKeep.link`), so they cross a
   page load in `sessionStorage` and go when the link is done or the run ends.
 
-| Event                | Fields                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| `link_opened`        | `missing`, `invalid`, `sensitive` (argument names), `unknown` (a count), `declaredAgent` |
-| `link_value_ignored` | `argument`, `reason`                                                                     |
-| `link_performed`     | `status`, `goal`, `ms`, and on an error `errorKind` and `step`                           |
-| `link_ignored`       | `reason`                                                                                 |
+| Event             | Fields                                                                       |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `partial_fill`    | `missing`, `invalid`, `ignored` (argument names), `unknown` (a count), `via` |
+| `link_performed`  | `status`, `goal`, `ms`, and on an error `errorKind` and `stepId`             |
+| `link_ignored`    | `reason`                                                                     |
+| `unknown_journey` | `name`: the id the link named if it could be a journey's, or `invalid`       |
 
 No event holds a value or the link.
 
@@ -298,8 +303,8 @@ state and the four final paths. There are no parallel or history states and no d
 - **Events.** `done` (at a `read`, with the element's text as `value` when an agent will get it),
   `error` with a step error kind, `approve` and `decline` at a `confirm`, `seen` with the visible
   markers at a `branch`, then `goal.met`, `goal.failed`, `abandon` and `activity` at any step. An event naming a
-  step the run is not at is ignored. A step event carries the channel as `actor`, such as `webmcp`, when a
-  call performed the action, and no actor otherwise.
+  step the run is not at is ignored. A step event sent to the run carries the channel as `actor`, such as `webmcp`, when a
+  call performed the action, and no actor otherwise. That stays inside the SDK: no event the page raises has it.
 - **Steps that may be skipped.** A state marked `optional`, or `required: false`, still waits for
   its event. The observer sends `done` (or `approve`) once it sees the step was passed over.
 - **Errors.** `rejected` keeps the run at its step with the site's message in `context.rejected`,
@@ -319,6 +324,27 @@ state and the four final paths. There are no parallel or history states and no d
   subscriber's error is reported, and the other subscribers and the run carry on.
 - **Snapshots.** `snapshot()` is plain JSON; `restore()` continues a run of the same machine (same
   format and journey hash), its timer with the time it had left.
+
+## Events
+
+Every module emits through one bus (`src/events.ts`), which adds what every event carries: the
+format's version, a random id, the time, the site key, the bundle in use, the SDK's version and how
+it was installed, and the ids from `stephook.identify`. The types are `EventMap` in
+`@stephook/protocol`, and its `event.v1.json` is what StepHook checks each event against. The tests
+check every event they hear against it too.
+
+- **`stephook.on(type, handler)`** is typed by the event's `type`, and `on('event', handler)` hears
+  all of them. Augment `JourneySteps` in `@stephook/protocol` and `journeyId` and `stepId` are your
+  own ids. A handler only listens: what it throws is reported once as an `sdk_error`.
+- **`stephook.identify({ sessionId, personId })`** gives the ids your own analytics uses, so results
+  can be joined with it. Each is a string of at most 128 characters. Never a name or an address.
+- **What was thrown** is on `sdk_error` and `connection` as `error`, for handlers on the page only.
+  It can hold anything, so StepHook receives its name alone, as `thrown`.
+- **The beacon** (`src/beacon.ts`) exists only with a site key. It sends events as
+  `{ "events": [...] }` with `navigator.sendBeacon`, as `text/plain` so the browser asks nothing
+  first, to the `ingest` address of the checked bundle: when 50 events or 32 KB wait, when the page
+  is left, and when it is hidden. Until a bundle names an address the newest 200 events wait.
+  Nothing is retried, and nothing is sent to an address that is not `https`.
 
 ## Site bundle
 

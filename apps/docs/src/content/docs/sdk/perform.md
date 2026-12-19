@@ -67,8 +67,8 @@ The kinds of `not_run`:
 
 ## The channel of a run
 
-Every run records what drove it. The channel is in the `run_started`, `step` and `run_ended`
-events, and nowhere in the journey.
+Every run records what drove it. The channel is in every event of the run, such as
+`run_started`, `transition` and `run_ended`, and nowhere in the journey.
 
 | `channel` | The run was driven by                                                           |
 | --------- | ------------------------------------------------------------------------------- |
@@ -80,9 +80,9 @@ events, and nowhere in the journey.
 
 A run that a person starts and a call then joins takes the channel of that call from there on.
 
-A `step` event also has an `actor`: the channel that did the step, or `page` when it was done on the
-page itself. In a run with the channel `webmcp`, the step where the user approved has the actor
-`page`.
+No event says who did one step: a journey has one user. A `transition` does have `isTrusted`, the
+browser's own word on whether a person's input did the step. In a run with the channel `webmcp`,
+the step where the user pressed the button to approve has `isTrusted: true`.
 
 ## In a test
 
