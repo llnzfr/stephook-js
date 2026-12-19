@@ -1,19 +1,32 @@
 # @stephook/sdk
 
-The StepHook runtime: it follows journeys on the page, whoever acts. Pre-release: names may change
-before 1.0.
+The StepHook SDK: the browser runtime that follows journeys on the page, whoever acts, and
+helpers for your server. Pre-release: names may change before 1.0.
+
+```sh
+npm i @stephook/sdk
+```
+
+| Import                  | Holds                                                      | Runs in            |
+| ----------------------- | ---------------------------------------------------------- | ------------------ |
+| `@stephook/sdk/browser` | The runtime: observer, statechart, WebMCP driver, settings | The page           |
+| `@stephook/sdk/server`  | Server helpers (the first is still to come)                | Server routes only |
+| `@stephook/sdk`         | Shared types only, no code                                 | Anywhere           |
+
+Each entry point is its own set of files, so a page bundle never holds server code. The server
+entry throws if it is loaded in a page.
 
 ```ts
-import { stephook } from '@stephook/sdk';
-import getQuote from './journeys/get-quote';
+import { stephook } from '@stephook/sdk/browser';
 
 stephook.on('event', (event) => console.log(event.type, event));
-stephook.init({ siteKey: 'sk_live_abc123', journeys: [getQuote] });
+stephook.init({ siteKey: 'sk_live_abc123' });
 ```
 
 The observer follows each journey, whoever acts. The WebMCP driver offers it to agents as a tool.
 
-- **`init(options)`** starts the SDK. Only the first call counts. Options: `journeys`, `siteKey`,
+- **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey`, `journeys` (journey data for local
+  development and tests; the product team builds production journeys in StepHook, and loading them from there is still to come),
   `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
   `publicKeys` if you sign them, and `debug`. Without a `siteKey` or a `settingsUrl` the SDK makes no network request.
 - **`register(journey)`** adds a journey, before or after `init`, and returns a function that
@@ -26,17 +39,38 @@ The observer follows each journey, whoever acts. The WebMCP driver offers it to 
 
 On a server, `init` does nothing.
 
+## Script tag
+
+Sites without a build step load the same runtime from jsDelivr, which serves the npm package's
+files. Pin a version and keep the SRI hash: StepHook hosts no code. The tag reads its site key from
+`data-site-key`, starts at once, and puts the SDK on `window.stephook`.
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@stephook/sdk@VERSION/dist/browser.global.js"
+  integrity="sha384-HASH"
+  crossorigin="anonymous"
+  data-site-key="sk_live_abc123"
+></script>
+```
+
+`browser.global.js` is one self-contained file, so its hash covers everything it runs. It leaves
+out the WebMCP polyfill and the `debug` checks: a site that offers WebMCP adds the official
+polyfill's own tag (`@w3c/webmcp-polyfill/dist/polyfill.js`) before this one, and `debug` needs the
+npm package.
+
 ## How it fits together
 
 `src/seams.ts` has the interfaces. All of it is internal.
 
 - **The observer** is attached to every journey. It starts runs with `startRun()` and is the only
   one that sends them events.
-- **A driver** is attached to the journeys whose `expose` lists it, and loads as its own chunk the
-  first time one does. It gets a read-only view of the run and acts on the page, where the observer
+- **A driver** is attached to the journeys whose `expose`, from settings or else the journey, lists
+  it, and loads as its own chunk the first time one does. An exposed journey with no tool name or
+  description in either place gets no driver, and the shell reports an `sdk_error`. It gets a read-only view of the run and acts on the page, where the observer
   sees it.
-- **The resolver** is the only way to read a lever. A text comes from the visit's variant, then
-  settings, then the journey. Whether a confirmation is required comes from settings, then the
+- **The resolver** is the only way to read a lever. The tool's name and description come from the
+  visit's variant, then settings, then the journey's `tool`. Whether a confirmation is required comes from settings, then the
   journey.
 - **Tool names** come from settings, then the journey's id with `_` for `-`. When two running
   journeys have the same name, the one registered first keeps its tool. The other is reported as an
@@ -110,8 +144,9 @@ tool. It is its own chunk, loaded when a journey exposes it.
   **remove `data-agent` from HTML your users write**: many sanitizers keep `data-*` attributes.
 - **The observer does the rest.** The driver reads the run to know what comes next, and waits for it
   to move. Without an observer, nothing happens after the first step.
-- **What agents read** is the resolved name, title and descriptions, so settings change them. The
-  tool is offered again when they do. An argument without a description gets its title, or its id.
+- **What agents read** is the resolved tool name and description, so settings change them. The
+  tool is offered again when they do. Argument descriptions are the journey's own; an argument
+  without one gets its title, or its id.
 - **Every call answers** with a `status`:
 
   | `status`                                        | What it means                                                                                                           |
@@ -162,8 +197,8 @@ state and the final outcomes. There are no parallel or history states and no dep
   soon as the run moves, and must not be sent in an event. Every other kind ends the run as
   `failed`, with the kind and the marker in `context.error` and the step in `context.step`.
 - **Outcomes.** A run ends in one of `succeeded`, `failed`, `person_declined`, `handed_over`,
-  `abandoned` or `wrong_outcome`. After a `takeOver` the run still waits for the goal, and
-  `context.handedOver` names the step, so a run the person finished is `succeeded` with it set.
+  `abandoned` or `wrong_outcome`. No step leads to `handed_over` any more; it goes when run results
+  record the path and the goal separately.
 - **Never breaks the page.** An error inside the interpreter is caught, reported once through the
   `report` option, and ends the run as `failed` with the kind `unexpected` and `internal: true`. A
   subscriber's error is reported, and the other subscribers and the run carry on.

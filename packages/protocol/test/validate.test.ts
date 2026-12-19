@@ -20,13 +20,13 @@ describe('validateJourney', () => {
     ['unknown-kind', '$.steps[1]', /Unknown step kind: use one of fill, choose/],
     ['mixed-kinds', '$.steps[0]', /one kind, not click and waitFor/],
     ['duplicate-id', '$.steps[1]', /Two steps have the id "next"/],
-    ['only-confirm', '$.steps', /at least one step an agent performs/],
-    ['step-after-take-over', '$.steps[1]', /must be the last step/],
+    ['only-confirm', '$.steps', /at least one step that acts on the page/],
+    ['take-over-step', '$.steps[1]', /no `takeOver` step.*a `confirm`.*with a `level`/],
     // There is no code step: a tool can do only what the page does.
     [
       'run-step',
       '$.steps[0]',
-      /Unknown step kind: use one of fill, choose, click, waitFor, confirm, takeOver, branch, read\./,
+      /Unknown step kind: use one of fill, choose, click, waitFor, confirm, branch, read\./,
     ],
     ['bad-argument-schema', '$.steps[0].schema.type', /Not valid JSON Schema/],
     ['bad-intent', '$.intent', /"get.quote" is not an intent/],
@@ -44,14 +44,32 @@ describe('validateJourney', () => {
     ['an unknown driver', { expose: ['markup'] }, '$.expose[0]', /webmcp/],
     // There are no targets any more: the observer always runs.
     ['targets', { targets: ['webmcp'] }, '$', /Unknown field: "targets"/],
-    // Keyed text is a plain string: it reaches agents only.
+    // Tool text is a plain string, written once: there is no per-target wording.
     [
       'per-target text',
-      { description: { default: 'x', webmcp: 'y' } },
-      '$.description',
+      { tool: { name: 'get_quote', description: { default: 'x', webmcp: 'y' } } },
+      '$.tool.description',
       /a string of text/,
     ],
-    ['empty text', { description: '' }, '$.description', /a string of text/],
+    [
+      'empty text',
+      { tool: { name: 'get_quote', description: '' } },
+      '$.tool.description',
+      /a string of text/,
+    ],
+    ['an empty title', { title: '' }, '$.title', /a string of text/],
+    [
+      'a tool without a description',
+      { tool: { name: 'get_quote' } },
+      '$.tool.description',
+      /Missing "description"/,
+    ],
+    [
+      'a tool without a name',
+      { tool: { description: 'Get a quote' } },
+      '$.tool.name',
+      /Missing "name"/,
+    ],
     [
       'a done condition that is neither',
       { goal: { start: { marker: 'a' }, done: {} } },
@@ -103,14 +121,55 @@ describe('validateJourney', () => {
       /Unknown field: "text"/,
     ],
     [
+      'a confirm with text',
+      { steps: [{ click: 'a' }, { confirm: 'b', text: 'x' }] },
+      '$.steps[1]',
+      /A `confirm` has no `text`/,
+    ],
+    [
+      'a confirm with text inside a branch',
+      {
+        steps: [
+          { click: 'a' },
+          { branch: [{ when: { marker: 'b' }, steps: [{ confirm: 'c', text: 'x' }] }] },
+        ],
+      },
+      '$.steps[1].branch[0].steps[0]',
+      /A `confirm` has no `text`/,
+    ],
+    [
+      'a takeOver inside a branch',
+      {
+        steps: [
+          { click: 'a' },
+          { branch: [{ when: { marker: 'b' }, steps: [{ takeOver: 'c', text: 'x' }] }] },
+        ],
+      },
+      '$.steps[1].branch[0].steps[0]',
+      /no `takeOver` step/,
+    ],
+    [
+      'a top-level description',
+      { description: 'Get a quote' },
+      '$',
+      /no top-level `description`.*`tool.description`/,
+    ],
+    ['a toolName', { toolName: 'get_quote' }, '$', /no `toolName`: use `tool.name`/],
+    [
+      'expose: webmcp without a tool',
+      { tool: undefined, expose: ['webmcp'] },
+      '$.tool',
+      /exposed to webmcp, so it needs `tool: \{ name, description \}`/,
+    ],
+    [
       'a confirm level that is not one of ask, passkey or out-of-band',
-      { steps: [{ click: 'a' }, { confirm: 'b', text: 'x', level: 'sms' }] },
+      { steps: [{ click: 'a' }, { confirm: 'b', level: 'sms' }] },
       '$.steps[1].level',
       /ask.*passkey.*out-of-band/,
     ],
     [
       'a confirm that names a selector, not the marker of the site control',
-      { steps: [{ click: 'a' }, { confirm: '#approve', text: 'x' }] },
+      { steps: [{ click: 'a' }, { confirm: '#approve' }] },
       '$.steps[1].confirm',
       /lowercase letters/,
     ],
@@ -118,7 +177,7 @@ describe('validateJourney', () => {
       'reads alone, which change nothing on the page',
       { steps: [{ read: 'a' }, { read: 'b' }] },
       '$.steps',
-      /at least one step an agent performs/,
+      /at least one step that acts on the page/,
     ],
     [
       'a step id that names an outcome',
@@ -146,10 +205,21 @@ describe('validateJourney', () => {
     expect(errorsOf(journey({ expose }))).toEqual([]);
   });
 
+  it('accepts a journey with neither expose nor tool: it is observed only', () => {
+    expect(validateJourney(journey({ tool: undefined, expose: undefined }))).toMatchObject({
+      ok: true,
+      warnings: [],
+    });
+  });
+
+  it('accepts a tool on a journey that is not exposed, for settings to expose later', () => {
+    expect(errorsOf(journey({ expose: undefined }))).toEqual([]);
+  });
+
   it.each(['ask', 'passkey', 'out-of-band'])('accepts a confirm at level %s', (level) => {
-    expect(
-      errorsOf(journey({ steps: [{ click: 'a' }, { confirm: 'approve', text: 'x', level }] })),
-    ).toEqual([]);
+    expect(errorsOf(journey({ steps: [{ click: 'a' }, { confirm: 'approve', level }] }))).toEqual(
+      [],
+    );
   });
 
   it('rejects something that is not an object', () => {

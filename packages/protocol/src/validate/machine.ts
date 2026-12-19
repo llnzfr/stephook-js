@@ -27,7 +27,6 @@ registry.add(errors, {
 
 const base = {
   type: z.literal('step'),
-  keys: z.array(z.string().min(1)).min(1).optional(),
   timeout: milliseconds,
   errors,
 };
@@ -48,7 +47,6 @@ const stepStates = {
     on: z.strictObject({ approve: target, decline: target }),
     ...base,
   }),
-  takeOver: z.strictObject({ kind: z.literal('takeOver'), on: done, ...base }),
   branch: z.strictObject({
     kind: z.literal('branch'),
     cases: z.array(z.strictObject({ marker, to: target })).min(1),

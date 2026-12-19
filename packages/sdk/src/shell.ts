@@ -70,8 +70,6 @@ interface Registered {
   attachment?: Attachment | undefined;
 }
 
-const exposed = (journey: JourneyData) => journey.expose ?? (['webmcp'] as const);
-
 export function createStephook(parts: Parts): Stephook {
   const bus = createEventBus();
   const { guard, report } = bus;
@@ -79,7 +77,7 @@ export function createStephook(parts: Parts): Stephook {
   const loading = new Map<Driver, Promise<AgentDriver | undefined>>();
   let options: InitOptions | undefined;
   let settings: SettingsClient | undefined;
-  /** The name clashes already reported. */
+  /** The tool problems already reported: name clashes, and missing names or descriptions. */
   const clashes = new Set<string>();
   /** The driver acting on the page at this moment. */
   let actor: Driver | undefined;
@@ -117,7 +115,6 @@ export function createStephook(parts: Parts): Stephook {
     const { id } = journey;
     const listeners = new Set<() => void>();
     const context: JourneyContext = {
-      resolve: resolver.resolve,
       confirmRequired: resolver.confirmRequired,
       emit: (event) => bus.emit({ ...event, journeyId: id }),
       subscribe(listener) {
@@ -160,7 +157,7 @@ export function createStephook(parts: Parts): Stephook {
     const { journey } = entry;
     const tool: Tool = { name, drivers: new Set() };
     attachment.tool = tool;
-    for (const driverName of exposed(journey)) {
+    for (const driverName of entry.resolver.expose().value) {
       void load(driverName).then((driver) => {
         // The journey may have been stopped, removed or renamed while the driver loaded.
         if (driver === undefined || entry.attachment?.tool !== tool) return;
@@ -171,6 +168,7 @@ export function createStephook(parts: Parts): Stephook {
             driver.attach(journey, {
               ...attachment.context,
               toolName: name,
+              toolDescription: () => entry.resolver.tool('description').value ?? '',
               run: () => attachment.run?.view,
               act(action) {
                 const before = actor;
@@ -218,9 +216,30 @@ export function createStephook(parts: Parts): Stephook {
     const owners = new Map<string, Registered>();
     const names = new Map<Registered, string>();
     for (const entry of running) {
-      if (exposed(entry.journey).length === 0) continue;
+      const { resolver } = entry;
+      const expose = resolver.expose().value;
+      if (expose.length === 0) continue;
       const { id } = entry.journey;
-      const name = entry.resolver.toolName().value;
+      const name = resolver.tool('name').value;
+      const missing = [
+        name === undefined && 'name',
+        resolver.tool('description').value === undefined && 'description',
+      ].filter(Boolean);
+      if (name === undefined || missing.length > 0) {
+        const unnamed = `missing ${id} ${missing.join(' ')}`;
+        if (clashes.has(unnamed)) continue;
+        clashes.add(unnamed);
+        report(
+          'tool',
+          new Error(
+            `The journey "${id}" is exposed to ${expose.join(', ')}, but has no tool ` +
+              `${missing.join(' or ')} in the journey or in settings, so agents are not offered it. ` +
+              'Give it `tool: { name, description }`.',
+          ),
+          id,
+        );
+        continue;
+      }
       const owner = owners.get(name)?.journey.id;
       if (owner === undefined) {
         owners.set(name, entry);

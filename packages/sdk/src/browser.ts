@@ -1,0 +1,28 @@
+import { engine } from './engine';
+import { lazyObserver } from './observer/lazy';
+import { createSettingsClient } from './settings';
+import { createStephook } from './shell';
+
+const observer = lazyObserver(() => import('./observer').then((each) => each.createObserver()));
+
+/**
+ * The browser runtime: `@stephook/sdk/browser`. It never imports the server entry, so a page bundle
+ * holds no server code.
+ */
+
+/** The SDK. */
+export const stephook = createStephook({
+  engine,
+  observer,
+  createSettings: createSettingsClient,
+  drivers: {
+    async webmcp() {
+      // No agent can act on a journey before something observes it.
+      await observer.ready();
+      return (await import('./drivers/webmcp')).driver;
+    },
+  },
+  hasPage: () => typeof document !== 'undefined',
+});
+
+export type * from './index';

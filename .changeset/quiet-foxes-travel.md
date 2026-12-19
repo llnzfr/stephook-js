@@ -2,5 +2,5 @@
 '@stephook/protocol': minor
 ---
 
-The journey format: types, `defineJourney`, `validateJourney`, `collectArgs`, `listKeys` and the
-published JSON Schema.
+The journey format: types, `defineJourney`, `validateJourney`, `collectArgs` and the published JSON
+Schema.

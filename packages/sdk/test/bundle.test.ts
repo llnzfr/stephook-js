@@ -13,7 +13,7 @@ const DRIVER_BUDGET = 7 * 1024;
 describe('the built package', () => {
   it('keeps the driver, the validator and the signature check out of the core', async () => {
     const { output } = await build({
-      input: new URL('../dist/index.js', import.meta.url).pathname,
+      input: new URL('../dist/browser.js', import.meta.url).pathname,
       write: false,
       output: { format: 'esm', minify: true },
     });
@@ -58,7 +58,7 @@ describe('the built package', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('document', {});
-    const { stephook } = await import('../src/index');
+    const { stephook } = await import('../src/browser');
     stephook.init({ journeys: [quote] });
     await settle();
     expect(fetch).not.toHaveBeenCalled();

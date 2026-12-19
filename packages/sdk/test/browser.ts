@@ -1,14 +1,15 @@
-/** Runs the SDK in real Chromium: what the observer reads (events, layout, names) needs a browser. */
+/** Runs the SDK in a real browser (Chromium unless STEPHOOK_BROWSER says otherwise): what the observer reads (events, layout, names) needs a browser. */
 import { defineJourney, type Journey } from '@stephook/protocol';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import type { StephookEvent } from '../src/events';
+import { browserType } from './engine.browser';
 
 const ORIGIN = 'https://shop.example';
 const source = (path: string) =>
   JSON.stringify(new URL(`../src/${path}`, import.meta.url).pathname);
 
-/** The SDK as `src/index.ts` puts it together, with a driver the test plays. */
+/** The SDK as `src/browser.ts` puts it together, with a driver the test plays. */
 const entry = `
   import { engine } from ${source('engine/index.ts')};
   import { createObserver } from ${source('observer/index.ts')};
@@ -46,7 +47,9 @@ export async function launch() {
     output: { format: 'iife', codeSplitting: false },
   });
   script = output[0].code;
-  browser = await chromium.launch();
+  browser = await browserType.launch();
+  // The first page in an engine is the slow one. Pay for it here, not in the first test.
+  await (await browser.newPage()).close();
 }
 
 export const close = () => browser?.close();

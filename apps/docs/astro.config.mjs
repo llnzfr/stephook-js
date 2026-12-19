@@ -1,5 +1,7 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
+import starlightLinksValidator from 'starlight-links-validator';
+import starlightLlmsTxt from 'starlight-llms-txt';
 import { sections } from './src/sections.mjs';
 
 export default defineConfig({
@@ -7,6 +9,16 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'StepHook Docs',
+      // The links validator fails the build on a broken internal link or anchor. The llms.txt
+      // plugin writes llms.txt and llms-full.txt; every page also has a Markdown copy.
+      plugins: [
+        starlightLinksValidator(),
+        starlightLlmsTxt({
+          projectName: 'StepHook',
+          description:
+            'StepHook lets a site describe the tasks people do there as journeys, so AI agents can do them through the page.',
+        }),
+      ],
       logo: {
         light: './src/assets/logo-light.svg',
         dark: './src/assets/logo-dark.svg',
@@ -24,7 +36,10 @@ export default defineConfig({
       editLink: { baseUrl: 'https://github.com/stephook/stephook-js/edit/main/apps/docs/' },
       pagination: false,
       customCss: ['./src/styles/tokens.css', './src/styles/global.css'],
-      components: { Header: './src/components/Header.astro' },
+      components: {
+        Header: './src/components/Header.astro',
+        PageTitle: './src/components/PageTitle.astro',
+      },
       sidebar: sections.map(({ label, directory }) => ({
         label,
         collapsed: true,

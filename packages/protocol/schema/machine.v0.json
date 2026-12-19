@@ -182,14 +182,6 @@
               "type": "string",
               "const": "step"
             },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
             "timeout": {
               "type": "integer",
               "exclusiveMinimum": 0,
@@ -240,14 +232,6 @@
               "type": "string",
               "const": "step"
             },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
             "timeout": {
               "type": "integer",
               "exclusiveMinimum": 0,
@@ -294,14 +278,6 @@
               "type": "string",
               "const": "step"
             },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
             "timeout": {
               "type": "integer",
               "exclusiveMinimum": 0,
@@ -347,14 +323,6 @@
             "type": {
               "type": "string",
               "const": "step"
-            },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
             },
             "timeout": {
               "type": "integer",
@@ -418,14 +386,6 @@
               "type": "string",
               "const": "step"
             },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
             "timeout": {
               "type": "integer",
               "exclusiveMinimum": 0,
@@ -439,55 +399,6 @@
             "kind",
             "marker",
             "level",
-            "on",
-            "type",
-            "timeout",
-            "errors"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "const": "takeOver"
-            },
-            "on": {
-              "type": "object",
-              "properties": {
-                "done": {
-                  "$ref": "#/$defs/stateName"
-                }
-              },
-              "required": [
-                "done"
-              ],
-              "additionalProperties": false
-            },
-            "type": {
-              "type": "string",
-              "const": "step"
-            },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "timeout": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            },
-            "errors": {
-              "$ref": "#/$defs/errors"
-            }
-          },
-          "required": [
-            "kind",
             "on",
             "type",
             "timeout",
@@ -526,14 +437,6 @@
             "type": {
               "type": "string",
               "const": "step"
-            },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
             },
             "timeout": {
               "type": "integer",
@@ -596,14 +499,6 @@
             "type": {
               "type": "string",
               "const": "step"
-            },
-            "keys": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
             },
             "timeout": {
               "type": "integer",

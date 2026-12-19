@@ -6,14 +6,16 @@ sidebar:
 ---
 
 import { Code } from '@astrojs/starlight/components';
-import getQuote from '../../../samples/get-quote.ts?raw';
+import getQuote from '../../../samples/get-quote.journey.json?raw';
 
-This journey describes one task on a car insurer's site. Each step names an element by its
-`data-agent` marker, and acts on the same controls a person uses.
+A journey is data, not code. The product team builds it in StepHook, and developers add the markers
+it points at. This one describes one task on a car insurer's site. Each step names an element by its
+`data-stephook-key` marker, and acts on the same controls a person uses.
 
-<Code code={getQuote} lang="ts" title="get-quote.ts" />
+<Code code={getQuote} lang="json" title="get-quote.journey.json" />
 
-The `confirm` step names the site's own button. The agent stops there for the person to answer.
-The `read` step returns the price the page shows.
+The `confirm` step names the site's own button: the run stops there until the user answers it. The
+`read` step returns the price the page shows. `tool` is what agents read when `expose` offers the
+journey over WebMCP.
 
 The journey format is `v0` and will change.

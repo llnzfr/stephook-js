@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [needs repro]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: A minimal repository, snippet or journey that shows the problem.
+    validations:
+      required: true
+  - type: input
+    id: sdk-version
+    attributes:
+      label: SDK version
+      placeholder: '@stephook/sdk 0.1.0'
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 150
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: The agent that ran the journey, if one was involved.
+      placeholder: Claude, ChatGPT, a person, none
+  - type: dropdown
+    id: driver
+    attributes:
+      label: Driver
+      options:
+        - none
+        - webmcp
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or console output
+      render: shell

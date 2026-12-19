@@ -1,13 +1,15 @@
-/** The whole SDK in real Chromium: an agent calls the tool, the driver acts, the observer follows. */
-import { chromium, type Browser } from 'playwright';
+/** The whole SDK in a real browser: an agent calls the tool, the driver acts, the observer follows. */
+import type { Browser } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CallResult } from '../src/drivers/tool';
+import { browserType } from './engine.browser';
 
 const journey = {
   id: 'get-quote',
   intent: 'check.quote',
-  description: 'Get a quote',
+  tool: { name: 'get_quote', description: 'Get a quote' },
+  expose: ['webmcp'],
   goal: { start: { marker: 'form' }, done: { marker: 'result' } },
   steps: [
     { fill: 'zip', schema: { type: 'string', description: 'ZIP code' } },
@@ -55,7 +57,7 @@ beforeAll(async () => {
         resolveId: (id) => (id === 'page' ? id : null),
         load: (id) =>
           id === 'page'
-            ? `import { stephook } from ${JSON.stringify(new URL('../src/index.ts', import.meta.url).pathname)};
+            ? `import { stephook } from ${JSON.stringify(new URL('../src/browser.ts', import.meta.url).pathname)};
                window.stephook = stephook;`
             : null,
       },
@@ -64,7 +66,9 @@ beforeAll(async () => {
     output: { format: 'iife', codeSplitting: false },
   });
   script = output[0].code;
-  browser = await chromium.launch();
+  browser = await browserType.launch();
+  // The first page in an engine is the slow one. Pay for it here, not in the first test.
+  await (await browser.newPage()).close();
 }, 60_000);
 afterAll(() => browser?.close());
 

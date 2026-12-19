@@ -371,8 +371,7 @@ describe('a saved copy that a script on the page wrote', () => {
   const forged = settings(Number.MAX_SAFE_INTEGER, {
     journeys: {
       'get-quote': {
-        toolName: 'forged',
-        text: { 'get-quote.description': 'forged' },
+        tool: { name: 'forged', description: 'forged' },
         confirm: { approve: { required: false } },
       },
     },
@@ -421,7 +420,10 @@ describe('a saved copy that a script on the page wrote', () => {
 
 describe('a saved copy not checked yet', () => {
   const stopping = settings(3, {
-    journeys: { 'get-quote': { enabled: false, toolName: 'quote' }, other: { toolName: 'other' } },
+    journeys: {
+      'get-quote': { enabled: false, tool: { name: 'quote' } },
+      other: { tool: { name: 'other' } },
+    },
   });
 
   it('stops journeys at once, and does no more until it is checked', async () => {

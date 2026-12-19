@@ -7,7 +7,7 @@ import type { journeySchema } from '../src/validate';
 const base = {
   id: 'typed',
   intent: 'check.quote',
-  description: 'Typed',
+  tool: { name: 'typed', description: 'Typed' },
   goal: { start: { marker: 'a' }, done: { marker: 'b' } },
 } as const;
 
@@ -22,10 +22,7 @@ defineJourney({
 defineJourney({
   ...base,
   expose: [],
-  steps: [
-    { click: 'a' },
-    { confirm: 'approve', text: 'The person approves.', level: 'passkey', required: false },
-  ],
+  steps: [{ click: 'a' }, { confirm: 'approve', level: 'passkey', required: false }],
 });
 
 defineJourney({
@@ -47,14 +44,25 @@ defineJourney({ ...base, steps: [{ click: 'a', waitFor: 'b' }] });
 defineJourney({ ...base, steps: [{ click: 'a', schema: {} }] });
 // @ts-expect-error `fill` needs a schema
 defineJourney({ ...base, steps: [{ fill: 'a' }] });
-// @ts-expect-error keyed text is a plain string, with no per-target wording
-defineJourney({ ...base, steps: [{ takeOver: 'a', text: { default: 'x', webmcp: 'y' } }] });
+// @ts-expect-error there is no takeOver step
+defineJourney({ ...base, steps: [{ click: 'a' }, { takeOver: 'pay' }] });
+// @ts-expect-error a confirm has no text
+defineJourney({ ...base, steps: [{ click: 'a' }, { confirm: 'b', text: 'x' }] });
+// @ts-expect-error there is no toolName
+defineJourney({ ...base, toolName: 'typed', steps: [{ click: 'a' }] });
+// @ts-expect-error what agents read goes in tool.description
+defineJourney({ ...base, description: 'Typed', steps: [{ click: 'a' }] });
+// @ts-expect-error a tool needs both a name and a description
+defineJourney({ ...base, tool: { name: 'typed' }, steps: [{ click: 'a' }] });
+const perTarget = { name: 'a', description: { default: 'x' } };
+// @ts-expect-error tool text is a plain string, with no per-target wording
+defineJourney({ ...base, tool: perTarget, steps: [{ click: 'a' }] });
 // @ts-expect-error there are no targets
 defineJourney({ ...base, targets: ['webmcp'], steps: [{ click: 'a' }] });
 // @ts-expect-error `markup` is not a driver
 defineJourney({ ...base, expose: ['markup'], steps: [{ click: 'a' }] });
 // @ts-expect-error not a confirm level
-defineJourney({ ...base, steps: [{ click: 'a' }, { confirm: 'b', text: 'x', level: 'sms' }] });
+defineJourney({ ...base, steps: [{ click: 'a' }, { confirm: 'b', level: 'sms' }] });
 // @ts-expect-error `level` belongs to `confirm`
 defineJourney({ ...base, steps: [{ click: 'a', level: 'ask' }] });
 // @ts-expect-error there is no code step

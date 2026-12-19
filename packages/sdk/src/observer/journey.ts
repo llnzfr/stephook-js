@@ -77,7 +77,7 @@ type Status = 'done' | 'skipped' | 'rejected' | 'approved' | 'declined';
 
 const isField = ({ kind }: StepState) => kind === 'fill' || kind === 'choose';
 const isPassive = ({ kind }: StepState) =>
-  kind === 'waitFor' || kind === 'read' || kind === 'branch' || kind === 'takeOver';
+  kind === 'waitFor' || kind === 'read' || kind === 'branch';
 
 /** `randomUUID` is only there on a secure page. */
 const uuid = () =>
@@ -151,7 +151,7 @@ export function observeJourney(
       const state = steps.get(each);
       if (state === undefined) return;
       yield [each, state];
-      if (state.kind === 'branch' || state.kind === 'takeOver') return;
+      if (state.kind === 'branch') return;
     }
   }
 
@@ -305,9 +305,6 @@ export function observeJourney(
     const marker = state.marker;
 
     switch (state.kind) {
-      case 'takeOver':
-        send({ type: 'done', step: id }, 'done');
-        return true;
       case 'branch': {
         const visible = state.cases!.map((each) => each.marker).filter(isMarkerVisible);
         if (visible.length === 0) return false;
