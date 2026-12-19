@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Get a car insurance quote</title>
+  </head>
+  <body>
+    <h1>Get a car insurance quote</h1>
+    <form data-agent="form">
+      <p>
+        <label>ZIP code <input data-agent="zip" name="zip" inputmode="numeric" required /></label>
+      </p>
+      <p>
+        <label
+          >Make
+          <select data-agent="make" name="make" required>
+            <option value="">Choose one</option>
+            <option>Ford</option>
+            <option>Honda</option>
+            <option>Toyota</option>
+          </select>
+        </label>
+      </p>
+      <button data-agent="send">Get my quote</button>
+    </form>
+    <p data-agent="result" hidden>Your quote: $82 a month.</p>
+    <script src="/signals.js"></script>
+  </body>
+</html>

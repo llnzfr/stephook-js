@@ -1,0 +1,11 @@
+{
+  "$comment": "User-agent tokens that agents send when they act for a person. Check each against its vendor's docs before relying on it; the list goes stale.",
+  "tokens": [
+    "ChatGPT-User",
+    "ChatGPT Agent",
+    "Claude-User",
+    "Perplexity-User",
+    "MistralAI-User",
+    "Manus"
+  ]
+}
