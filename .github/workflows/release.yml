@@ -2,11 +2,14 @@ name: Release
 
 # On every push to main the `version` job opens or updates a "Version packages" pull request that
 # collects the changesets. Merging that pull request runs the `release` job, which publishes every
-# changed package to npm from the `production` environment and creates the GitHub releases. The publish uses npm trusted publishing (see
+# changed package to npm from the `production` environment and creates the GitHub releases. The
+# release is staged: npm holds each version until a maintainer approves it with 2FA. The publish uses npm trusted publishing (see
 # RELEASING.md).
 on:
   push:
     branches: [main]
+  # Stage again by hand from main, for example after fixing the npm trusted publisher.
+  workflow_dispatch:
 
 concurrency:
   group: release
@@ -20,7 +23,7 @@ jobs:
   # access and doesn't wait for the production environment.
   version:
     # Forks and copies of this repository have no npm trusted publisher.
-    if: github.repository == 'stephook/stephook-js'
+    if: github.repository == 'stephook/stephook-js' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,7 +62,8 @@ jobs:
     # commit keeps its title).
     if: >-
       github.repository == 'stephook/stephook-js' &&
-      (contains(github.event.head_commit.message, 'changeset-release/main') ||
+      (github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, 'changeset-release/main') ||
       startsWith(github.event.head_commit.message, 'Version packages'))
     runs-on: ubuntu-latest
     environment: production
@@ -81,8 +85,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install --global "npm@>=11.5.1"
+      # Trusted publishing needs npm 11.5.1 or later, and staged publishing needs 11.15.0.
+      - run: npm install --global "npm@>=11.15.0"
       - id: changesets
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
