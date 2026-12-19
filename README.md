@@ -5,6 +5,8 @@
 
 # stephook-js
 
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/stephook/stephook-js/badge)](https://scorecard.dev/viewer/?uri=github.com/stephook/stephook-js)
+
 The open-source packages for StepHook. Nothing is released yet.
 
 | Package                                   | What it is                                            |
