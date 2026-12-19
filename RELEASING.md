@@ -48,8 +48,9 @@ Publishing runs in GitHub Actions through
    2. Run `node scripts/publish-placeholder.mjs` to see what would be published, then
       `node scripts/publish-placeholder.mjs --publish`.
    3. For each package, open its settings on npmjs.com, choose "Trusted publisher", pick GitHub
-      Actions and enter the organization `stephook`, the repository `stephook-js`, and the
-      workflow file `release.yml`.
+      Actions and enter the organization `stephook`, the repository `stephook-js`, the
+      workflow file `release.yml` and the environment `production`. The publish job runs in that
+      GitHub environment, so npm refuses a publish from anywhere else.
    4. Revoke the token. From then on every release goes through the workflow.
 4. Keep `NPM_TOKEN` out of the repository's secrets. The workflow has no use for one.
 
