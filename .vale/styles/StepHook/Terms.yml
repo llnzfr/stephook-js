@@ -4,7 +4,7 @@ level: error
 ignorecase: false
 swap:
   Stephook: StepHook
-  stephook: StepHook
+  '(?<![-\w/@.])stephook(?![-\w/.])': StepHook
   Step Hook: StepHook
   Stephook's: StepHook's
   step hook: StepHook
