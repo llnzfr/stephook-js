@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-// @ts-expect-error The script is plain JavaScript.
 import { changelogPage } from '../scripts/changelog.mjs';
 
 test('a changelog becomes a page without its own title', () => {
