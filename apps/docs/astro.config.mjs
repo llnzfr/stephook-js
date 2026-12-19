@@ -2,6 +2,8 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
+import starlightTypeDoc from 'starlight-typedoc';
+import { apiReference } from './src/api-reference.mjs';
 import { sections } from './src/sections.mjs';
 
 export default defineConfig({
@@ -13,6 +15,9 @@ export default defineConfig({
       // plugin writes llms.txt and llms-full.txt; every page also has a Markdown copy.
       plugins: [
         starlightLinksValidator(),
+        // The API reference: written at build time from each package's published types, in
+        // `src/content/docs/api` (not committed). The sdk and protocol packages build first.
+        ...apiReference.map((each) => starlightTypeDoc(each)),
         starlightLlmsTxt({
           projectName: 'StepHook',
           description:

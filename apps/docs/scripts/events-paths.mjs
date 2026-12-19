@@ -7,3 +7,11 @@ export const EVENT_FORMAT = fileURLToPath(
 export const EVENTS_PAGE = fileURLToPath(
   new URL('../src/content/docs/reference/events.md', import.meta.url),
 );
+
+/** The published journey format, and the page written from it. */
+export const JOURNEY_FORMAT = fileURLToPath(
+  new URL('../../../packages/protocol/schema/journey.v0.json', import.meta.url),
+);
+export const JOURNEY_FORMAT_PAGE = fileURLToPath(
+  new URL('../src/content/docs/reference/journey-format.md', import.meta.url),
+);
