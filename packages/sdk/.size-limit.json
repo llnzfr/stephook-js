@@ -1,7 +1,7 @@
 [
   {
-    "name": "Loaded by every page with a journey (index and the observer)",
-    "path": ["dist/index.js", "dist/observer-*.js"],
+    "name": "Loaded by every page with a journey (the browser entry and the observer)",
+    "path": ["dist/browser.js", "dist/observer-*.js"],
     "limit": "20 kB",
     "gzip": true
   },
@@ -9,6 +9,12 @@
     "name": "Loaded only to perform a journey (WebMCP driver)",
     "path": "dist/webmcp-*.js",
     "limit": "15 kB",
+    "gzip": true
+  },
+  {
+    "name": "The script tag (one self-contained file, minified)",
+    "path": "dist/browser.global.js",
+    "limit": "20 kB",
     "gzip": true
   }
 ]

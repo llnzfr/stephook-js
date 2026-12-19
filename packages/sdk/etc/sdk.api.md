@@ -4,10 +4,7 @@
 
 ```ts
 
-import { defineJourney } from '@stephook/protocol';
 import { Journey } from '@stephook/protocol';
-
-export { defineJourney }
 
 // @public (undocumented)
 export type EventHandler = (event: StephookEvent) => void;
@@ -68,9 +65,6 @@ export interface Stephook {
     on(type: string, handler: EventHandler): () => void;
     register(journey: Journey): () => void;
 }
-
-// @public
-export const stephook: Stephook;
 
 // Warning: (ae-forgotten-export) The symbol "EventInput" needs to be exported by the entry point index.d.ts
 //

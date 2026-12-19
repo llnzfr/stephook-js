@@ -9,7 +9,7 @@ const ORIGIN = 'https://shop.example';
 const source = (path: string) =>
   JSON.stringify(new URL(`../src/${path}`, import.meta.url).pathname);
 
-/** The SDK as `src/index.ts` puts it together, with a driver the test plays. */
+/** The SDK as `src/browser.ts` puts it together, with a driver the test plays. */
 const entry = `
   import { engine } from ${source('engine/index.ts')};
   import { createObserver } from ${source('observer/index.ts')};
@@ -48,6 +48,8 @@ export async function launch() {
   });
   script = output[0].code;
   browser = await browserType.launch();
+  // The first page in an engine is the slow one. Pay for it here, not in the first test.
+  await (await browser.newPage()).close();
 }
 
 export const close = () => browser?.close();

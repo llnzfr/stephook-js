@@ -18,6 +18,7 @@
     "@fontsource-variable/figtree": "^5.2.0",
     "@fontsource-variable/public-sans": "^5.2.0",
     "@stephook/protocol": "workspace:*",
+    "@stephook/sdk": "workspace:*",
     "astro": "^7.4.14",
     "starlight-llms-txt": "^0.12.0"
   },
