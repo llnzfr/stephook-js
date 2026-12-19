@@ -1,4 +1,4 @@
-import { stephook } from '@stephook/sdk';
+import { stephook } from '@stephook/sdk/browser';
 
 // Stands in for your own analytics client.
 declare const analytics: { track(name: string, properties: Record<string, unknown>): void };

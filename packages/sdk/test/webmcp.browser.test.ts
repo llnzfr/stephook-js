@@ -57,7 +57,7 @@ beforeAll(async () => {
         resolveId: (id) => (id === 'page' ? id : null),
         load: (id) =>
           id === 'page'
-            ? `import { stephook } from ${JSON.stringify(new URL('../src/index.ts', import.meta.url).pathname)};
+            ? `import { stephook } from ${JSON.stringify(new URL('../src/browser.ts', import.meta.url).pathname)};
                window.stephook = stephook;`
             : null,
       },
