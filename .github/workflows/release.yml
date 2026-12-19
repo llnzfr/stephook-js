@@ -1,8 +1,9 @@
 name: Release
 
-# On every push to main this opens or updates a "Version packages" pull request that collects the
-# changesets. Merging that pull request publishes every changed package to npm and creates the
-# GitHub releases. The publish uses npm trusted publishing (see RELEASING.md).
+# On every push to main the `version` job opens or updates a "Version packages" pull request that
+# collects the changesets. Merging that pull request runs the `release` job, which publishes every
+# changed package to npm from the `production` environment and creates the GitHub releases. The publish uses npm trusted publishing (see
+# RELEASING.md).
 on:
   push:
     branches: [main]
@@ -15,10 +16,46 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  # Opens or updates the "Version packages" pull request. It can't publish, so it has no npm
+  # access and doesn't wait for the production environment.
+  version:
     # Forks and copies of this repository have no npm trusted publisher.
     if: github.repository == 'stephook/stephook-js'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm changeset version
+          pr-title: Version packages
+          commit-message: Version packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Publishes when the "Version packages" pull request is merged. It runs in the `production`
+  # environment, which npm's trusted publisher for each package requires by name.
+  release:
+    # The merge of the "Version packages" pull request (a merge commit names its branch, a squash
+    # commit keeps its title).
+    if: >-
+      github.repository == 'stephook/stephook-js' &&
+      (contains(github.event.head_commit.message, 'changeset-release/main') ||
+      startsWith(github.event.head_commit.message, 'Version packages'))
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
     permissions:
       contents: write
       pull-requests: write
@@ -37,7 +74,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install --global "npm@>=11.5.1"
-      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+      - id: changesets
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: pnpm changeset version
           publish-script: pnpm release
@@ -46,3 +84,28 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
+      # One CycloneDX software bill of materials per published package, attached to its release.
+      - name: Attach an SBOM to each release
+        if: steps.changesets.outputs.published == 'true'
+        run: |
+          echo "$PUBLISHED" | jq -r '.[] | "\(.name)@\(.version)"' | while read -r tag; do
+            dir=$(pnpm --silent --filter "${tag%@*}" exec pwd)
+            file="sbom-$(echo "${tag%@*}" | tr '/@' '--' | sed 's/^-//').cdx.json"
+            (cd "$dir" && pnpm --silent sbom --sbom-format cyclonedx --prod) > "$file"
+            gh release upload "$tag" "$file" --clobber
+          done
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Deploy the docs to production once packages are published, so docs.stephook.com
+  # describes the released packages (docs-deploy.yml, ENG-213).
+  docs:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/docs-deploy.yml
+    with:
+      production: true

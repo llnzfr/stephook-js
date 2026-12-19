@@ -21,7 +21,8 @@ export function fakeConnection() {
   return { connection, tools, call };
 }
 
-const marked = (marker: string) => document.querySelector<HTMLElement>(`[data-agent="${marker}"]`);
+const marked = (marker: string) =>
+  document.querySelector<HTMLElement>(`[data-stephook-key="${marker}"]`);
 
 /**
  * As much of an observer as a driver needs: it starts a run at the first step's element, sends the

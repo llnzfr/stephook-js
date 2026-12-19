@@ -15,8 +15,26 @@ import type { Intent } from './intent';
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Markers {}
 
-/** The value of a `data-stephook-key` attribute on the page. Never a CSS selector. */
+/**
+ * The value of a `data-stephook-key` attribute on the page: 1 to 64 lowercase letters, digits and
+ * hyphens. It names a kind of thing, and may repeat, as on the rows of a list. Never a CSS
+ * selector.
+ */
 export type Marker = [keyof Markers] extends [never] ? string : keyof Markers & string;
+
+/** One element among those that share a key: the one whose `data-stephook-value` is `value`. */
+export interface MarkerRef {
+  key: Marker;
+  /**
+   * The value of the element's `data-stephook-value` attribute: the public id of one item, such
+   * as a URL slug. Never an internal id or personal data, and never the value to type into a
+   * field.
+   */
+  value?: string;
+}
+
+/** How a step names its element: by key, or by key and value where the key repeats. */
+export type Locator = Marker | MarkerRef;
 
 /** JSON Schema (2020-12) for one argument. */
 export interface JsonSchema {
@@ -89,7 +107,7 @@ type Only<Field extends string> = {
 };
 
 interface StepBase {
-  /** Names the step's state. Defaults to its marker or key. Unique in the journey. */
+  /** Names the step's state. Defaults to its key. Unique in the journey. */
   id?: string;
   /** Milliseconds. */
   timeout?: number;
@@ -98,7 +116,7 @@ interface StepBase {
 export type FillStep<S = SchemaInput> = StepBase &
   Only<'fill' | 'schema' | 'optional'> & {
     /** Type a value into the marked field. The value is an argument of the journey. */
-    fill: Marker;
+    fill: Locator;
     schema: S;
     optional?: boolean;
   };
@@ -106,7 +124,7 @@ export type FillStep<S = SchemaInput> = StepBase &
 export type ChooseStep<S = SchemaInput> = StepBase &
   Only<'choose' | 'schema' | 'optional'> & {
     /** Pick from the marked list, select or radio group. The pick is an argument. */
-    choose: Marker;
+    choose: Locator;
     schema: S;
     optional?: boolean;
   };
@@ -114,13 +132,13 @@ export type ChooseStep<S = SchemaInput> = StepBase &
 export type ClickStep = StepBase &
   Only<'click'> & {
     /** Click the marked element. */
-    click: Marker;
+    click: Locator;
   };
 
 export type WaitForStep = StepBase &
   Only<'waitFor'> & {
     /** Wait until the marked element is present and visible. */
-    waitFor: Marker;
+    waitFor: Locator;
   };
 
 export type ConfirmStep = StepBase &
@@ -129,7 +147,7 @@ export type ConfirmStep = StepBase &
      * The user approves on the site's own confirmation control, named by its marker. StepHook
      * draws no dialog. A step only the account holder can pass is a `confirm` with a `level`.
      */
-    confirm: Marker;
+    confirm: Locator;
     /** Defaults to `true`. */
     required?: boolean;
     /** How the site's control confirms. Declared here and checked by the CLI. Defaults to `ask`. */
@@ -142,7 +160,7 @@ export type ReadStep<S = SchemaInput> = StepBase &
      * Wait until the marked element is visible, then return its value to the caller: a form
      * control's value, otherwise its rendered text. A hidden element fails the step.
      */
-    read: Marker;
+    read: Locator;
     /** Describes the value and coerces it from text. Without one, the value is a string. */
     schema?: S;
     optional?: boolean;

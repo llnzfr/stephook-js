@@ -89,10 +89,27 @@ npm package.
   `sdk_error` event, once per error, and once per handler that throws. The event's `error` is
   whatever was thrown: check it before you send it anywhere.
 
+## Markers
+
+A step finds its element by `data-stephook-key`, and by `data-stephook-value` where a key repeats
+and the step gives `{ key, value }`. There is no other lookup and no fallback. Before a step is
+performed, and while a run waits at it, the element's kind is checked:
+
+| Step               | The element with the key                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `fill`             | an `input` that takes a value, a `textarea`, a `select` or an element with `contenteditable`                        |
+| `choose`           | a `select`, a group holding radio buttons, checkboxes or options, or radio buttons or checkboxes that share the key |
+| `click`, `confirm` | a `button`, `a[href]`, a submit, button, checkbox or radio `input`, a `summary`, or an element with such a role     |
+| `read`, `waitFor`  | any element                                                                                                         |
+
+A `confirm` may also name a dialog that holds a `<key>-approve` button. An element of the wrong
+kind, a key that is missing, and two separate visible elements where the step needs one all fail the
+step (`not_operable` or `not_found`) and emit `marker_error`. Another element is never used instead.
+
 ## The observer
 
-`src/observer` turns what happens on elements marked with `data-agent` into step events, the same for
-a person, a browsing agent or a driver. It only listens: it never writes to the page. It is its own
+`src/observer` turns what happens on elements marked with `data-stephook-key` into step events, the
+same for a person, a browsing agent or a driver. It only listens: it never writes to the page. It is its own
 chunk, loaded with the first journey, and a driver is attached only once it is listening.
 
 - **A run starts** with the first input on the goal's start marker or the first step. A journey
@@ -125,11 +142,12 @@ A shorter step `timeout` shortens the 10 seconds. The timeout of a `fill`, `choo
 only while the page isn't ready for it, so a person can take their time. After 5 minutes with no
 input the run is `abandoned`.
 
-| Event         | Fields                                                                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run_started` | `runId`, `journeyVersion`                                                                                                                                  |
-| `step`        | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), `trusted` (the browser's `isTrusted`) and, when a driver acted, `actor` |
-| `run_ended`   | those two, `outcome`, and where they apply `step`, `errorKind`, `marker` and `handedOver`                                                                  |
+| Event          | Fields                                                                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_started`  | `runId`, `journeyVersion`                                                                                                                                  |
+| `step`         | those, `step`, `status` (`done`, `skipped`, `rejected`, `approved` or `declined`), `trusted` (the browser's `isTrusted`) and, when a driver acted, `actor` |
+| `run_ended`    | those two, `outcome`, and where they apply `step`, `errorKind`, `marker` and `handedOver`                                                                  |
+| `marker_error` | those two when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`      |
 
 No event holds a value, a response body or the site's message.
 
@@ -148,7 +166,8 @@ tool. It is its own chunk, loaded when a journey exposes it.
 - **One element per marker.** If a person can see two separate elements with a step's marker, one may
   be a copy in content a visitor wrote, so the tool uses neither and the step fails as
   `not_operable`. Hidden ones don't count. This can't tell when the copy is the only one showing, so
-  **remove `data-agent` from HTML your users write**: many sanitizers keep `data-*` attributes.
+  **remove `data-stephook-key` from HTML your users write**: many sanitizers keep `data-*`
+  attributes.
 - **The observer does the rest.** The driver reads the run to know what comes next, and waits for it
   to move. Without an observer, nothing happens after the first step.
 - **What agents read** is the resolved tool name and description, so settings change them. The

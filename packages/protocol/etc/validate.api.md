@@ -777,6 +777,7 @@ export const machineSchema: z.ZodObject<{
         kind: z.ZodLiteral<"fill">;
         marker: z.ZodString;
         optional: z.ZodOptional<z.ZodLiteral<true>>;
+        value: z.ZodOptional<z.ZodString>;
         on: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
@@ -793,6 +794,7 @@ export const machineSchema: z.ZodObject<{
         kind: z.ZodLiteral<"choose">;
         marker: z.ZodString;
         optional: z.ZodOptional<z.ZodLiteral<true>>;
+        value: z.ZodOptional<z.ZodString>;
         on: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
@@ -808,6 +810,7 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
         kind: z.ZodLiteral<"click">;
         marker: z.ZodString;
+        value: z.ZodOptional<z.ZodString>;
         on: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
@@ -823,6 +826,7 @@ export const machineSchema: z.ZodObject<{
         }, z.core.$strict>;
         kind: z.ZodLiteral<"waitFor">;
         marker: z.ZodString;
+        value: z.ZodOptional<z.ZodString>;
         on: z.ZodObject<{
             done: z.ZodString;
         }, z.core.$strict>;
@@ -839,6 +843,7 @@ export const machineSchema: z.ZodObject<{
         kind: z.ZodLiteral<"confirm">;
         marker: z.ZodString;
         required: z.ZodOptional<z.ZodLiteral<false>>;
+        value: z.ZodOptional<z.ZodString>;
         level: z.ZodEnum<{
             "out-of-band": "out-of-band";
             ask: "ask";
@@ -876,6 +881,7 @@ export const machineSchema: z.ZodObject<{
         kind: z.ZodLiteral<"read">;
         marker: z.ZodString;
         optional: z.ZodOptional<z.ZodLiteral<true>>;
+        value: z.ZodOptional<z.ZodString>;
         schema: z.ZodOptional<z.ZodObject<{
             description: z.ZodOptional<z.ZodString>;
             title: z.ZodOptional<z.ZodString>;
@@ -962,8 +968,8 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:922:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:926:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:928:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:932:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

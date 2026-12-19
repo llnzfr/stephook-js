@@ -11,8 +11,11 @@ import {
   type MachineState,
   type Outcome,
   type StepErrorKind,
+  type StepKind,
+  type StepState,
 } from '@stephook/protocol';
 import type { RunSnapshot, RunView } from '../engine';
+import { allMarked, describeMark, type Mark } from '../markers';
 import type { DriverContext } from '../seams';
 import { checkArgs, type Args } from './args';
 import { Cancelled, Pacer } from './pacer';
@@ -165,7 +168,7 @@ class Performance {
             },
           });
         }
-        const blocked = await this.#usable(state.marker!, Math.min(limits.ready, state.timeout));
+        const blocked = await this.#usable(step, Math.min(limits.ready, state.timeout));
         // The run moved while the page was getting ready: a person may be helping. Look again.
         if (pacer.moves !== moves) continue;
         if (blocked) return this.#failed(blocked.kind, blocked.message, step);
@@ -213,7 +216,7 @@ class Performance {
     const first = machine.states[machine.initial]!;
     const isHere =
       first.type === 'step' && isAction(first.kind)
-        ? () => isShown(journey.goal.start.marker) || isShown(first.marker!)
+        ? () => isShown(journey.goal.start) || isShown(markOf(first))
         : () => this.pacer.active() !== undefined;
     if (await this.pacer.until(limits.start, this.pacer.moves, isHere)) return undefined;
     return notRun(
@@ -230,9 +233,10 @@ class Performance {
     const { machine, memory, limits, schema } = this.call;
     for (const step of earlier) {
       const value = args[step];
-      const marker = (machine.states[step] as { marker?: string }).marker;
-      if (value === undefined || marker === undefined) continue;
-      if (!isShown(marker)) {
+      const state = machine.states[step] as StepState;
+      if (value === undefined || state.marker === undefined) continue;
+      const mark = markOf(state);
+      if (!isShown(mark)) {
         const isKnown = Object.hasOwn(memory.values, step);
         if (isKnown && String(memory.values[step]) === String(value)) continue;
         // A step in a branch the run didn't take was never answered, so its value changes nothing.
@@ -246,8 +250,8 @@ class Performance {
           },
         });
       }
-      if (holds(find(marker)!, value)) continue;
-      const blocked = await this.#usable(marker, limits.ready);
+      if (holds(find(mark)!, value, groupOf(state))) continue;
+      const blocked = await this.#usable(step, limits.ready);
       if (blocked) return this.#failed(blocked.kind, blocked.message, step);
       const refused = this.#act(step, value);
       if (refused) return refused;
@@ -258,22 +262,41 @@ class Performance {
   }
 
   /** Waits until a person could use the element. Returns what is still in the way. */
-  async #usable(marker: string, ms: number): Promise<Obstacle | undefined> {
+  async #usable(step: string, ms: number): Promise<Obstacle | undefined> {
+    const state = this.call.machine.states[step] as StepState;
+    const mark = markOf(state);
     let blocked: Obstacle | undefined;
-    await this.pacer.until(ms, undefined, () => (blocked = obstacle(marker)) === undefined);
+    await this.pacer.until(
+      ms,
+      undefined,
+      () => (blocked = obstacle(mark, state.kind)) === undefined,
+    );
+    // With a run, the observer reports the same when the step fails. Without one, nothing would.
+    if (blocked?.marking && this.pacer.active() === undefined) {
+      this.call.context.emit({
+        type: 'marker_error',
+        step,
+        stepKind: state.kind,
+        key: mark.marker,
+        ...(mark.value !== undefined && { value: mark.value }),
+        ...blocked.marking,
+      });
+    }
     return blocked;
   }
 
   /** Performs one step. Returns a result only if the control could not take it. */
   #act(step: string, value: unknown): CallResult | undefined {
     const { machine, context, memory } = this.call;
-    const { kind, marker } = machine.states[step] as { kind: string; marker: string };
-    const element = find(marker)!;
+    const state = machine.states[step] as StepState;
+    const { kind } = state;
+    const mark = markOf(state);
+    const element = find(mark)!;
     let failure: unknown;
     context.act(() => {
       try {
         if (kind === 'click') click(element);
-        else if (kind === 'choose') choose(element, value);
+        else if (kind === 'choose') choose(element, value, groupOf(state));
         else fill(element, value);
       } catch (error) {
         failure = error;
@@ -283,7 +306,7 @@ class Performance {
     if (failure instanceof NotAControl) {
       return this.#failed(
         'not_operable',
-        `The element marked "${marker}" ${failure.message}.`,
+        `The element with ${describeMark(mark)} ${failure.message}.`,
         step,
       );
     }
@@ -320,8 +343,7 @@ class Performance {
   #rejected(step: string, message: string): CallResult {
     const { machine, schema } = this.call;
     const fields = Object.keys(schema.properties).flatMap((argument) => {
-      const { marker } = machine.states[argument] as { marker: string };
-      const text = complaint(marker);
+      const text = complaint(markOf(machine.states[argument] as StepState));
       return text === undefined ? [] : [{ argument, message: text || errorMessages.rejected }];
     });
     const argument = Object.hasOwn(schema.properties, step) ? step : fields[0]?.argument;
@@ -351,5 +373,11 @@ class Performance {
   }
 }
 
-const isAction = (kind: string | undefined) =>
+const markOf = ({ marker, value }: StepState): Mark => ({ marker: marker!, value });
+
+/** Every element with a `choose` step's mark: radio buttons that share a key are one control. */
+const groupOf = (state: StepState) =>
+  state.kind === 'choose' ? allMarked(markOf(state)) : undefined;
+
+const isAction = (kind: StepKind | undefined) =>
   kind === 'fill' || kind === 'choose' || kind === 'click';

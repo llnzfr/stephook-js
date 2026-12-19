@@ -21,10 +21,21 @@ function described<T extends z.ZodType>(schema: T, description: string): T {
   return schema;
 }
 
-/** Markers, keys and step ids. No dots, so text keys stay unambiguous. */
+/** Step ids. No dots, so text keys stay unambiguous. */
 export const NAME = /^[a-z][a-z0-9-]*$/;
+/** The value of a `data-stephook-key` attribute. */
+export const KEY = /^[a-z0-9-]{1,64}$/;
 
 const name = (description: string) => described(z.string().regex(NAME), description);
+const key = () => z.string().regex(KEY);
+/** A `data-stephook-value`: the public id of one item. */
+export const markerValue = z.string().min(1).max(256);
+/** A key, or a key and the value that picks one element among those that share it. */
+const locator = (description: string) =>
+  described(
+    z.union([key(), z.strictObject({ key: key(), value: markerValue.optional() })]),
+    description,
+  );
 const words = z.string().min(1);
 
 export const intentSchema = z.enum(intents as [Intent, ...Intent[]]);
@@ -47,7 +58,9 @@ export const argument = z.looseObject({
 });
 registry.add(argument, { $ref: META_SCHEMA });
 
-const marked = z.strictObject({ marker: name('The value of a data-stephook-key attribute.') });
+const marked = z.strictObject({
+  marker: described(key(), 'The value of a data-stephook-key attribute.'),
+});
 
 const response = z.strictObject({
   url: words,
@@ -73,12 +86,12 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
   const base = { id: name('Names the step.').optional(), timeout: z.int().positive().optional() };
   const argumentStep = { schema: argument, optional: z.boolean().optional(), ...base };
   return {
-    fill: z.strictObject({ fill: name('Type into the marked field.'), ...argumentStep }),
-    choose: z.strictObject({ choose: name('Pick from the marked list.'), ...argumentStep }),
-    click: z.strictObject({ click: name('Click the marked element.'), ...base }),
-    waitFor: z.strictObject({ waitFor: name('Wait for the marked element.'), ...base }),
+    fill: z.strictObject({ fill: locator('Type into the marked field.'), ...argumentStep }),
+    choose: z.strictObject({ choose: locator('Pick from the marked list.'), ...argumentStep }),
+    click: z.strictObject({ click: locator('Click the marked element.'), ...base }),
+    waitFor: z.strictObject({ waitFor: locator('Wait for the marked element.'), ...base }),
     confirm: z.strictObject({
-      confirm: name("The user approves on the site's own control with this marker."),
+      confirm: locator("The user approves on the site's own control with this marker."),
       required: z.boolean().optional(),
       level: described(
         z.enum(confirmLevels),
@@ -94,7 +107,7 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
       ...base,
     }),
     read: z.strictObject({
-      read: name("Return the marked visible element's value to the caller."),
+      read: locator("Return the marked visible element's value to the caller."),
       schema: argument.optional(),
       optional: z.boolean().optional(),
       ...base,

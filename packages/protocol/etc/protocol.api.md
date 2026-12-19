@@ -33,14 +33,14 @@ export type BranchStep<S = SchemaInput> = StepBase & Only<'branch'> & {
 
 // @public (undocumented)
 export type ChooseStep<S = SchemaInput> = StepBase & Only<'choose' | 'schema' | 'optional'> & {
-    choose: Marker;
+    choose: Locator;
     optional?: boolean;
     schema: S;
 };
 
 // @public (undocumented)
 export type ClickStep = StepBase & Only<'click'> & {
-    click: Marker;
+    click: Locator;
 };
 
 // @public
@@ -69,7 +69,7 @@ export const confirmLevels: readonly ["ask", "passkey", "out-of-band"];
 
 // @public (undocumented)
 export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level'> & {
-    confirm: Marker;
+    confirm: Locator;
     level?: ConfirmLevel;
     required?: boolean;
 };
@@ -97,7 +97,7 @@ export type FatalStepErrorKind = Exclude<StepErrorKind, 'rejected'>;
 
 // @public (undocumented)
 export type FillStep<S = SchemaInput> = StepBase & Only<'fill' | 'schema' | 'optional'> & {
-    fill: Marker;
+    fill: Locator;
     optional?: boolean;
     schema: S;
 };
@@ -378,6 +378,9 @@ export interface JsonSchema {
 }
 
 // @public
+export type Locator = Marker | MarkerRef;
+
+// @public
 export const MACHINE_FORMAT = "stephook.machine/v0";
 
 // @public (undocumented)
@@ -397,6 +400,13 @@ export type MachineState = StepState | WaitState | FinalState;
 
 // @public
 export type Marker = [keyof Markers] extends [never] ? string : keyof Markers & string;
+
+// @public
+export interface MarkerRef {
+    // (undocumented)
+    key: Marker;
+    value?: string;
+}
 
 // @public
 export interface Markers {}
@@ -436,7 +446,7 @@ export type ReadResult = {
 // @public (undocumented)
 export type ReadStep<S = SchemaInput> = StepBase & Only<'read' | 'schema' | 'optional'> & {
     optional?: boolean;
-    read: Marker;
+    read: Locator;
     schema?: S;
 };
 
@@ -606,6 +616,7 @@ export interface StepState {
     timeout: number;
     // (undocumented)
     type: 'step';
+    value?: string;
 }
 
 // @public (undocumented)
@@ -631,7 +642,7 @@ export const toolNamePattern: RegExp;
 
 // @public (undocumented)
 export type WaitForStep = StepBase & Only<'waitFor'> & {
-    waitFor: Marker;
+    waitFor: Locator;
 };
 
 // @public

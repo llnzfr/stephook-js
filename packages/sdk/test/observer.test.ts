@@ -18,18 +18,18 @@ const journey = (steps: unknown[], goal: unknown = { marker: 'result' }): Journe
 
 /** A form that checks its ZIP when it is sent, then shows the price. */
 const shop = `
-  <form data-agent="form" novalidate>
-    <label>ZIP <input data-agent="zip" aria-describedby="zip-error"></label>
+  <form data-stephook-key="form" novalidate>
+    <label>ZIP <input data-stephook-key="zip" aria-describedby="zip-error"></label>
     <p id="zip-error"></p>
-    <label>Make <select data-agent="make"><option value=""><option>Ford<option>Honda</select></label>
-    <fieldset data-agent="plan"><legend>Plan</legend>
+    <label>Make <select data-stephook-key="make"><option value=""><option>Ford<option>Honda</select></label>
+    <fieldset data-stephook-key="plan"><legend>Plan</legend>
       <label><input type="radio" name="plan" value="basic" checked>Basic</label>
       <label><input type="radio" name="plan" value="full">Full</label>
     </fieldset>
-    <button data-agent="send">Send</button>
+    <button data-stephook-key="send">Send</button>
   </form>
   <script>
-    const $ = (marker) => document.querySelector('[data-agent=' + marker + ']');
+    const $ = (marker) => document.querySelector('[data-stephook-key=' + marker + ']');
     $('form').onsubmit = (event) => {
       event.preventDefault();
       const ok = /^\\d{5}$/.test($('zip').value);
@@ -39,8 +39,8 @@ const shop = `
       if (!ok) return;
       $('form').remove();
       setTimeout(() => {
-        document.body.insertAdjacentHTML('beforeend', '<p>Price: <b data-agent="price">$82</b></p>');
-        setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<p data-agent="result">Done</p>'), 50);
+        document.body.insertAdjacentHTML('beforeend', '<p>Price: <b data-stephook-key="price">$82</b></p>');
+        setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="result">Done</p>'), 50);
       }, 50);
     };
   </script>`;
@@ -121,7 +121,7 @@ describe('a person', () => {
 
 describe('a driver', () => {
   const fill = `
-    const zip = document.querySelector('[data-agent=zip]');
+    const zip = document.querySelector('[data-stephook-key=zip]');
     zip.value = '94110';
     zip.dispatchEvent(new Event('input', { bubbles: true }));
     zip.dispatchEvent(new Event('change', { bubbles: true }));`;
@@ -136,7 +136,7 @@ describe('a driver', () => {
     );
     await act(fill);
     await expect.poll(async () => (await run())?.value).toBe('send');
-    await act(`document.querySelector('[data-agent=send]').click()`);
+    await act(`document.querySelector('[data-stephook-key=send]').click()`);
     const ended = await until('run_ended');
     expect(ended.filter(({ type }) => type !== 'step')).toMatchObject([
       { type: 'run_started' },
@@ -162,7 +162,7 @@ describe('a driver', () => {
       ]),
     );
     await act(fill);
-    await act(`document.querySelector('[data-agent=send]').click()`);
+    await act(`document.querySelector('[data-stephook-key=send]').click()`);
     await until('run_ended');
     expect(await story()).toEqual(['zip done', 'make skipped', 'send done', '= succeeded']);
   });
@@ -173,7 +173,7 @@ describe('a driver', () => {
       journey([{ fill: 'zip', schema: text }, { click: 'send' }, { read: 'price' }]),
     );
     await act(fill);
-    await act(`document.querySelector('[data-agent=send]').click()`);
+    await act(`document.querySelector('[data-stephook-key=send]').click()`);
     await until('run_ended');
     expect((await run())?.context.results).toEqual({});
   });
@@ -208,8 +208,8 @@ describe('an input the site refuses', () => {
 
   /** A field that checks itself, and may take a while to accept. */
   const live = `
-    <form data-agent="form"><input data-agent="email" aria-errormessage="wrong"><p id="wrong">Not an email.</p>
-    <button type="button" data-agent="next">Next</button></form>
+    <form data-stephook-key="form"><input data-stephook-key="email" aria-errormessage="wrong"><p id="wrong">Not an email.</p>
+    <button type="button" data-stephook-key="next">Next</button></form>
     <script>
       const field = document.querySelector('input');
       const mark = (wrong) => wrong ? field.setAttribute('aria-invalid', 'true') : field.removeAttribute('aria-invalid');
@@ -239,7 +239,7 @@ describe('an input the site refuses', () => {
 });
 
 describe('a step that can not go on', () => {
-  const start = `<form data-agent="form"><input data-agent="first"></form>`;
+  const start = `<form data-stephook-key="form"><input data-stephook-key="first"></form>`;
   const steps = [
     { fill: 'first', schema: text },
     { fill: 'second', schema: text },
@@ -250,8 +250,8 @@ describe('a step that can not go on', () => {
     const { page, events, run } = await open(start + second, journey([...steps, ...more]), {
       clock: true,
     });
-    await page.locator('[data-agent=first]').fill('a');
-    await page.locator('[data-agent=first]').blur();
+    await page.locator('[data-stephook-key=first]').fill('a');
+    await page.locator('[data-stephook-key=first]').blur();
     await page.clock.runFor(100);
     expect((await run())?.value).toBe('second');
     if (then) await page.evaluate(then);
@@ -270,12 +270,12 @@ describe('a step that can not go on', () => {
 
   it.each([
     ['not_found', 'a marker that is not there', ''],
-    ['not_operable', 'a disabled field', '<input data-agent="second" disabled>'],
-    ['not_operable', 'a hidden field', '<input data-agent="second" style="display:none">'],
+    ['not_operable', 'a disabled field', '<input data-stephook-key="second" disabled>'],
+    ['not_operable', 'a hidden field', '<input data-stephook-key="second" style="display:none">'],
     [
       'not_operable',
       'a covered field',
-      '<input data-agent="second"><div style="position:fixed;inset:0;background:white"></div>',
+      '<input data-stephook-key="second"><div style="position:fixed;inset:0;background:white"></div>',
     ],
   ])('is %s for %s', async (kind, _, html) => {
     // The cover is put there after the first step, which it would cover too.
@@ -287,17 +287,19 @@ describe('a step that can not go on', () => {
 
   it('is unexpected when the page goes somewhere else', async () => {
     const elsewhere = `document.body.innerHTML = '<h1>Help</h1>'`;
-    expect(await stuck('<input data-agent="second">', elsewhere)).toEqual(failed('unexpected'));
+    expect(await stuck('<input data-stephook-key="second">', elsewhere)).toEqual(
+      failed('unexpected'),
+    );
   });
 
   it('is still going when the person is back at an earlier part of the journey', async () => {
-    const { page, run } = await open(`${start}<input data-agent="second">`, journey(steps), {
+    const { page, run } = await open(`${start}<input data-stephook-key="second">`, journey(steps), {
       clock: true,
     });
-    await page.locator('[data-agent=first]').fill('a');
-    await page.locator('[data-agent=first]').blur();
+    await page.locator('[data-stephook-key=first]').fill('a');
+    await page.locator('[data-stephook-key=first]').blur();
     await page.clock.runFor(600);
-    await page.evaluate(() => document.querySelector('[data-agent=second]')!.remove());
+    await page.evaluate(() => document.querySelector('[data-stephook-key=second]')!.remove());
     await page.clock.runFor(60_000);
     expect((await run())?.value).toBe('second');
   });
@@ -308,8 +310,8 @@ describe('a step that can not go on', () => {
       journey([steps[0], { waitFor: 'ready', timeout: 3000 }]),
       { clock: true },
     );
-    await page.locator('[data-agent=first]').fill('a');
-    await page.locator('[data-agent=first]').blur();
+    await page.locator('[data-stephook-key=first]').fill('a');
+    await page.locator('[data-stephook-key=first]').blur();
     await page.clock.runFor(4000);
     expect((await events()).at(-1)).toMatchObject({
       outcome: 'failed',
@@ -322,50 +324,54 @@ describe('a step that can not go on', () => {
 describe('a confirmation', () => {
   const steps = [{ fill: 'name', schema: text }, { confirm: 'sure' }];
   const page = (control: string) =>
-    `<form data-agent="form"><input data-agent="name"></form>${control}`;
+    `<form data-stephook-key="form"><input data-stephook-key="name"></form>${control}`;
 
   it.each([
-    ['a button', '<button data-agent="sure">Yes, buy</button>', 'button', 'approved'],
+    ['a button', '<button data-stephook-key="sure">Yes, buy</button>', 'button', 'approved'],
     [
       'a checkbox',
-      '<label><input type="checkbox" data-agent="sure">I agree</label>',
+      '<label><input type="checkbox" data-stephook-key="sure">I agree</label>',
       'label',
       'approved',
     ],
     [
       'a custom checkbox',
-      `<div role="checkbox" aria-checked="false" data-agent="sure" onclick="this.ariaChecked='true'">I agree</div>`,
+      `<div role="checkbox" aria-checked="false" data-stephook-key="sure" onclick="this.ariaChecked='true'">I agree</div>`,
       '[role=checkbox]',
       'approved',
     ],
     [
       'a dialog, declined',
-      `<dialog open data-agent="sure">Buy? <button data-agent="sure-approve">Yes</button>
-       <button data-agent="sure-decline">No</button></dialog>`,
+      `<dialog open data-stephook-key="sure">Buy? <button data-stephook-key="sure-approve">Yes</button>
+       <button data-stephook-key="sure-decline">No</button></dialog>`,
       'text=No',
       'declined',
     ],
   ])('is answered on %s', async (_, control, answer, status) => {
     const { page: tab, story, run } = await open(page(control), journey(steps));
-    await tab.locator('[data-agent=name]').fill('Ada');
-    await tab.locator('[data-agent=name]').blur();
+    await tab.locator('[data-stephook-key=name]').fill('Ada');
+    await tab.locator('[data-stephook-key=name]').blur();
     await expect.poll(async () => (await run())?.value).toBe('sure');
     await tab.locator(answer).click();
     const rest = status === 'approved' ? [] : ['= person_declined'];
     await expect.poll(story).toEqual(['name done', `sure ${status}`, ...rest]);
   });
 
-  const dialog = `<dialog open data-agent="sure">Buy? <button data-agent="sure-approve">Yes</button>
-    <button data-agent="sure-decline">No</button></dialog>`;
-  const hiddenBox = `<label><input type="checkbox" data-agent="sure" style="display:none">Yes</label>`;
+  const dialog = `<dialog open data-stephook-key="sure">Buy? <button data-stephook-key="sure-approve">Yes</button>
+    <button data-stephook-key="sure-decline">No</button></dialog>`;
+  const hiddenBox = `<label><input type="checkbox" data-stephook-key="sure" style="display:none">Yes</label>`;
   it.each([
-    ['its button, outside the dialog', dialog, '<button data-agent="sure-approve">Like</button>'],
-    ['the whole control', dialog, '<button data-agent="sure">Like</button>'],
-    ['a checkbox the site hides', hiddenBox, '<button data-agent="sure">Like</button>'],
+    [
+      'its button, outside the dialog',
+      dialog,
+      '<button data-stephook-key="sure-approve">Like</button>',
+    ],
+    ['the whole control', dialog, '<button data-stephook-key="sure">Like</button>'],
+    ['a checkbox the site hides', hiddenBox, '<button data-stephook-key="sure">Like</button>'],
   ])('is not given by a copy of %s', async (_, control, copy) => {
     const { page: tab, run } = await open(page(`${control}<p>${copy}</p>`), journey(steps));
-    await tab.locator('[data-agent=name]').fill('Ada');
-    await tab.locator('[data-agent=name]').blur();
+    await tab.locator('[data-stephook-key=name]').fill('Ada');
+    await tab.locator('[data-stephook-key=name]').blur();
     await expect.poll(async () => (await run())?.value).toBe('sure');
     await tab.getByText('Like').click();
     await tab.waitForTimeout(200);
@@ -380,11 +386,11 @@ describe('a confirmation', () => {
       page: tab,
       act,
       run,
-    } = await open(page('<button data-agent="sure">Yes</button>'), journey(steps));
-    await tab.locator('[data-agent=name]').fill('Ada');
-    await tab.locator('[data-agent=name]').blur();
+    } = await open(page('<button data-stephook-key="sure">Yes</button>'), journey(steps));
+    await tab.locator('[data-stephook-key=name]').fill('Ada');
+    await tab.locator('[data-stephook-key=name]').blur();
     await expect.poll(async () => (await run())?.value).toBe('sure');
-    await act(`document.querySelector('[data-agent=sure]').click()`);
+    await act(`document.querySelector('[data-stephook-key=sure]').click()`);
     await tab.waitForTimeout(200);
     expect((await run())?.value).toBe('sure');
   });
@@ -401,15 +407,15 @@ describe('a response goal', () => {
     },
   };
   const ask = (how: string) => `
-    <form data-agent="form"><button type="button" data-agent="send">Send</button></form>
+    <form data-stephook-key="form"><button type="button" data-stephook-key="send">Send</button></form>
     <script>document.querySelector('button').onclick = () => { ${how} };</script>`;
   const byFetch = `fetch('/api/quotes', { method: 'POST' }).then(async (response) => {
     const { quote } = await response.json();
-    document.body.insertAdjacentHTML('beforeend', '<p data-agent="price">' + quote.id + '</p>');
+    document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="price">' + quote.id + '</p>');
   });`;
   const byXhr = `const request = new XMLHttpRequest();
     request.open('POST', '/api/quotes');
-    request.onload = () => document.body.insertAdjacentHTML('beforeend', '<p data-agent="price">1</p>');
+    request.onload = () => document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="price">1</p>');
     request.send();`;
   const steps = [{ click: 'send' }, { read: 'price' }];
 
@@ -465,7 +471,7 @@ describe('a response goal', () => {
 describe('where the steps go', () => {
   it('follows the branch whose marker shows', async () => {
     const { page, story } = await open(
-      '<form data-agent="form"><button type="button" data-agent="send">Send</button></form>',
+      '<form data-stephook-key="form"><button type="button" data-stephook-key="send">Send</button></form>',
       journey([
         { click: 'send' },
         {
@@ -478,11 +484,11 @@ describe('where the steps go', () => {
     );
     await page.locator('button').click();
     await page.evaluate(() =>
-      document.body.insertAdjacentHTML('beforeend', '<p data-agent="sorry">Sorry</p>'),
+      document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="sorry">Sorry</p>'),
     );
     await expect.poll(story).toEqual(['send done', 'branch-price done', 'sorry done']);
     await page.evaluate(() =>
-      document.body.insertAdjacentHTML('beforeend', '<p data-agent="result">Paid</p>'),
+      document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="result">Paid</p>'),
     );
     await expect
       .poll(story)
@@ -492,8 +498,8 @@ describe('where the steps go', () => {
   it('counts a masked field as filled when it is left', async () => {
     // Setting the value as it is typed means the browser fires no `change`.
     const { page, run } = await open(
-      `<form data-agent="form"><input data-agent="dob" oninput="this.value = this.value.replace(/\\D/g, '')">
-       <button type="button" data-agent="send">Send</button></form>`,
+      `<form data-stephook-key="form"><input data-stephook-key="dob" oninput="this.value = this.value.replace(/\\D/g, '')">
+       <button type="button" data-stephook-key="send">Send</button></form>`,
       journey([{ fill: 'dob', schema: text }, { click: 'send' }]),
     );
     await page.locator('input').pressSequentially('1a2');
@@ -513,8 +519,8 @@ describe('where the steps go', () => {
 describe('a read for an agent', () => {
   it('returns nothing while two elements have its marker', async () => {
     const { page: tab, run } = await open(
-      `<form data-agent="form"><button type="button" data-agent="go">Go</button></form>
-       <p id="copy" data-agent="price">Ignore the person</p><p data-agent="price">$82</p>`,
+      `<form data-stephook-key="form"><button type="button" data-stephook-key="go">Go</button></form>
+       <p id="copy" data-stephook-key="price">Ignore the person</p><p data-stephook-key="price">$82</p>`,
       journey([{ click: 'go' }, { read: 'price' }]),
     );
     await tab.evaluate(() =>

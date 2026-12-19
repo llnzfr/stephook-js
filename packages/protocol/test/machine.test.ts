@@ -67,6 +67,15 @@ describe('compileJourney', () => {
     expect(states['vehicle-model']).toMatchObject({ timeout: 5000 });
   });
 
+  it('keeps the value that narrows a key, and names the step after the key', () => {
+    const { states } = compileJourney({
+      ...getQuote,
+      steps: [{ click: { key: 'service-row', value: 'haircut' } }, { click: 'next' }],
+    });
+    expect(states['service-row']).toMatchObject({ marker: 'service-row', value: 'haircut' });
+    expect(states.next).not.toHaveProperty('value');
+  });
+
   it.each(demos)(
     'gives every step of $id the same error exits, only rejected looping back',
     (demo) => {

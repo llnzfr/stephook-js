@@ -28,3 +28,7 @@ jobs:
       - run: pnpm changeset status --since="origin/$BASE"
         env:
           BASE: ${{ github.base_ref }}
+      # A removed or changed export in an API report needs a minor bump while 0.x, a major one after.
+      - run: node scripts/check-api-bump.mjs "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}

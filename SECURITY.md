@@ -12,3 +12,11 @@ Include what you found, how to reproduce it and what an attacker could do with i
 ## Supported versions
 
 Nothing is released yet. Once packages are published, fixes go into the latest release.
+
+## How we keep the supply chain safe
+
+- Renovate proposes dependency updates every Monday, and every GitHub Action is pinned to a commit.
+- CodeQL scans each pull request and `main`.
+- The OpenSSF Scorecard runs every week and its badge is in the README.
+- Packages are published from GitHub Actions with provenance, and each release has an SBOM
+  attached.
