@@ -41,7 +41,7 @@ own button. The SDK doesn't press it.
 
 | Who or what              | Trusted to                                                                   |
 | ------------------------ | ---------------------------------------------------------------------------- |
-| Your page and your build | Run the SDK, and decide which journeys exist in code                         |
+| Your page and your build | Run the SDK, and add the markers journeys point at                           |
 | StepHook's settings file | Turn journeys on or off, change text, and require confirmation. Nothing else |
 | The person               | Approve what a journey asks them to                                          |
 | The agent                | Nothing beyond what the page already allows a visitor                        |

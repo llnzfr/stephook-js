@@ -12,7 +12,8 @@ The settings file has three levels:
 
 - **One journey.** Set `enabled` to `false` on it.
 - **All journeys on a site.** Set `paused` to `true`.
-- **In your code.** A journey you don't register doesn't run.
+- **On the page.** A journey whose markers are missing from the page fails its step, and the SDK
+  raises an event for it.
 
 A stopped journey stays stopped until a later settings file turns it on again.
 
@@ -21,7 +22,7 @@ A stopped journey stays stopped until a later settings file turns it on again.
 The page carries on, and the safe side wins:
 
 - **Can't fetch it** (offline, blocked, or too slow). The SDK keeps the last good settings saved in
-  the browser, or the defaults in your code.
+  the browser, or its built-in defaults.
 - **Fails a check** (wrong signature, wrong site, or an older version than the one in use). The SDK
   ignores it and keeps what it has. It raises a `settings_rejected` event with the reason.
 - **Saved copy not yet checked.** Until the SDK has checked its signatures again, the saved copy can

@@ -9,7 +9,7 @@ sidebar:
 ## No site key, no request
 
 If you give the SDK neither a site key nor a settings address, it makes no network request. It runs
-the journeys in your code, and that is all.
+only the local test data you give it, and that is all.
 
 ## With a site key
 
