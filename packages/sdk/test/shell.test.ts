@@ -462,6 +462,49 @@ describe('an error never reaches the page', () => {
   });
 });
 
+describe('what a run keeps', () => {
+  const off = file({ 'get-quote': { confirm: { share: { required: false } } } }, { version: 7 });
+
+  it('finishes on the settings it started on, and the next run starts on the new ones', async () => {
+    const { stephook, observed, publish } = setup(file({}, { version: 6 }));
+    stephook.init({ siteKey: 'sk_test', journeys: [quote] });
+    await settle();
+    const observer = observed.get('get-quote')!;
+    const run = observer.startRun()!;
+    expect(observer.keep()).toMatchObject({ channel: 'page', settings: 6 });
+    publish(off);
+    // The same journey is still attached, and its run does not see the change.
+    const still = observed.get('get-quote')!;
+    expect(still.confirmRequired('share').value).toBe(true);
+    expect(still.keep().settings).toBe(6);
+    run.send({ type: 'abandon' });
+    expect(still.confirmRequired('share').value).toBe(false);
+    still.startRun();
+    expect(still.keep()).toMatchObject({ settings: 7, confirm: { share: { value: false } } });
+  });
+
+  it('goes on, on another page, with what the run kept there', async () => {
+    const first = setup(file({}, { version: 6 }));
+    first.stephook.init({ siteKey: 'sk_test', journeys: [quote] });
+    await settle();
+    const before = first.observed.get('get-quote')!;
+    const snapshot = before.startRun()!.snapshot();
+    const kept = { ...before.keep(), channel: 'test' as const };
+
+    // The next page already has newer settings.
+    const next = setup(off);
+    next.stephook.init({ siteKey: 'sk_test', journeys: [quote] });
+    await settle();
+    const after = next.observed.get('get-quote')!;
+    expect(after.confirmRequired('share').value).toBe(false);
+    const run = after.startRun(snapshot, JSON.parse(JSON.stringify(kept)) as typeof kept)!;
+    expect(run.snapshot().value).toBe('zip');
+    expect(after.channel()).toBe('test');
+    expect(after.keep().settings).toBe(6);
+    expect(after.confirmRequired('share').value).toBe(true);
+  });
+});
+
 describe('who is acting', () => {
   it("tells every journey's observer about a driver's action, only while it happens", async () => {
     const { stephook, observed, driven, performed } = setup();

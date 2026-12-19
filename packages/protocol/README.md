@@ -28,15 +28,15 @@ export default defineJourney({
 
 ## Steps
 
-| Step      | What it does                                               |
-| --------- | ---------------------------------------------------------- |
-| `fill`    | Type a value into the marked field. Needs a `schema`.      |
-| `choose`  | Pick from a list, select or radio group. Needs a `schema`. |
-| `click`   | Click the marked element.                                  |
-| `waitFor` | Wait until the marked element is visible.                  |
-| `confirm` | The user approves on the site's own marked control.        |
-| `branch`  | Run the steps of the first `when` marker to appear.        |
-| `read`    | Return a visible marked element's value.                   |
+| Step      | What it does                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `fill`    | Type a value into the marked field. Needs a `schema`.                                          |
+| `choose`  | Pick from a list, select or radio group. Needs a `schema`.                                     |
+| `click`   | Click the marked element.                                                                      |
+| `waitFor` | Wait until the marked element is visible, or with `{ url }` until the visitor is on that page. |
+| `confirm` | The user approves on the site's own marked control.                                            |
+| `branch`  | Run the steps of the first `when` marker to appear.                                            |
+| `read`    | Return a visible marked element's value.                                                       |
 
 Every step acts on, waits for or reads an element on the page. There is no code step: a WebMCP
 tool built from a journey can do only what the user can do on the page itself.

@@ -168,8 +168,18 @@ itself, such as the user's answer at a `confirm`.
 
 No event holds a value, a response body or the site's message.
 
-Not yet: a run ends as `abandoned` when the page unloads, so a journey can't cross full page loads.
-Markers inside a shadow root or an iframe are not found.
+**Across pages.** The observer saves the run to `sessionStorage` (`stephook.run.<journey id>`)
+each time it moves and when the page unloads, and the next page goes on with it: same run id, same
+channel, and the settings it started on (`RunKeep` in `src/seams.ts`). Leaving a page ends nothing.
+The page that loads next decides from when something last happened: past the step's `maxGap` the
+run ends `abandoned` as stale, once. A run kept by another version of the journey ends with
+`reason: 'journey_changed'`. An entry that can't be read is dropped, and nothing is thrown. What is
+saved holds no value anyone typed, and it is removed when the run ends.
+
+A `waitFor` with `{ url }` is done when the visitor is on that page. A call performed on one page is
+rejoined by a call with the same arguments on the next.
+
+Not yet: markers inside a shadow root or an iframe are not found.
 
 ## The WebMCP driver
 

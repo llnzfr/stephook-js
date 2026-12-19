@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { defineJourney } from '../src';
+import { compileJourney, defineJourney } from '../src';
 import { validateJourney } from '../src/validate';
 import { demos, getQuote, invalid } from './fixtures';
 
@@ -307,6 +307,31 @@ describe('validateJourney', () => {
     for (const field of ['timeout', 'maxGap']) {
       expect(validateJourney({ ...getQuote, [field]: 60_000 }).ok).toBe(false);
     }
+  });
+
+  it('takes a step that waits for a page, which needs an id', () => {
+    const [first, ...rest] = getQuote.steps;
+    const withPage = (step: object) => ({ ...getQuote, steps: [first, step, ...rest] });
+    const page = { id: 'details-page', waitFor: { url: '/book/details' } };
+    const good = validateJourney(withPage(page));
+    expect(good.ok).toBe(true);
+    expect(compileJourney(withPage(page) as never).states['details-page']).toMatchObject({
+      kind: 'waitFor',
+      url: '/book/details',
+    });
+    expect(compileJourney(withPage(page) as never).states['details-page']).not.toHaveProperty(
+      'marker',
+    );
+    expect(validateJourney(withPage({ ...page, waitFor: { url: '/orders/*' } })).ok).toBe(true);
+
+    const unnamed = validateJourney(withPage({ waitFor: { url: '/book/details' } }));
+    expect(unnamed.ok).toBe(false);
+    expect(JSON.stringify(unnamed)).toContain('waits for a page');
+    for (const url of ['book/details', '/book?step=2', '/book#details', 'https://a.example/b', 7]) {
+      expect(validateJourney(withPage({ ...page, waitFor: { url } })).ok).toBe(false);
+    }
+    // Only a waitFor can wait for a page.
+    expect(validateJourney(withPage({ id: 'go', click: { url: '/book/details' } })).ok).toBe(false);
   });
 
   it('rejects something that is not an object', () => {

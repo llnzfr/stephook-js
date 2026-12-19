@@ -6,7 +6,6 @@ import {
   type JourneyData,
   type MachineDefinition,
   type PerformChannel,
-  type RunChannel,
 } from '@stephook/protocol';
 import type { Run } from './engine';
 import {
@@ -20,6 +19,7 @@ import { createResolver, type Resolver } from './resolver';
 import type {
   AgentDriver,
   JourneyContext,
+  RunKeep,
   ObserverContext,
   Parts,
   Performer,
@@ -91,8 +91,8 @@ interface Attachment {
   tool?: Tool | undefined;
   /** The channel of each call in progress. */
   calls: Set<{ channel: PerformChannel }>;
-  /** What drives the run: the first call that joined it. */
-  channel: RunChannel;
+  /** What the run keeps: what drives it, and the settings it started on. */
+  keep: RunKeep;
   /** Aborts when the journey is detached, and its calls with it. */
   ended: AbortController;
 }
@@ -160,7 +160,7 @@ export function createStephook(parts: Parts): Stephook {
     const { id } = journey;
     const listeners = new Set<() => void>();
     const context: JourneyContext = {
-      confirmRequired: resolver.confirmRequired,
+      confirmRequired: (step) => attachment.keep.confirm[step] ?? resolver.confirmRequired(step),
       emit: (event) => bus.emit({ ...event, journeyId: id }),
       subscribe(listener) {
         listeners.add(listener);
@@ -171,12 +171,12 @@ export function createStephook(parts: Parts): Stephook {
       context,
       listeners,
       calls: new Set(),
-      channel: 'page',
+      keep: { channel: 'page', settings: null, confirm: {} },
       ended: new AbortController(),
     };
     entry.attachment = attachment;
 
-    const startRun = (snapshot?: ReturnType<Run['snapshot']>) =>
+    const startRun = (snapshot?: ReturnType<Run['snapshot']>, kept?: RunKeep) =>
       guard(
         'engine.createMachine',
         () => {
@@ -188,7 +188,19 @@ export function createStephook(parts: Parts): Stephook {
           });
           const previous = attachment.run;
           attachment.run = run;
-          attachment.channel = [...attachment.calls][0]?.channel ?? 'page';
+          const confirm: RunKeep['confirm'] = {};
+          for (const step of Object.keys(entry.machine.states)) {
+            confirm[step] = resolver.confirmRequired(step);
+          }
+          attachment.keep = kept ?? {
+            channel: [...attachment.calls][0]?.channel ?? 'page',
+            settings: settings?.version ?? null,
+            confirm,
+          };
+          // Once the run is over, the journey follows the settings of the day again.
+          run.subscribe(({ status }) => {
+            if (status !== 'active' && attachment.run === run) attachment.keep.confirm = {};
+          });
           if (previous) guard('engine.stop', () => previous.stop(), id);
           notify(entry);
           return run;
@@ -200,7 +212,8 @@ export function createStephook(parts: Parts): Stephook {
       startRun,
       actor: () => actor,
       caller: () => [...attachment.calls][0]?.channel,
-      channel: () => attachment.channel,
+      channel: () => attachment.keep.channel,
+      keep: () => attachment.keep,
       report: (error) => report('observer', error, id),
     };
     guard('observer.attach', () => parts.observer?.attach(journey, observed), id);
@@ -253,8 +266,9 @@ export function createStephook(parts: Parts): Stephook {
               const call = { channel };
               attachment.calls.add(call);
               // A run that started by itself, or that the user started, is this channel's from here.
-              if (attachment.channel === 'page' && attachment.run?.snapshot().status === 'active') {
-                attachment.channel = channel;
+              const { keep, run } = attachment;
+              if (keep.channel === 'page' && run?.snapshot().status === 'active') {
+                keep.channel = channel;
               }
               return () => void attachment.calls.delete(call);
             },

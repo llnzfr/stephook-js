@@ -827,7 +827,8 @@ export const machineSchema: z.ZodObject<{
             unexpected: z.ZodString;
         }, z.core.$strict>;
         kind: z.ZodLiteral<"waitFor">;
-        marker: z.ZodString;
+        marker: z.ZodOptional<z.ZodString>;
+        url: z.ZodOptional<z.ZodString>;
         value: z.ZodOptional<z.ZodString>;
         on: z.ZodObject<{
             done: z.ZodString;
@@ -973,8 +974,8 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:933:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:937:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:934:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:938:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

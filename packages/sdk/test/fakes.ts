@@ -101,7 +101,9 @@ export function fakeSettings(saved?: Settings) {
       return () => void listeners.delete(listener);
     },
     source: 'saved',
-    version: 1,
+    get version() {
+      return current?.version;
+    },
     refresh: async () => {},
   };
   return {

@@ -253,6 +253,8 @@ class Performance {
       if (!isShown(mark)) {
         const isKnown = Object.hasOwn(memory.values, step);
         if (isKnown && String(memory.values[step]) === String(value)) continue;
+        // A call answered it on a page before this one. What it held is not kept, so it stands.
+        if (!isKnown && this.pacer.active()?.context.performed?.includes(step)) continue;
         // A step in a branch the run didn't take was never answered, so its value changes nothing.
         if (!isKnown && !schema.required.includes(step)) continue;
         return this.#result({

@@ -123,11 +123,14 @@ describe('a person', () => {
     expect((await events()).at(-1)).toMatchObject({ reason: 'stale', step: 'make' });
   });
 
-  it('abandons the run by leaving', async () => {
+  it('ends nothing by leaving: the run is kept for the next page', async () => {
     const { page, story } = await open(shop, quote);
     await page.getByLabel('ZIP').fill('94110');
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-    expect(await story()).toEqual(['= abandoned unknown']);
+    expect(await story()).toEqual([]);
+    const kept = await page.evaluate(() => sessionStorage.getItem('stephook.run.get-quote'));
+    expect(JSON.parse(kept!)).toMatchObject({ snapshot: { value: 'zip', status: 'active' } });
+    expect(kept).not.toContain('94110');
   });
 });
 
@@ -522,14 +525,16 @@ describe('a response goal', () => {
     expect(told.slice(-3)).toEqual(['send done', 'price done', '= completed met']);
   });
 
-  it('stays not met when the person leaves after the site refused', async () => {
-    const { page, story, run } = await open(strict, journey(strictSteps, goal));
+  it('stays not met when nobody comes back after the site refused', async () => {
+    const impatient = strictSteps.map((step) => ({ ...(step as object), maxGap: 1500 }));
+    const { page, story, run } = await open(strict, journey(impatient, goal));
     await page.route('**/api/quotes', answer);
     await page.locator('input').fill('941');
     await page.locator('button').click();
     await expect.poll(async () => (await run())?.context.rejected).toBeDefined();
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-    expect((await story()).at(-1)).toBe('= abandoned not_met');
+    await expect
+      .poll(async () => (await story()).at(-1), { timeout: 4000 })
+      .toBe('= abandoned not_met');
   });
 
   it('works beside another wrapper, and takes its own away', async () => {
@@ -576,8 +581,8 @@ describe('the path and the goal', () => {
     await page.clock.runFor(5000);
     expect(await run()).toMatchObject({ value: 'sure', context: { goal: 'met' } });
     expect(await story()).toEqual(['send done']);
-    // Never answered: the person leaves.
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    // Never answered: nothing more happens for as long as a confirmation waits.
+    await page.clock.runFor(300_000);
     expect(await story()).toEqual(['send done', '= abandoned met']);
   });
 

@@ -24,6 +24,13 @@ An event describes where a journey is, not what the person typed.
 - For the end of a run: how the journey went, whether its goal was met, the step it ended on, and
   who acted (a person, or an agent).
 
+## What the SDK keeps in the browser
+
+So that a journey can cross page loads, the SDK keeps the state of a run in the tab's
+`sessionStorage`: the step it is at, when something last happened, and the ids that name the run.
+It holds no value a person typed, it is never sent anywhere, and it is removed when the run ends.
+See [Journeys across pages](/sdk/pages/).
+
 ## What never leaves the page
 
 - **What a person types.** The SDK doesn't record it. A site's own error message can quote it, so

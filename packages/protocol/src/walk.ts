@@ -3,6 +3,7 @@ import {
   type BranchStep,
   type Locator,
   type MarkerRef,
+  type PageRef,
   type StepKind,
   type StepOf,
 } from './journey';
@@ -12,12 +13,20 @@ export function kindsOf(step: object): StepKind[] {
   return stepKinds.filter((kind) => (step as Record<string, unknown>)[kind] !== undefined);
 }
 
-/** The key and value a step names its element by. A `branch` has none. */
+/** The path a `waitFor` step waits for, when it waits for a page and not for an element. */
+export function pageOf<S>(step: StepOf<S>): string | undefined {
+  const { waitFor } = step as { waitFor?: Locator | PageRef };
+  return typeof waitFor === 'object' && 'url' in waitFor ? waitFor.url : undefined;
+}
+
+/** The key and value a step names its element by. A `branch` has none, nor a wait for a page. */
 export function locatorOf<S>(step: StepOf<S>): MarkerRef | undefined {
   if (step.branch !== undefined) return undefined;
   const [kind] = kindsOf(step);
-  const locator = (step as unknown as Record<string, Locator>)[kind as StepKind];
-  return typeof locator === 'object' && locator !== null ? locator : { key: String(locator) };
+  const locator = (step as unknown as Record<string, Locator | PageRef>)[kind as StepKind];
+  if (typeof locator !== 'object' || locator === null) return { key: String(locator) };
+  // A `waitFor` that waits for a page names no element.
+  return 'key' in locator ? locator : undefined;
 }
 
 /** A step's `id`, or else its key. */
@@ -27,7 +36,7 @@ export function stepId<S>(step: StepOf<S>): string {
     // A branch has no marker of its own, so it is named after the first one it waits for.
     return `branch-${(step as BranchStep<S>).branch[0]?.when.marker}`;
   }
-  return String(locatorOf(step)?.key);
+  return locatorOf(step)?.key ?? '';
 }
 
 /** Every step in document order, the steps inside branches included. */

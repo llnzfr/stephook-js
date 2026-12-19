@@ -28,7 +28,10 @@ export function checkRules(steps: LocatedStep[]): ValidationError[] {
     if (step.id === undefined && !NAME.test(id)) {
       errors.push({
         path,
-        message: `Give the step an \`id\`: a step's id starts with a letter, so "${id}" can't name it.`,
+        message:
+          id === ''
+            ? 'Give the step an `id`: a step that waits for a page has no key to be named after.'
+            : `Give the step an \`id\`: a step's id starts with a letter, so "${id}" can't name it.`,
       });
     }
     const first = seen.get(id);
