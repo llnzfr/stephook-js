@@ -254,7 +254,7 @@ describe('validateJourney', () => {
       /at least one step that acts on the page/,
     ],
     [
-      'a step id that names an outcome',
+      'a step id that names a path',
       { steps: [{ click: 'a', id: 'failed' }] },
       '$.steps[0]',
       /"failed" names a state of every run/,

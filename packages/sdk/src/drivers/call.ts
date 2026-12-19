@@ -4,12 +4,12 @@
  */
 import {
   GOAL_STATE,
-  HANDOVER_STATE,
   type ArgsSchema,
   type JourneyData,
   type MachineDefinition,
   type MachineState,
-  type Outcome,
+  type RunGoal,
+  type RunPath,
   type StepErrorKind,
   type StepKind,
   type StepState,
@@ -61,10 +61,15 @@ export interface Call {
   limits: Limits;
 }
 
-const outcomeMessages: Partial<Record<Outcome, string>> = {
-  person_declined: 'The person declined on the page. Do not try again unless they ask.',
-  wrong_outcome: 'The steps were done, but the site did not confirm that the task succeeded.',
+const pathMessages: Partial<Record<RunPath, string>> = {
+  declined: 'The person declined on the page. Do not try again unless they ask.',
   abandoned: 'The visit ended before the task did.',
+};
+
+/** What a completed run says about its goal. Met needs no words. */
+const goalMessages: Partial<Record<RunGoal, string>> = {
+  not_met: 'The steps were done, but the site did not confirm that the task succeeded.',
+  unknown: 'The steps were done. The site gave no sign of whether the task succeeded.',
 };
 
 const errorMessages: Record<StepErrorKind, string> = {
@@ -142,7 +147,6 @@ class Performance {
       if (snapshot?.context.rejected && pacer.moves > actedAt) {
         return this.#rejected(current, snapshot.context.rejected.message);
       }
-      if (current === HANDOVER_STATE) return this.#handedOver(snapshot?.context.handedOver ?? '');
 
       const step = this.#nextToDo(current, args);
       const state = machine.states[step] as MachineState;
@@ -332,13 +336,6 @@ class Performance {
     });
   }
 
-  #handedOver(step: string): CallResult {
-    return this.#result({
-      status: 'handed_over',
-      message: `The user finishes this on the page, from "${step}".`,
-    });
-  }
-
   /** The site refused a value. Says which arguments, as the page marks them. */
   #rejected(step: string, message: string): CallResult {
     const { machine, schema } = this.call;
@@ -362,14 +359,14 @@ class Performance {
 
   #finished({ status, value, context }: RunSnapshot): CallResult {
     if (status === 'stopped') return this.#failed('unexpected', 'The task was stopped.');
-    const outcome = value as Outcome;
-    if (outcome === 'failed') {
+    const path = value as RunPath;
+    const { goal } = context;
+    if (path === 'failed') {
       const kind = context.error?.kind ?? 'unexpected';
-      return this.#failed(kind, errorMessages[kind], context.step);
+      return { ...this.#failed(kind, errorMessages[kind], context.step), goal };
     }
-    if (outcome === 'handed_over') return this.#handedOver(context.handedOver ?? '');
-    const message = outcomeMessages[outcome];
-    return this.#result({ status: outcome, ...(message !== undefined && { message }) });
+    const message = path === 'completed' ? goalMessages[goal] : pathMessages[path];
+    return this.#result({ status: path, goal, ...(message !== undefined && { message }) });
   }
 }
 

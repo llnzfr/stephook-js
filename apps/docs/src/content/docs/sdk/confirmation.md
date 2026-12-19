@@ -1,5 +1,5 @@
 ---
-title: Confirmation and handover
+title: Confirmation
 draft: true
 sidebar:
   order: 5

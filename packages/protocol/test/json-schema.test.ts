@@ -51,6 +51,17 @@ describe('journey.v0.json', () => {
 
 describe('machine.v0.json', () => {
   const schema = published('machine.v0.json');
+
+  it('names the four paths as its final states, and no handover', () => {
+    const text = JSON.stringify(schema);
+    expect(text).not.toMatch(/handover|handed_over|succeeded|wrong_outcome|person_declined/);
+    expect(Object.keys(schema.properties.states.properties)).toEqual([
+      'completed',
+      'declined',
+      'abandoned',
+      'failed',
+    ]);
+  });
   const validateMachine = new Ajv2020({ strict: false }).compile(schema);
 
   it('matches the source (run `pnpm --filter @stephook/protocol schema:build`)', () => {
@@ -82,6 +93,10 @@ describe('machine.v0.json', () => {
     ['another format version', (machine) => ({ ...machine, format: 'stephook.machine/v1' })],
     ['an unknown field', (machine) => ({ ...machine, context: {} })],
     [
+      'a goal that leads out of a step',
+      (machine) => ({ ...machine, on: { ...machine.on, 'goal.met': 'completed' } }),
+    ],
+    [
       'a step without one of its error exits',
       (machine) => {
         delete (machine.states.c as { errors: { rejected?: string } }).errors.rejected;
@@ -103,9 +118,9 @@ describe('machine.v0.json', () => {
       },
     ],
     [
-      'an outcome that is not final',
+      'a path that is not final',
       (machine) => {
-        machine.states.handed_over = { type: 'wait', timeout: 1, expired: 'failed' };
+        machine.states.declined = { type: 'wait', timeout: 1, expired: 'failed' };
         return machine;
       },
     ],

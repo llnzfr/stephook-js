@@ -4,8 +4,6 @@
   "hash": "2bw3qhg0lld",
   "initial": "quote-zip",
   "on": {
-    "goal.met": "succeeded",
-    "goal.failed": "wrong_outcome",
     "abandon": "abandoned"
   },
   "states": {
@@ -266,32 +264,23 @@
     "goal": {
       "type": "wait",
       "timeout": 30000,
-      "expired": "wrong_outcome"
-    },
-    "goal_after_handover": {
-      "type": "wait",
-      "timeout": 1800000,
-      "expired": "handed_over",
+      "expired": "completed",
       "on": {
-        "abandon": "handed_over"
+        "goal.met": "completed",
+        "goal.failed": "completed",
+        "abandon": "completed"
       }
     },
-    "succeeded": {
+    "completed": {
       "type": "final"
     },
-    "failed": {
-      "type": "final"
-    },
-    "person_declined": {
-      "type": "final"
-    },
-    "handed_over": {
+    "declined": {
       "type": "final"
     },
     "abandoned": {
       "type": "final"
     },
-    "wrong_outcome": {
+    "failed": {
       "type": "final"
     }
   }

@@ -15,8 +15,8 @@ const page = (tagIntegrity: string) => `<!doctype html>
 <script>
   window.events = [];
   if (window.stephook) {
-    stephook.on('event', ({ type, outcome, error }) =>
-      events.push({ type, ...(outcome && { outcome }), ...(error && { error: String(error) }) }));
+    stephook.on('event', ({ type, path, goal, error }) =>
+      events.push({ type, ...(path && { path, goal }), ...(error && { error: String(error) }) }));
     stephook.register({
       id: 'go',
       intent: 'check.quote',
@@ -66,7 +66,7 @@ describe('the script tag', () => {
       .toEqual([
         { type: 'run_started' },
         { type: 'step' },
-        { type: 'run_ended', outcome: 'succeeded' },
+        { type: 'run_ended', path: 'completed', goal: 'met' },
       ]);
     const code = requests.filter(({ type }) => type === 'script');
     expect(code.map(({ url }) => url)).toEqual([CDN]);

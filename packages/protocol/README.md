@@ -135,12 +135,10 @@ step id, with its marker, its timeout and these exits:
 | Exit                         | Goes to                                                   |
 | ---------------------------- | --------------------------------------------------------- |
 | done                         | the next step; after the last one, `goal`                 |
-| yes or no, at a `confirm`    | the next step, or `person_declined`                       |
+| yes or no, at a `confirm`    | the next step, or `declined`                              |
 | a `when` marker, at a branch | the first step of that case, or the step after the branch |
 | an error                     | by its kind, below                                        |
-| the goal met, at any step    | `succeeded`                                               |
-| the goal failed, at any step | `wrong_outcome`                                           |
-| the visit ended              | `abandoned`                                               |
+| the visit ended              | `abandoned`; after the last step, `completed`             |
 
 Every step has an exit for the same closed set of errors, `stepErrorKinds`:
 
@@ -152,14 +150,33 @@ Every step has an exit for the same closed set of errors, `stepErrorKinds`:
 | `timeout`      | the step waited too long                                                 | `failed`      |
 | `unexpected`   | the page did something the journey doesn't describe, or a `read` misfits | `failed`      |
 
-In `goal`, time running out ends the run as `wrong_outcome`. No step leads to
-`goal_after_handover` any more; it leaves the format when run results record the path and the goal
-separately.
+### What a run records
 
-A step without a `timeout` waits 30 seconds, a `confirm` 5 minutes, `goal` 30 seconds and
-`goal_after_handover` 30 minutes (`defaultTimeouts`; `compileJourney` takes others). The machine
+A run records two separate facts. They are separate because the useful cases are the mixed ones:
+the goal was met by another route, or every step was done and the goal still wasn't met.
+
+| Fact   | Values                                         | What it says                           |
+| ------ | ---------------------------------------------- | -------------------------------------- |
+| `path` | `completed`, `declined`, `abandoned`, `failed` | How the journey went (`runPaths`).     |
+| `goal` | `met`, `not_met`, `unknown`                    | Whether its goal was met (`runGoals`). |
+
+- `completed` means every required step on the branch taken was finished, each `confirm` included.
+  `declined` is a no at a `confirm`, `abandoned` a visit that ended first, `failed` a step error.
+- `not_met` means the goal was checked and failed, such as by a response with an error status.
+  `unknown` means nothing was seen before the run ended.
+- The paths are the machine's final states. The goal is not a state: meeting it never ends a run
+  early. It is recorded at whatever step the run is at, and the run goes on. A failed check is
+  recorded the same way, and a later one that is met replaces it, such as a corrected form sent
+  again.
+- After the last step the run waits in `goal`. There the goal met or failed, the visit ending and
+  time running out all end the run as `completed`. A run that already knows its goal doesn't wait.
+- Success is not stored. It is a view of the two facts: the goal was met, or more strictly the
+  path was completed and the goal met.
+
+A step without a `timeout` waits 30 seconds, a `confirm` 5 minutes and `goal` 30 seconds
+(`defaultTimeouts`; `compileJourney` takes others). The machine
 records a hash of the journey, so a saved run is never continued on another version. A step id
-can't be `goal` or an outcome's name. `coerceRead(text, schema)` turns a `read` step's text into
+can't be `goal` or a path's name. `coerceRead(text, schema)` turns a `read` step's text into
 its value.
 
 ## Settings

@@ -52,7 +52,7 @@ describe('the WebMCP connection', () => {
   it('offers a tool that agents can find and call, until it is removed', async () => {
     const connection = createWebMcpConnection();
     const registration = new AbortController();
-    const handler = vi.fn(async (input: unknown) => ({ status: 'succeeded', input }));
+    const handler = vi.fn(async (input: unknown) => ({ status: 'completed', input }));
     expect(await connection.register(tool, handler, registration.signal)).toEqual({
       ok: true,
       binding: 'polyfill',
@@ -65,7 +65,7 @@ describe('the WebMCP connection', () => {
       annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: true },
     });
     const answer = await agent().executeTool(found!, { zip: '94103' });
-    expect(JSON.parse(answer)).toEqual({ status: 'succeeded', input: { zip: '94103' } });
+    expect(JSON.parse(answer)).toEqual({ status: 'completed', input: { zip: '94103' } });
 
     expect(await connection.register(tool, handler, new AbortController().signal)).toMatchObject({
       ok: false,

@@ -112,7 +112,8 @@ describe('an agent calling the tool', () => {
       error: { argument: 'zip', message: 'Enter a 5-digit ZIP code.' },
     });
     expect(await call({ zip: '94103', plan: 'full' })).toEqual({
-      status: 'succeeded',
+      status: 'completed',
+      goal: 'met',
       results: { price: 'full: $82' },
     });
   });
@@ -132,7 +133,7 @@ describe('an agent calling the tool', () => {
       .evaluateAll((all) => all.map((each) => (each as HTMLInputElement).value));
     expect(values).toEqual(['', '']);
     await page.evaluate(() => document.getElementById('copy')!.remove());
-    expect(await answer).toMatchObject({ status: 'succeeded' });
+    expect(await answer).toMatchObject({ status: 'completed', goal: 'met' });
   });
 
   it('can do nothing while a banner covers the page, and goes on once it is gone', async () => {
@@ -147,6 +148,6 @@ describe('an agent calling the tool', () => {
     await page.waitForTimeout(400);
     expect(await page.inputValue('[data-stephook-key=zip]')).toBe('');
     await page.evaluate(() => document.getElementById('banner')!.remove());
-    expect(await answer).toMatchObject({ status: 'succeeded' });
+    expect(await answer).toMatchObject({ status: 'completed', goal: 'met' });
   });
 });

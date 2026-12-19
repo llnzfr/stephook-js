@@ -9,12 +9,13 @@ import {
   type Adapter,
   type MachineDefinition,
   type MachineState,
+  type RunGoal,
   type StepErrorKind,
   type StepEvent,
   type StepState,
 } from '@stephook/protocol';
 
-/** The step error that ended a run as `failed`. Never the site's message. */
+/** The step error that ended a run with the path `failed`. Never the site's message. */
 export interface RunError {
   kind: StepErrorKind;
   /** The marker of the step that failed. A `branch` has none. */
@@ -24,6 +25,12 @@ export interface RunError {
 }
 
 export interface RunContext {
+  /**
+   * Whether the goal was met, as far as the run has seen. It is recorded beside the path and never
+   * ends a run early. Once `met` it stays met; `not_met` becomes `met` when the goal is met later,
+   * such as by a corrected resubmission.
+   */
+  goal: RunGoal;
   /** The `read` values, by step id. */
   results: Record<string, unknown>;
   /** The goal response's `report` fields. */
@@ -35,8 +42,6 @@ export interface RunContext {
    * to return to the agent. Cleared as soon as the run moves, so a finished run never has it.
    */
   rejected?: { message: string };
-  /** Never set since journeys lost their hand-off step; goes with the handover state. */
-  handedOver?: string;
   /** The step a finished run ended at. Absent when the steps were done. */
   step?: string;
   error?: RunError;
@@ -46,9 +51,12 @@ export interface RunSnapshot {
   /** The format and the journey version of the machine the run is on. */
   format: string;
   hash: string;
-  /** The current state: a step id, a waiting state, or an outcome once the run is done. */
+  /**
+   * The current state: a step id, the state that waits for the goal, or the run's path once it is
+   * done: `completed`, `declined`, `abandoned` or `failed`.
+   */
   value: string;
-  /** `done` once the run has reached an outcome; `stopped` after `stop()`. */
+  /** `done` once the run has ended on a path; `stopped` after `stop()`. */
   status: 'active' | 'done' | 'stopped';
   context: RunContext;
   /** When the run entered the current state, in ms since the epoch. Timers resume from it. */
@@ -103,7 +111,7 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
   const listeners = new Set<RunListener>();
   let value = definition.initial;
   let status: RunSnapshot['status'] = 'active';
-  let context: RunContext = { results: {} };
+  let context: RunContext = { goal: 'unknown', results: {} };
   let enteredAt = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -136,7 +144,7 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     }
   };
 
-  /** Runs `body`; an error in it is reported and ends the run as `failed`. */
+  /** Runs `body`; an error in it is reported and ends the run with the path `failed`. */
   const safely = (body: () => void) => {
     try {
       body();
@@ -166,8 +174,11 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     timer = setTimeout(
       () =>
         safely(() => {
-          if (state.type === 'step') fail(state, 'timeout');
-          else move(state.expired);
+          if (state.type !== 'step') move(state.expired);
+          // A `read` the journey can do without is passed over when its element never shows.
+          else if (state.kind === 'read' && state.optional && state.on?.done !== undefined) {
+            move(state.on.done);
+          } else fail(state, 'timeout');
         }),
       Math.max(0, state.timeout - elapsed),
     );
@@ -180,12 +191,22 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     arm(0);
   };
 
+  /** Where a run that already knows its goal goes from a state that waits for it. */
+  const settled = (name: string, goal: RunGoal): string => {
+    const state = stateOf(name);
+    if (state.type !== 'wait' || goal === 'unknown') return name;
+    return state.on?.[goal === 'met' ? 'goal.met' : 'goal.failed'] ?? name;
+  };
+
   /** Enters a state, with what the event that led there adds to the context. */
-  const move = (to: string, added: Added = {}) => {
+  const move = (target: string, added: Added = {}) => {
     const next = { ...context, ...added } as RunContext;
     if (added.actor === undefined) delete next.actor;
     if (added.rejected === undefined) delete next.rejected;
-    if (stateOf(to).type === 'final' && stateOf(value).type === 'step') next.step = value;
+    // The goal was seen on the way: there is nothing left to wait for.
+    const to = settled(target, next.goal);
+    // A run that ends from a step ended at that step. One whose steps are done did not.
+    if (stateOf(target).type === 'final' && stateOf(value).type === 'step') next.step = value;
     enter(to);
     context = next;
     notify();
@@ -217,10 +238,28 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
       return;
     }
 
+    const isGoal = event.type === 'goal.met' || event.type === 'goal.failed';
+    if (event.type === 'goal.met') {
+      added.goal = 'met';
+      if (event.report !== undefined) added.report = event.report;
+    } else if (event.type === 'goal.failed' && context.goal !== 'met') {
+      added.goal = 'not_met';
+    }
     const to =
       (state.type === 'final' ? undefined : state.on?.[event.type]) ?? definition.on[event.type];
-    if (to === undefined) return;
-    if (event.type === 'goal.met' && event.report !== undefined) added.report = event.report;
+    if (to === undefined) {
+      // At a step the goal only verifies: it is recorded, and the run stays where it is.
+      if (isGoal) {
+        delete added.actor;
+        context = { ...context, ...added } as RunContext;
+      }
+      return;
+    }
+    // The goal says nothing about who acted or what the site refused at the step.
+    if (isGoal) {
+      added.actor = context.actor;
+      added.rejected = context.rejected;
+    }
     if (event.type === 'done' && state.type === 'step') {
       // Without a value the element only had to show: nobody is waiting for what it says.
       if (state.kind === 'read' && event.value !== undefined) {

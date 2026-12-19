@@ -43,7 +43,8 @@ async function left(html: string, step: unknown) {
 
 const failed = (errorKind: string) => ({
   type: 'run_ended',
-  outcome: 'failed',
+  path: 'failed',
+  goal: 'unknown',
   step: 'k',
   marker: 'k',
   errorKind,
@@ -109,7 +110,7 @@ describe('a key that is not on the page', () => {
     const rows = '<button type="button" data-stephook-key="row" data-stephook-value="a">A</button>';
     const [error, end] = await left(rows, { id: 'k', click: { key: 'row', value: 'b' } });
     expect(error).toMatchObject({ key: 'row', value: 'b', problem: 'missing' });
-    expect(end).toMatchObject({ outcome: 'failed', errorKind: 'not_found', marker: 'row' });
+    expect(end).toMatchObject({ path: 'failed', errorKind: 'not_found', marker: 'row' });
   });
 });
 
@@ -142,7 +143,7 @@ describe('a key that repeats', () => {
       problem: 'repeated',
       found: '3 elements',
     });
-    expect(end).toMatchObject({ outcome: 'failed', errorKind: 'not_operable' });
+    expect(end).toMatchObject({ path: 'failed', errorKind: 'not_operable' });
   });
 
   it('is one field when radio buttons share it', async () => {
