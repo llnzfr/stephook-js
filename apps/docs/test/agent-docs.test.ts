@@ -32,7 +32,8 @@ test('a sample imported with ?raw is written out in full', () => {
       '',
     ),
   });
-  expect(text).toContain('```ts\nimport { defineJourney }');
+  expect(text).toContain('```json\n{');
+  expect(text).toContain('"id": "get-quote"');
   expect(text).not.toContain('?raw');
   expect(text).not.toContain('<Code');
 });

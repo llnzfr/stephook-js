@@ -12,7 +12,7 @@ pnpm --filter @stephook/docs dev        # drafts included
 - **Drafts.** A page for something that hasn't shipped has `draft: true` in its front matter. It shows
   in `dev` and is left out of the production build.
 - **Code samples** are files in `src/samples`, imported into pages with `?raw`. A page never holds
-  TypeScript or JavaScript inline. CI type-checks every sample, validates each `*.journey.ts` as a
+  TypeScript or JavaScript inline. CI type-checks every sample, validates each `*.journey.json` as a
   journey, and fails on a sample no page shows.
 - **Checks.** The build fails on a broken internal link or anchor. Vale checks the vocabulary
   (`.vale.ini`, rules in `.vale/styles`): say "journey", "catalog", "brief", "the observer" and "the WebMCP adapter"; pages

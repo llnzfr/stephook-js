@@ -1,0 +1,31 @@
+{
+  "id": "book-appointment",
+  "intent": "create.appointment",
+  "title": "Book an appointment",
+  "goal": {
+    "start": {
+      "marker": "booking-form"
+    },
+    "done": {
+      "response": {
+        "url": "/api/appointments",
+        "method": "POST",
+        "status": 201,
+        "report": ["confirmationNumber"]
+      }
+    }
+  },
+  "steps": [
+    {
+      "fill": "booking-date",
+      "schema": {
+        "type": "string",
+        "format": "date",
+        "description": "The day"
+      }
+    },
+    {
+      "confirm": "book-submit"
+    }
+  ]
+}

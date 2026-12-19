@@ -7,11 +7,12 @@ sidebar:
 ---
 
 import { Code } from '@astrojs/starlight/components';
-import readPrice from '../../../samples/read-price.journey.ts?raw';
-import reportResponse from '../../../samples/report-response.journey.ts?raw';
+import readPrice from '../../../samples/read-price.journey.json?raw';
+import reportResponse from '../../../samples/report-response.journey.json?raw';
 
-A journey is a list of steps on your visible page. It has no step that runs your own function, and
-there won't be one.
+A journey is a list of steps on your visible page. The product team builds it in StepHook, and your
+team adds the `data-stephook-key` markers its steps point at. It has no step that runs a function,
+and there won't be one.
 
 If you've written WebMCP tools by hand, you may look for a way to call a function or an API from a
 tool. This page says why you can't, what that costs, and what to do instead.
@@ -49,12 +50,12 @@ Two things return values without running code.
 The `read` step returns what the page shows. The element has to be visible, so a person sees the
 same value.
 
-<Code code={readPrice} lang="ts" title="read-price.journey.ts" />
+<Code code={readPrice} lang="json" title="read-price.journey.json" />
 
 The goal can report named fields of the response that the page triggered. Nothing else leaves the
 page.
 
-<Code code={reportResponse} lang="ts" title="report-response.journey.ts" />
+<Code code={reportResponse} lang="json" title="report-response.journey.json" />
 
 ## Call a journey from your code
 
