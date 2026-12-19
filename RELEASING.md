@@ -38,12 +38,14 @@ Publishing runs in GitHub Actions through
 
 ### One-time setup (maintainers)
 
-1. Own the `@stephook` scope on npmjs.com.
-2. For each package, open its settings on npmjs.com, choose "Trusted publisher", pick GitHub
+1. In the repository's Settings, under Actions, General, tick "Allow GitHub Actions to create and
+   approve pull requests". The release workflow needs it to open the "Version packages" PR.
+2. Own the `@stephook` scope on npmjs.com.
+3. For each package, open its settings on npmjs.com, choose "Trusted publisher", pick GitHub
    Actions and enter the organization `stephook`, the repository `stephook-js`, and the workflow
    file `release.yml`. A package must exist on npm before it can have one, so publish a first
    version by hand with `npm publish --access public` and a short-lived token, then revoke it.
-3. Keep `NPM_TOKEN` out of the repository's secrets. The workflow has no use for one.
+4. Keep `NPM_TOKEN` out of the repository's secrets. The workflow has no use for one.
 
 Every published version carries a provenance attestation that links it to the commit and
 workflow that built it. npmjs.com shows it as a badge on the package page.
