@@ -18,15 +18,15 @@ entry throws if it is loaded in a page.
 
 ```ts
 import { stephook } from '@stephook/sdk/browser';
-import getQuote from './journeys/get-quote';
 
 stephook.on('event', (event) => console.log(event.type, event));
-stephook.init({ siteKey: 'sk_live_abc123', journeys: [getQuote] });
+stephook.init({ siteKey: 'sk_live_abc123' });
 ```
 
 The observer follows each journey, whoever acts. The WebMCP driver offers it to agents as a tool.
 
-- **`init(options)`** starts the SDK. Only the first call counts. Options: `journeys`, `siteKey`,
+- **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey`, `journeys` (journey data for local
+  development and tests; the product team builds production journeys in StepHook, and loading them from there is still to come),
   `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
   `publicKeys` if you sign them, and `debug`. Without a `siteKey` or a `settingsUrl` the SDK makes no network request.
 - **`register(journey)`** adds a journey, before or after `init`, and returns a function that
