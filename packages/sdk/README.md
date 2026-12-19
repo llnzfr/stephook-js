@@ -28,7 +28,7 @@ The observer follows each journey, whoever acts. The WebMCP driver offers it to 
 - **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey`, `journeys` (journey data for local
   development and tests; the product team builds production journeys in StepHook, and loading them from there is still to come),
   `environment` (defaults to `production`), `settingsUrl` for settings you host yourself,
-  `publicKeys` if you sign them, and `debug`. Without a `siteKey` or a `settingsUrl` the SDK makes no network request.
+  `publicKeys` if you sign them, and `debug`.
 - **`register(journey)`** adds a journey, before or after `init`, and returns a function that
   removes it. Ids are unique: the first journey with an id stays.
 - **`on(type, handler)`** subscribes to one type of event, or to all of them with `event`, and
@@ -38,6 +38,13 @@ The observer follows each journey, whoever acts. The WebMCP driver offers it to 
 - **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors and warnings.
 
 On a server, `init` does nothing.
+
+## Privacy
+
+Without a site key (or a `settingsUrl`), the SDK makes no network request, to StepHook or anyone
+else. Events go only to your `stephook.on` handlers on the page. With a site key, it fetches that
+site's settings from StepHook: data only, never code. A test checks this in Chromium, Firefox and
+WebKit, and fails on any request the SDK makes.
 
 ## Script tag
 
