@@ -35,3 +35,23 @@ package to npm and creates a GitHub release for each, with the changelog entry a
 
 Publishing runs in GitHub Actions through
 [npm trusted publishing](https://docs.npmjs.com/trusted-publishers), with no stored npm token.
+
+### One-time setup (maintainers)
+
+1. In the repository's Settings, under Actions, General, tick "Allow GitHub Actions to create and
+   approve pull requests". The release workflow needs it to open the "Version packages" PR.
+2. Own the `@stephook` scope on npmjs.com.
+3. Bootstrap the packages. npm only lets you add a trusted publisher to a package that already
+   exists, so publish an empty `0.0.0` placeholder of each once:
+   1. Create a short-lived granular access token on npmjs.com with read and write access to the
+      `@stephook` scope, or run `npm login`.
+   2. Run `node scripts/publish-placeholder.mjs` to see what would be published, then
+      `node scripts/publish-placeholder.mjs --publish`.
+   3. For each package, open its settings on npmjs.com, choose "Trusted publisher", pick GitHub
+      Actions and enter the organization `stephook`, the repository `stephook-js`, and the
+      workflow file `release.yml`.
+   4. Revoke the token. From then on every release goes through the workflow.
+4. Keep `NPM_TOKEN` out of the repository's secrets. The workflow has no use for one.
+
+Every published version carries a provenance attestation that links it to the commit and
+workflow that built it. npmjs.com shows it as a badge on the package page.
