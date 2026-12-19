@@ -13,6 +13,7 @@
     "test": "vitest run",
     "changelog": "node scripts/build-changelog.mjs",
     "events": "node scripts/build-events.mjs",
+    "journey-format": "node scripts/build-journey-format.mjs",
     "predev": "node scripts/build-changelog.mjs",
     "prebuild": "node scripts/build-changelog.mjs",
     "pretypecheck": "node scripts/build-changelog.mjs"
@@ -32,6 +33,9 @@
     "@playwright/test": "~1.65.2",
     "@types/node": "^26.0.0",
     "starlight-links-validator": "^0.27.2",
+    "starlight-typedoc": "^0.23.3",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "catalog:",
     "vitest": "^5.1.2"
   }

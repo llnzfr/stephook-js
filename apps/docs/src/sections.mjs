@@ -7,6 +7,7 @@ export const sections = [
   { label: 'Examples', directory: 'examples' },
   { label: 'For product teams', directory: 'product-teams' },
   { label: 'Reference', directory: 'reference' },
+  { label: 'API', directory: 'api' },
   { label: 'Security', directory: 'security' },
   { label: 'Changelog', directory: 'changelog' },
 ];

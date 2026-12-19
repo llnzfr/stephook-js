@@ -24,3 +24,8 @@ pnpm --filter @stephook/docs dev        # drafts included
 - **For coding agents.** The build publishes `/llms.txt`, `/llms-full.txt` (from `starlight-llms-txt`)
   and a Markdown copy of every page at its address plus `.md` (`src/pages/[...slug].md.ts`). Each page
   has a "Copy for your agent" button. A sample imported with `?raw` is written out in the Markdown copy.
+
+## Generated reference
+
+- **API reference** (`/api/`): `starlight-typedoc` writes it from the built types of `@stephook/sdk` (each entry point) and `@stephook/protocol` while the site builds. The pages are not committed. Build the packages first (`pnpm build` does).
+- **Events** and **Journey format**: generated from the published JSON Schemas and committed. A test fails when a page is out of date; run `pnpm --filter @stephook/docs events` or `journey-format`.

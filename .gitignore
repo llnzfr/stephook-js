@@ -13,3 +13,7 @@ temp/
 
 # Generated from the packages' CHANGELOG.md files.
 apps/docs/src/content/docs/changelog/packages/
+
+# The API reference, written while the docs site builds (starlight-typedoc).
+apps/docs/src/content/docs/api/sdk/
+apps/docs/src/content/docs/api/protocol/
