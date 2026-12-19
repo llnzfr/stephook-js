@@ -8,23 +8,10 @@ import {
   type JourneyData,
   type JsonSchema,
   runGoals,
-  type RunGoal,
-  type RunPath,
-  type StepErrorKind,
 } from '@stephook/protocol';
+import { performErrorKinds, type CallStatus } from '../perform/result';
 import type { DriverContext } from '../seams';
 import type { AgentTool } from './connection';
-
-/**
- * How a call ended.
- *
- * - A path (`completed`, `declined`, `abandoned` or `failed`): the run is over, and `goal` says
- *   whether its goal was met.
- * - `waiting_for_person`: the run is at the site's own confirmation. Call again to go on.
- * - `rejected`: the site refused a value. Call again with a corrected one.
- * - `not_run`: the call did nothing more than `error` says.
- */
-export type CallStatus = RunPath | 'waiting_for_person' | 'rejected' | 'not_run';
 
 const statuses: readonly CallStatus[] = [
   'completed',
@@ -35,37 +22,6 @@ const statuses: readonly CallStatus[] = [
   'abandoned',
   'not_run',
 ];
-
-/** Beside the step errors: the arguments were wrong, another call is running, or it was cancelled. */
-const callErrorKinds = ['invalid_arguments', 'not_started', 'busy', 'cancelled'] as const;
-
-export type CallErrorKind = StepErrorKind | (typeof callErrorKinds)[number];
-
-export interface CallError {
-  kind: CallErrorKind;
-  /** The step the run is at. */
-  step?: string;
-  /** The argument to correct. */
-  argument?: string;
-  /** For the agent. When the site refused a value, the site's own words. */
-  message: string;
-}
-
-/** What an agent gets back, for every call. */
-export interface CallResult {
-  status: CallStatus;
-  /** Whether the journey's goal was met, once the run is over. */
-  goal?: RunGoal;
-  /** What to do next, or what the person has to do. */
-  message?: string;
-  /** The `read` values so far, by step id. */
-  results?: Record<string, unknown>;
-  /** The `report` fields of the goal's response. */
-  report?: Record<string, unknown>;
-  error?: CallError;
-  /** Every field the page marks as wrong, when there are several. */
-  fields?: { argument: string; message: string }[];
-}
 
 const text = { type: 'string' };
 
@@ -114,7 +70,7 @@ export function describeTool(journey: JourneyData, context: DriverContext): Agen
           type: 'object',
           description: 'What went wrong.',
           properties: {
-            kind: { type: 'string', enum: [...stepErrorKinds, ...callErrorKinds] },
+            kind: { type: 'string', enum: [...stepErrorKinds, ...performErrorKinds] },
             step: text,
             argument: text,
             message: text,

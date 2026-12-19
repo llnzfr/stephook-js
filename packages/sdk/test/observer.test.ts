@@ -72,8 +72,15 @@ describe('a person', () => {
     await until('run_ended');
     expect(await story()).toEqual(all);
     const steps = (await events()).filter(({ type }) => type === 'step');
-    expect(steps[0]).toEqual({ type: 'step', step: 'zip', status: 'done', trusted: true });
-    expect(steps.every((step) => !('actor' in step))).toBe(true);
+    expect(steps[0]).toEqual({
+      type: 'step',
+      channel: 'page',
+      step: 'zip',
+      status: 'done',
+      trusted: true,
+      actor: 'page',
+    });
+    expect(steps.every(({ actor = 'page' }) => actor === 'page')).toBe(true);
   });
 
   it('may fill fields in any order, and leave a preset one as it is', async () => {
@@ -139,14 +146,16 @@ describe('a driver', () => {
     await act(`document.querySelector('[data-stephook-key=send]').click()`);
     const ended = await until('run_ended');
     expect(ended.filter(({ type }) => type !== 'step')).toMatchObject([
-      { type: 'run_started' },
-      { type: 'run_ended', path: 'completed', goal: 'met' },
+      { type: 'run_started', channel: 'webmcp' },
+      { type: 'run_ended', channel: 'webmcp', path: 'completed', goal: 'met' },
     ]);
-    expect(ended.filter(({ type }) => type === 'step')).toEqual([
-      { type: 'step', step: 'zip', status: 'done', trusted: false, actor: 'webmcp' },
-      { type: 'step', step: 'send', status: 'done', trusted: false, actor: 'webmcp' },
-      { type: 'step', step: 'price', status: 'done' },
-    ]);
+    expect(ended.filter(({ type }) => type === 'step')).toEqual(
+      [
+        { type: 'step', step: 'zip', status: 'done', trusted: false, actor: 'webmcp' },
+        { type: 'step', step: 'send', status: 'done', trusted: false, actor: 'webmcp' },
+        { type: 'step', step: 'price', status: 'done' },
+      ].map((event) => ({ ...event, channel: 'webmcp' })),
+    );
     // The value is for the agent, and is in no event.
     expect((await run())?.context.results).toEqual({ price: '$82' });
     expect(JSON.stringify(ended)).not.toContain('82');
@@ -198,6 +207,8 @@ describe('an input the site refuses', () => {
     expect(await story()).toEqual([...all.slice(0, 3), 'send rejected', ...all.slice(3)]);
     expect(await events()).toContainEqual({
       type: 'step',
+      channel: 'page',
+      actor: 'page',
       step: 'send',
       status: 'rejected',
       errorKind: 'rejected',
@@ -262,6 +273,7 @@ describe('a step that can not go on', () => {
   }
   const failed = (errorKind: string) => ({
     type: 'run_ended',
+    channel: 'page',
     path: 'failed',
     goal: 'unknown',
     step: 'second',
@@ -445,7 +457,12 @@ describe('a response goal', () => {
     ['a body that does not match', 201, { quote: {} }],
   ])('is not met, with the path completed, for %s', async (_, status, body) => {
     const { recorded, story } = await ended(byXhr, status, body);
-    expect(recorded.at(-1)).toEqual({ type: 'run_ended', path: 'completed', goal: 'not_met' });
+    expect(recorded.at(-1)).toEqual({
+      type: 'run_ended',
+      channel: 'page',
+      path: 'completed',
+      goal: 'not_met',
+    });
     expect(await story()).toEqual(['send done', 'price done', '= completed not_met']);
   });
 

@@ -5,6 +5,8 @@ import {
   type Journey,
   type JourneyData,
   type MachineDefinition,
+  type PerformChannel,
+  type RunChannel,
 } from '@stephook/protocol';
 import type { Run } from './engine';
 import {
@@ -13,8 +15,16 @@ import {
   type SdkErrorEvent,
   type SettingsRejectedEvent,
 } from './events';
+import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
 import { createResolver, type Resolver } from './resolver';
-import type { AgentDriver, JourneyContext, ObserverContext, Parts } from './seams';
+import type {
+  AgentDriver,
+  JourneyContext,
+  ObserverContext,
+  Parts,
+  Performer,
+  PerformRequest,
+} from './seams';
 import type { SettingsClient, SettingsPublicKey } from './settings';
 
 export interface InitOptions {
@@ -31,11 +41,39 @@ export interface InitOptions {
   debug?: boolean;
 }
 
+export interface PerformOptions {
+  /** Stops the call. The run stays, and a later call goes on from where it is. */
+  signal?: AbortSignal;
+  /**
+   * What the run is recorded as driven by: `bot` for the site's own code, such as its chatbot, or
+   * `test`. Defaults to `bot`.
+   */
+  channel?: 'bot' | 'test';
+}
+
+/** A journey by its id, whether or not it is registered yet. */
+export interface JourneyHandle {
+  readonly id: string;
+  /**
+   * Does the journey's steps on the page, as the user would: it fills and clicks the real
+   * elements, and the same run follows. `args` are the values for the journey's `fill` and
+   * `choose` steps, by step id, and are checked before anything on the page is touched.
+   *
+   * At a `confirm` it waits for the user to answer on the site's own control. It never operates
+   * that control, and nothing skips it.
+   *
+   * It resolves with how the run went and never rejects.
+   */
+  perform(args?: Record<string, unknown>, options?: PerformOptions): Promise<PerformResult>;
+}
+
 export interface Stephook {
   /** Starts the SDK. Only the first call counts. */
   init(options?: InitOptions): void;
   /** Adds a journey, before or after `init`. Returns a function that removes it. */
   register(journey: Journey): () => void;
+  /** The journey with this id, to perform it. */
+  journey(id: string): JourneyHandle;
   /**
    * Calls `handler` for each event of a type, or for every event with `event`. Returns a function
    * that unsubscribes. Subscribe before `init` to hear what goes wrong in it.
@@ -51,8 +89,12 @@ interface Attachment {
   listeners: Set<() => void>;
   run?: Run;
   tool?: Tool | undefined;
-  /** The driver of each call in progress. */
-  calls: Set<{ driver: Adapter }>;
+  /** The channel of each call in progress. */
+  calls: Set<{ channel: PerformChannel }>;
+  /** What drives the run: the first call that joined it. */
+  channel: RunChannel;
+  /** Aborts when the journey is detached, and its calls with it. */
+  ended: AbortController;
 }
 
 /** A journey's place with its drivers. A new one is made each time, so a late driver can tell. */
@@ -66,6 +108,8 @@ interface Registered {
   resolver: Resolver;
   /** `false` while debug mode is still checking it. */
   ready: boolean;
+  /** Settles when debug mode has checked it. */
+  checked?: Promise<void>;
   machine?: MachineDefinition;
   attachment?: Attachment | undefined;
 }
@@ -79,8 +123,9 @@ export function createStephook(parts: Parts): Stephook {
   let settings: SettingsClient | undefined;
   /** The tool problems already reported: name clashes, and missing names or descriptions. */
   const clashes = new Set<string>();
-  /** The driver acting on the page at this moment. */
-  let actor: Adapter | undefined;
+  /** The channel acting on the page at this moment. */
+  let actor: PerformChannel | undefined;
+  let performer: Promise<Performer> | undefined;
   let applying = false;
   let stale = false;
 
@@ -122,7 +167,13 @@ export function createStephook(parts: Parts): Stephook {
         return () => void listeners.delete(listener);
       },
     };
-    const attachment: Attachment = { context, listeners, calls: new Set() };
+    const attachment: Attachment = {
+      context,
+      listeners,
+      calls: new Set(),
+      channel: 'page',
+      ended: new AbortController(),
+    };
     entry.attachment = attachment;
 
     const startRun = (snapshot?: ReturnType<Run['snapshot']>) =>
@@ -137,6 +188,7 @@ export function createStephook(parts: Parts): Stephook {
           });
           const previous = attachment.run;
           attachment.run = run;
+          attachment.channel = [...attachment.calls][0]?.channel ?? 'page';
           if (previous) guard('engine.stop', () => previous.stop(), id);
           notify(entry);
           return run;
@@ -147,10 +199,102 @@ export function createStephook(parts: Parts): Stephook {
       ...context,
       startRun,
       actor: () => actor,
-      caller: () => [...attachment.calls][0]?.driver,
+      caller: () => [...attachment.calls][0]?.channel,
+      channel: () => attachment.channel,
       report: (error) => report('observer', error, id),
     };
     guard('observer.attach', () => parts.observer?.attach(journey, observed), id);
+  };
+
+  const notRun = (kind: PerformErrorKind, message: string): PerformResult => ({
+    status: 'not_run',
+    error: { kind, message },
+  });
+  const turnedOff = (id: string) =>
+    notRun('turned_off', `The journey "${id}" is turned off, so it is not performed.`);
+
+  /** Performs a journey for one call, on any channel. Never rejects. */
+  const perform = async (
+    entry: Registered,
+    attachment: Attachment,
+    input: unknown,
+    channel: PerformChannel,
+    request: Pick<PerformRequest, 'atConfirm' | 'name'> & { signal?: AbortSignal | undefined },
+  ): Promise<CallResult> => {
+    const { journey } = entry;
+    const { ended } = attachment;
+    try {
+      const loading = (performer ??= Promise.resolve().then(() => {
+        if (!parts.performer) throw new Error('This build of the SDK can not perform a journey.');
+        return parts.performer();
+      }));
+      // A chunk that did not load is asked for again by the next call.
+      loading.catch(() => (performer = undefined));
+      const { perform } = await loading;
+      if (ended.signal.aborted) return turnedOff(journey.id);
+      const result = await perform(
+        {
+          ...request,
+          journey,
+          signal: request.signal ? AbortSignal.any([request.signal, ended.signal]) : ended.signal,
+          context: {
+            ...attachment.context,
+            run: () => attachment.run?.view,
+            act(action) {
+              const before = actor;
+              actor = channel;
+              try {
+                action();
+              } finally {
+                actor = before;
+              }
+            },
+            startCall() {
+              const call = { channel };
+              attachment.calls.add(call);
+              // A run that started by itself, or that the user started, is this channel's from here.
+              if (attachment.channel === 'page' && attachment.run?.snapshot().status === 'active') {
+                attachment.channel = channel;
+              }
+              return () => void attachment.calls.delete(call);
+            },
+          },
+        },
+        input,
+      );
+      // Stopped because the journey went, not because the caller asked.
+      return ended.signal.aborted && result.error?.kind === 'cancelled'
+        ? turnedOff(journey.id)
+        : result;
+    } catch (error) {
+      report(`${channel}.perform`, error, journey.id);
+      return {
+        status: 'failed',
+        error: { kind: 'unexpected', message: 'This task broke on the page.' },
+      };
+    }
+  };
+
+  const performById = async (
+    id: string,
+    input: unknown,
+    { channel, signal }: PerformOptions = {},
+  ): Promise<PerformResult> => {
+    const entry = registry.get(id);
+    await entry?.checked;
+    if (options === undefined || entry === undefined || registry.get(id) !== entry) {
+      return notRun(
+        'not_registered',
+        `No journey "${id}" is registered${options === undefined ? ', and init has not been called' : ''}, so it is not performed.`,
+      );
+    }
+    const { attachment } = entry;
+    if (attachment === undefined) return turnedOff(id);
+    const result = await perform(entry, attachment, input, channel === 'test' ? 'test' : 'bot', {
+      atConfirm: 'wait',
+      signal,
+    });
+    return result as PerformResult;
   };
 
   const attachDrivers = (entry: Registered, attachment: Attachment, name: string) => {
@@ -169,21 +313,12 @@ export function createStephook(parts: Parts): Stephook {
               ...attachment.context,
               toolName: name,
               toolDescription: () => entry.resolver.tool('description').value ?? '',
-              run: () => attachment.run?.view,
-              act(action) {
-                const before = actor;
-                actor = driverName;
-                try {
-                  action();
-                } finally {
-                  actor = before;
-                }
-              },
-              startCall() {
-                const call = { driver: driverName };
-                attachment.calls.add(call);
-                return () => void attachment.calls.delete(call);
-              },
+              perform: (input, signal) =>
+                perform(entry, attachment, input, driverName, {
+                  atConfirm: 'return',
+                  name,
+                  signal,
+                }),
             }),
           journey.id,
         );
@@ -204,6 +339,7 @@ export function createStephook(parts: Parts): Stephook {
     const { attachment, journey } = entry;
     if (attachment === undefined) return;
     attachment.listeners.clear();
+    attachment.ended.abort();
     // Drivers first, so no agent can act on a journey that nothing observes.
     detachDrivers(entry);
     entry.attachment = undefined;
@@ -319,7 +455,7 @@ export function createStephook(parts: Parts): Stephook {
   const start = (entry: Registered) => {
     if (options === undefined) return;
     if (options.debug) {
-      void check(entry);
+      entry.checked = check(entry);
       return;
     }
     entry.ready = true;
@@ -387,6 +523,7 @@ export function createStephook(parts: Parts): Stephook {
       });
     },
     register: add,
+    journey: (id) => ({ id, perform: (args, given) => performById(id, args, given) }),
     on: (type: string, handler: (event: never) => void) => bus.on(type, handler as EventHandler),
   };
 }

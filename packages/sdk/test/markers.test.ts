@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { StepKind } from '@stephook/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
-import { choose, fill, holds, obstacle } from '../src/drivers/page';
+import { choose, fill, holds, obstacle } from '../src/perform/page';
 import { allMarked, explainProblem, fitsKind, markedAround } from '../src/markers';
 
 const page = (html: string) => {

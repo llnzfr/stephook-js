@@ -22,6 +22,11 @@ export const stephook = createStephook({
       return (await import('./drivers/webmcp')).driver;
     },
   },
+  async performer() {
+    // Nothing is done on a page before something observes it.
+    await observer.ready();
+    return (await import('./perform')).performer;
+  },
   hasPage: () => typeof document !== 'undefined',
 });
 

@@ -43,6 +43,7 @@ async function left(html: string, step: unknown) {
 
 const failed = (errorKind: string) => ({
   type: 'run_ended',
+  channel: 'page',
   path: 'failed',
   goal: 'unknown',
   step: 'k',
@@ -58,7 +59,15 @@ describe('a step whose element is of the wrong kind', () => {
     ['confirm', { confirm: 'k' }, '<p data-stephook-key="k">Sure?</p>', '<p>'],
   ])('fails a %s, and says what was found', async (stepKind, step, html, found) => {
     expect(await left(html, step)).toEqual([
-      { type: 'marker_error', step: 'k', stepKind, key: 'k', problem: 'wrong_kind', found },
+      {
+        type: 'marker_error',
+        channel: 'page',
+        step: 'k',
+        stepKind,
+        key: 'k',
+        problem: 'wrong_kind',
+        found,
+      },
       failed('not_operable'),
     ]);
   });
@@ -96,6 +105,7 @@ describe('a key that is not on the page', () => {
     expect(await left('', { click: 'k' })).toEqual([
       {
         type: 'marker_error',
+        channel: 'page',
         step: 'k',
         stepKind: 'click',
         key: 'k',
@@ -137,6 +147,7 @@ describe('a key that repeats', () => {
     const [error, end] = await left(rows, { id: 'k', click: 'row' });
     expect(error).toEqual({
       type: 'marker_error',
+      channel: 'page',
       step: 'k',
       stepKind: 'click',
       key: 'row',
