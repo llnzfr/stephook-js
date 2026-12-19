@@ -11,9 +11,9 @@
  */
 import { createBeacon } from '../beacon';
 import { createBundleClient } from '../bundle';
-import { driver } from '../drivers/webmcp';
+import { adapter } from '../adapters/webmcp';
 import { engine } from '../engine';
-import { driver as link } from '../link';
+import { adapter as link } from '../link';
 import { links } from '../link/read';
 import { createObserver } from '../observer';
 import { performer } from '../perform';
@@ -26,7 +26,7 @@ const stephook = createStephook({
   createBundle: createBundleClient,
   createBeacon,
   install: 'script',
-  drivers: { webmcp: () => Promise.resolve(driver), url: () => Promise.resolve(link) },
+  adapters: { webmcp: () => Promise.resolve(adapter), url: () => Promise.resolve(link) },
   links,
   performer: () => Promise.resolve(performer),
   hasPage: () => true,

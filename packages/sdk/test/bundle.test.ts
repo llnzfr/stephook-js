@@ -8,10 +8,10 @@ const BUDGET = 10 * 1024;
 /** The observer loads with the first journey. */
 const OBSERVER_BUDGET = 6 * 1024;
 /** Loaded only on a site that offers a journey to agents. */
-const DRIVER_BUDGET = 7 * 1024;
+const ADAPTER_BUDGET = 7 * 1024;
 
 describe('the built package', () => {
-  it('keeps the driver, the validator and the signature check out of the core', async () => {
+  it('keeps the adapter, the validator and the signature check out of the core', async () => {
     const { output } = await build({
       input: new URL('../dist/browser.js', import.meta.url).pathname,
       write: false,
@@ -36,12 +36,14 @@ describe('the built package', () => {
     const size = gzipSync(inCore.map(({ code }) => code).join('')).length;
     console.info(`SDK core: ${size} bytes gzipped`);
     expect(modules).not.toMatch(/webmcp|perform-|observer-|dist\/link-|validate|verify|zod|ajv/);
-    const driver = chunks.find((chunk) => below(chunk).some((id) => /sdk\/dist\/webmcp/.test(id)))!;
-    const driverSize = gzipSync(driver.code).length;
-    console.info(`WebMCP driver: ${driverSize} bytes gzipped`);
-    expect(driverSize).toBeLessThanOrEqual(DRIVER_BUDGET);
+    const adapter = chunks.find((chunk) =>
+      below(chunk).some((id) => /sdk\/dist\/webmcp/.test(id)),
+    )!;
+    const adapterSize = gzipSync(adapter.code).length;
+    console.info(`WebMCP adapter: ${adapterSize} bytes gzipped`);
+    expect(adapterSize).toBeLessThanOrEqual(ADAPTER_BUDGET);
     // The adapter only passes a call on: the code that performs is a file of its own.
-    expect(below(driver).join()).not.toMatch(/perform-/);
+    expect(below(adapter).join()).not.toMatch(/perform-/);
     const performer = chunks.find((chunk) => below(chunk).some((id) => /dist\/perform-/.test(id)))!;
     expect(performer.isDynamicEntry).toBe(true);
     // Nor does a page that offers no journey by link load the code that acts on one.
@@ -49,7 +51,7 @@ describe('the built package', () => {
     expect(link.isDynamicEntry).toBe(true);
     expect(below(link).join()).not.toMatch(/perform-|webmcp/);
     // Only a browser without WebMCP loads the polyfill.
-    expect(below(driver).join()).not.toMatch(/polyfill/);
+    expect(below(adapter).join()).not.toMatch(/polyfill/);
     expect(size).toBeLessThanOrEqual(BUDGET);
 
     const observer = chunks.find(({ moduleIds }) => moduleIds.some((id) => /observer-/.test(id)))!;

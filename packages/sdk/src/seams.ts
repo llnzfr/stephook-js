@@ -11,7 +11,7 @@ import type { CallResult } from './perform/result';
 import type { Resolved } from './resolver';
 import type { BundleClient, BundleOptions } from './bundle';
 
-/** What the observer and the drivers both get for one journey. */
+/** What the observer and the adapters both get for one journey. */
 export interface JourneyContext {
   /**
    * Whether the person must confirm at a `confirm` step: settings, then the journey's own. During
@@ -120,7 +120,7 @@ export interface Performer {
   perform(request: PerformRequest, input: unknown): Promise<CallResult>;
 }
 
-export interface DriverContext extends JourneyContext {
+export interface AdapterContext extends JourneyContext {
   /** Unique among the attached journeys. If it changes, the journey is detached and attached. */
   readonly toolName: string;
   /** What agents read about the tool: the visit's variant, then settings, then the journey's own. */
@@ -139,9 +139,9 @@ export interface Observer {
 }
 
 /** An agent's way in, such as WebMCP. Attached to the journeys whose `expose` lists it. */
-export interface AgentDriver {
+export interface AgentAdapter {
   readonly name: Adapter;
-  attach(journey: JourneyData, context: DriverContext): void;
+  attach(journey: JourneyData, context: AdapterContext): void;
   detach(journeyId: string): void;
   /** For the link adapter: performs an attached journey with a link's values. */
   open?(journeyId: string, link: Link): void;
@@ -150,10 +150,10 @@ export interface AgentDriver {
 /** The modules a shell runs with. */
 export interface Parts {
   engine: JourneyEngine;
-  /** Without one, journeys are attached to their drivers only. */
+  /** Without one, journeys are attached to their adapters only. */
   observer?: Observer;
   /** Each is loaded the first time a journey needs it, as its own chunk. */
-  drivers: Partial<Record<Adapter, () => Promise<AgentDriver>>>;
+  adapters: Partial<Record<Adapter, () => Promise<AgentAdapter>>>;
   /** Where links come from. Without it, none is read. */
   links?: LinkSource;
   /** Loaded the first time a journey is performed, as its own chunk. */

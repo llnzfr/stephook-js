@@ -25,7 +25,7 @@ describe('the observer, loaded late', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('reports when it can not load, so no driver is attached either', async () => {
+  it('reports when it can not load, so no adapter is attached either', async () => {
     const error = new Error('offline');
     const lazy = lazyObserver(() => Promise.reject(error));
     const each = context();

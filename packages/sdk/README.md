@@ -23,7 +23,7 @@ stephook.on('event', (event) => console.log(event.type, event));
 stephook.init({ siteKey: 'sk_live_abc123' });
 ```
 
-The observer follows each journey, whoever acts. The WebMCP driver offers it to agents as a tool.
+The observer follows each journey, whoever acts. The WebMCP adapter offers it to agents as a tool.
 
 - **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey` (the SDK loads
   the site's journeys and settings from StepHook with it), `journeys` (journey data for local
@@ -75,9 +75,9 @@ npm package.
 
 - **The observer** is attached to every journey. It starts runs with `startRun()` and is the only
   one that sends them events.
-- **A driver** is attached to the journeys whose `expose`, from settings or else the journey, lists
+- **An adapter** is attached to the journeys whose `expose`, from settings or else the journey, lists
   it, and loads as its own chunk the first time one does. An exposed journey with no tool name or
-  description in either place gets no driver, and the shell reports an `sdk_error`. It passes each call to the code that performs, which gets a read-only view of the run and acts on the page, where the observer
+  description in either place gets no adapter, and the shell reports an `sdk_error`. It passes each call to the code that performs, which gets a read-only view of the run and acts on the page, where the observer
   sees it.
 - **The resolver** is the only way to read a lever. The tool's name and description come from the
   visit's variant, then settings, then the journey's `tool`. Whether a confirmation is required comes from settings, then the
@@ -87,7 +87,7 @@ npm package.
   `sdk_error` and is observed without a tool until the names differ.
 - **The bundle** can stop the site (`killed.site`) or a journey (`killed.journeys`, or
   `enabled: false` in its settings). A stopped journey is
-  detached from its drivers, then the observer, and its run stops. It is attached again when
+  detached from its adapters, then the observer, and its run stops. It is attached again when
   settings allow it.
 - **Never breaks the page.** Each call into a part or a handler is caught and reported as an
   `sdk_error` event, once per error, and once per handler that throws. The event's `error` is
@@ -113,8 +113,8 @@ step (`not_operable` or `not_found`) and emit `step_error`. Another element is n
 ## The observer
 
 `src/observer` turns what happens on elements marked with `data-stephook-key` into step events, the
-same for a person, a browsing agent or a driver. It only listens: it never writes to the page. It is its own
-chunk, loaded with the first journey, and a driver is attached only once it is listening.
+same for a person, a browsing agent or an adapter. It only listens: it never writes to the page. It is its own
+chunk, loaded with the first journey, and an adapter is attached only once it is listening.
 
 - **A run starts** with the first input on the goal's start marker or the first step. A journey
   whose first step needs nobody to act, such as a `waitFor`, starts when the start marker appears.
@@ -126,7 +126,7 @@ chunk, loaded with the first journey, and a driver is attached only once it is l
   `read` takes the value only while an agent's call waits for it.
 - **A `confirm`** is the person's answer on the site's own control: a click on a marked button or a tick
   in a marked checkbox. In a marked dialog, mark its buttons too, as `<marker>-approve` and
-  `<marker>-decline`. A `cancel` event, such as Escape in a `<dialog>`, declines. An action a driver
+  `<marker>-decline`. A `cancel` event, such as Escape in a `<dialog>`, declines. An action an adapter
   makes is never an answer, and neither is a click outside the marked element or on one of two.
 - **The goal** is a marker that appears, or a response to one of the page's own requests. `fetch` and
   `XMLHttpRequest` are wrapped only while a journey with a response goal is attached, and the body
@@ -186,9 +186,9 @@ rejoined by a call with the same arguments on the next.
 
 Not yet: markers inside a shadow root or an iframe are not found.
 
-## The WebMCP driver
+## The WebMCP adapter
 
-`src/drivers/webmcp` offers each journey to agents as one [WebMCP](https://webmachinelearning.github.io/webmcp/)
+`src/adapters/webmcp` offers each journey to agents as one [WebMCP](https://webmachinelearning.github.io/webmcp/)
 tool. It is its own chunk, loaded when a journey exposes it.
 
 - **The tool is the page.** A call fills, chooses and clicks the marked elements, one step at a
@@ -200,7 +200,7 @@ tool. It is its own chunk, loaded when a journey exposes it.
   `not_operable`. Hidden ones don't count. This can't tell when the copy is the only one showing, so
   **remove `data-stephook-key` from HTML your users write**: many sanitizers keep `data-*`
   attributes.
-- **The observer does the rest.** The driver reads the run to know what comes next, and waits for it
+- **The observer does the rest.** The adapter reads the run to know what comes next, and waits for it
   to move. Without an observer, nothing happens after the first step.
 - **What agents read** is the resolved tool name and description, so settings change them. The
   tool is offered again when they do. Argument descriptions are the journey's own; an argument
@@ -227,7 +227,7 @@ tool. It is its own chunk, loaded when a journey exposes it.
 To try it in Chrome, turn on `chrome://flags/#enable-webmcp-testing`, or start Chrome 159 with
 `--enable-features=WebMCP`.
 
-`src/drivers/connection.ts` is the seam for another protocol: `webmcp/connection.ts` is the only file
+`src/adapters/connection.ts` is the seam for another protocol: `webmcp/connection.ts` is the only file
 that names WebMCP's API.
 
 ## Links
@@ -297,7 +297,7 @@ stand in.
 It reads only `stephook.machine/v0` and runs one fixed shape: one state per step, one timer per
 state and the four final paths. There are no parallel or history states and no dependencies.
 
-- **One writer.** The observer holds the run and is the only one that sends events. A driver gets
+- **One writer.** The observer holds the run and is the only one that sends events. An adapter gets
   `run.view`, which has `snapshot` and `subscribe` and no way to change the run: it paces itself by
   the current state and acts on the page, where the observer sees it.
 - **Events.** `done` (at a `read`, with the element's text as `value` when an agent will get it),
@@ -308,7 +308,7 @@ state and the four final paths. There are no parallel or history states and no d
 - **Steps that may be skipped.** A state marked `optional`, or `required: false`, still waits for
   its event. The observer sends `done` (or `approve`) once it sees the step was passed over.
 - **Errors.** `rejected` keeps the run at its step with the site's message in `context.rejected`,
-  so the input can be corrected. The message is for the driver to return to the agent: it goes as
+  so the input can be corrected. The message is for the adapter to return to the agent: it goes as
   soon as the run moves, and must not be sent in an event. Every other kind ends the run as
   `failed`, with the kind and the marker in `context.error` and the step in `context.step`.
 - **Path and goal.** A run ends on one path: `completed`, `declined`, `abandoned` or `failed`. Its

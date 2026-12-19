@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { defineJourney, type Journey } from '@stephook/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDriver } from '../src/drivers/driver';
+import { createAdapter } from '../src/adapters/adapter';
 import { createMachine, type JourneyEngine, type Run } from '../src/engine';
 import type { SentEvent } from '../src/events';
 import { createPerformer } from '../src/perform';
 import type { Parts } from '../src/seams';
 import { createStephook } from '../src/shell';
-import { fakeConnection, pageObserver } from './drivers.fakes';
+import { fakeConnection, pageObserver } from './adapters.fakes';
 import { fakeBundle, file, killed, settle } from './fakes';
 
 const journey = defineJourney({
@@ -87,12 +87,12 @@ async function setup(
       return run;
     },
   };
-  const driver = createDriver('webmcp', connection);
+  const adapter = createAdapter('webmcp', connection);
   const performer = createPerformer({ ready: 300, react: 300, start: 100 });
   const parts: Parts = {
     engine,
     ...(observed && { observer }),
-    drivers: { webmcp: () => Promise.resolve(driver) },
+    adapters: { webmcp: () => Promise.resolve(adapter) },
     performer: () => Promise.resolve(performer),
     createBundle: () => client,
   };
@@ -162,7 +162,7 @@ describe('the tool', () => {
       register: async () => ({ ok: false as const, reason: 'insecure_context' as const }),
     };
     const events: unknown[] = [];
-    createDriver('webmcp', refusing).attach(journey as never, {
+    createAdapter('webmcp', refusing).attach(journey as never, {
       confirmRequired: () => ({ value: true, source: 'default' }),
       emit: (event) => events.push(event),
       subscribe: () => () => {},
@@ -420,7 +420,7 @@ describe('perform, by id', () => {
 
     const idle = createStephook({
       engine: { createMachine },
-      drivers: {},
+      adapters: {},
       createBundle: vi.fn(),
     });
     idle.register(journey);
@@ -433,7 +433,7 @@ describe('perform, by id', () => {
     const events: SentEvent[] = [];
     const bare = createStephook({
       engine: { createMachine },
-      drivers: {},
+      adapters: {},
       createBundle: vi.fn(),
     });
     bare.on('sdk_error', (event) => events.push(event as never));

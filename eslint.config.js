@@ -39,13 +39,13 @@ export default tseslint.config(
   {
     // Protocols change. Only the file that adapts one may name its API.
     files: ['packages/sdk/src/**/*.ts'],
-    ignores: ['packages/sdk/src/drivers/webmcp/connection.ts'],
+    ignores: ['packages/sdk/src/adapters/webmcp/connection.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
           selector: "Identifier[name='modelContext'], Literal[value='modelContext']",
-          message: 'Only src/drivers/webmcp/connection.ts names the WebMCP API.',
+          message: 'Only src/adapters/webmcp/connection.ts names the WebMCP API.',
         },
       ],
     },

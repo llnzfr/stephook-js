@@ -34,7 +34,7 @@ export const checkoutForm: StepEvent[] = [
   'checkout-plan',
 ].map(done);
 
-/** The same events as the observer sends them when a driver performed the actions. */
+/** The same events as the observer sends them when an adapter performed the actions. */
 export const performedBy = (actor: Adapter, events: StepEvent[]): StepEvent[] =>
   events.map((event) =>
     event.type.startsWith('goal.') || event.type === 'abandon'

@@ -1,7 +1,7 @@
-/** The other two sides of a driver: an agent's connection, and an observer of a page in jsdom. */
+/** The other two sides of an adapter: an agent's connection, and an observer of a page in jsdom. */
 import { compileJourney, type JourneyData, type StepState } from '@stephook/protocol';
 import type { Run } from '../src/engine';
-import type { AgentConnection, AgentTool, ToolHandler } from '../src/drivers/connection';
+import type { AgentConnection, AgentTool, ToolHandler } from '../src/adapters/connection';
 import type { CallResult } from '../src/perform/result';
 import type { Observer, ObserverContext } from '../src/seams';
 
@@ -25,8 +25,8 @@ const marked = (marker: string) =>
   document.querySelector<HTMLElement>(`[data-stephook-key="${marker}"]`);
 
 /**
- * As much of an observer as a driver needs: it starts a run at the first step's element, sends the
- * events after the page has settled, and answers for the driver with nobody's help.
+ * As much of an observer as an adapter needs: it starts a run at the first step's element, sends the
+ * events after the page has settled, and answers for the adapter with nobody's help.
  */
 export function pageObserver() {
   const detachers = new Map<string, () => void>();

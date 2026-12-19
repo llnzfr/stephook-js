@@ -1,4 +1,4 @@
-/** The whole SDK in a real browser: an agent calls the tool, the driver acts, the observer follows. */
+/** The whole SDK in a real browser: an agent calls the tool, the adapter acts, the observer follows. */
 import type { Browser } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

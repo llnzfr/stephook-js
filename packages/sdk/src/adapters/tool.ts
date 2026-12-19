@@ -10,7 +10,7 @@ import {
   runGoals,
 } from '@stephook/protocol';
 import { performErrorKinds, type CallStatus } from '../perform/result';
-import type { DriverContext } from '../seams';
+import type { AdapterContext } from '../seams';
 import type { AgentTool } from './connection';
 
 const statuses: readonly CallStatus[] = [
@@ -35,7 +35,7 @@ function describe(properties: Record<string, JsonSchema>): Record<string, JsonSc
   );
 }
 
-export function describeTool(journey: JourneyData, context: DriverContext): AgentTool {
+export function describeTool(journey: JourneyData, context: AdapterContext): AgentTool {
   const args = collectArgs(journey);
   const results = collectResults(journey);
   const steps = [...walkSteps(journey.steps)];

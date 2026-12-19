@@ -17,15 +17,15 @@ export const stephook = createStephook({
   observer,
   createBundle: createBundleClient,
   createBeacon: async (target) => (await import('./beacon')).createBeacon(target),
-  drivers: {
+  adapters: {
     async webmcp() {
       // No agent can act on a journey before something observes it.
       await observer.ready();
-      return (await import('./drivers/webmcp')).driver;
+      return (await import('./adapters/webmcp')).adapter;
     },
     async url() {
       await observer.ready();
-      return (await import('./link')).driver;
+      return (await import('./link')).adapter;
     },
   },
   links,

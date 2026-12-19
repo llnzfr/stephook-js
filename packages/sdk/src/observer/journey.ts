@@ -727,7 +727,7 @@ export function observeJourney(
         answers.set(marker, act);
         matters = true;
       } else if (state.kind === 'confirm' && act.actor === undefined) {
-        // Only the person can answer. A driver that clicks here has answered nothing.
+        // Only the person can answer. An adapter that clicks here has answered nothing.
         const verdict = verdictOf(event, target, mark);
         if (verdict === undefined) continue;
         if (verdict === 'retract') answers.delete(marker);

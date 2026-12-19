@@ -1,5 +1,5 @@
 /**
- * What a driver does on the page: find a marked element, and act on it as a person would. It only
+ * What an adapter does on the page: find a marked element, and act on it as a person would. It only
  * ever uses a control that a person could use at that moment, and never changes anything else.
  */
 

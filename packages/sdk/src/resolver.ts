@@ -19,7 +19,7 @@ export type ToolText = 'name' | 'description';
 export interface Resolver {
   /** The visit's variant, then settings, then the journey's own. `undefined` if none has one. */
   tool(field: ToolText): Resolved<string | undefined>;
-  /** The drivers that offer the journey: settings, then the journey's own, else none. */
+  /** The adapters that offer the journey: settings, then the journey's own, else none. */
   expose(): Resolved<readonly Adapter[]>;
   confirmRequired(stepId: string): Resolved<boolean>;
   /** Whether the bundle stops the journey, or the whole site. */
@@ -37,7 +37,7 @@ export interface Layers {
 const own = <T>(record: Record<string, T> | undefined, key: string): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined;
 
-/** Every lever of one journey. The observer and the drivers read levers only through this. */
+/** Every lever of one journey. The observer and the adapters read levers only through this. */
 export function createResolver(journey: JourneyData, layers: Layers): Resolver {
   const confirms = new Map<string, boolean>();
   for (const step of walkSteps(journey.steps)) {

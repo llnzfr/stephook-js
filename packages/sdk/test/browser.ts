@@ -10,7 +10,7 @@ const ORIGIN = 'https://shop.example';
 const source = (path: string) =>
   JSON.stringify(new URL(`../src/${path}`, import.meta.url).pathname);
 
-/** The SDK as `src/browser.ts` puts it together, with a driver the test plays. */
+/** The SDK as `src/browser.ts` puts it together, with an adapter the test plays. */
 const entry = `
   import { engine } from ${source('engine/index.ts')};
   import { createObserver } from ${source('observer/index.ts')};
@@ -19,18 +19,18 @@ const entry = `
   window.sent = [];
   window.start = (journey) => {
     // The test is the code that performs: it gets what a call gets, and never answers.
-    const driver = {
+    const adapter = {
       name: 'webmcp',
       attach: (_, context) => void context.perform({}, new AbortController().signal),
       detach() {},
     };
     const performer = {
-      perform: ({ context }) => new Promise(() => (window.driver = context)),
+      perform: ({ context }) => new Promise(() => (window.adapter = context)),
     };
     const stephook = createStephook({
       engine,
       observer: createObserver(),
-      drivers: { webmcp: async () => driver },
+      adapters: { webmcp: async () => adapter },
       performer: async () => performer,
       createBundle() {},
     });
@@ -110,15 +110,15 @@ export async function open(
         return event.type === 'sdk_error' ? [`! ${event.error}`] : [];
       });
     },
-    /** The run's current state, as a driver sees it. */
+    /** The run's current state, as an adapter sees it. */
     run: () =>
-      page.evaluate(() => (window as unknown as Shop).driver.run()?.snapshot()) as Promise<
+      page.evaluate(() => (window as unknown as Shop).adapter.run()?.snapshot()) as Promise<
         { value: string; context: Record<string, unknown> } | undefined
       >,
-    /** Runs script on the page as the driver, tagged. */
+    /** Runs script on the page as the adapter, tagged. */
     act: (body: string) =>
       page.evaluate((code) => {
-        (window as unknown as Shop).driver.act(() => void new Function(code)());
+        (window as unknown as Shop).adapter.act(() => void new Function(code)());
       }, body),
   };
 }
@@ -128,7 +128,7 @@ interface Shop {
   stop(): void;
   events: Recorded[];
   sent: unknown[];
-  driver: {
+  adapter: {
     run(): { snapshot(): unknown } | undefined;
     act(action: () => void): void;
     startCall(): () => void;
