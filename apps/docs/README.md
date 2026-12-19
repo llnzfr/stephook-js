@@ -21,3 +21,6 @@ pnpm --filter @stephook/docs dev        # drafts included
 - **Same-PR rule.** A pull request that changes `packages/*/src` or `packages/*/schema` needs a change
   under `apps/docs/src/content/docs` or `apps/docs/src/samples`, or the `no-docs-needed` label.
 - **Brand** colours and fonts are in `src/styles/tokens.css`.
+- **For coding agents.** The build publishes `/llms.txt`, `/llms-full.txt` (from `starlight-llms-txt`)
+  and a Markdown copy of every page at its address plus `.md` (`src/pages/[...slug].md.ts`). Each page
+  has a "Copy for your agent" button. A sample imported with `?raw` is written out in the Markdown copy.
