@@ -141,6 +141,11 @@ export function parseIntent(intent: Intent): IntentParts {
  * `cancel`, `cancel.subscription`, `cancel.subscription.software`.
  * The benchmark leaves `.other` out of comparisons below the verb.
  */
+/** Whether a journey with this intent changes something. One that doesn't may run to its end from a link. */
+export function intentWrites(intent: Intent): boolean {
+  return intentVerbs[parseIntent(intent).verb].writes;
+}
+
 export function intentLevels(intent: Intent): string[] {
   const segments = intent.split('.');
   return segments.map((_, i) => segments.slice(0, i + 1).join('.'));

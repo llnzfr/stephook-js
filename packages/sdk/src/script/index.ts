@@ -11,6 +11,8 @@
  */
 import { driver } from '../drivers/webmcp';
 import { engine } from '../engine';
+import { driver as link } from '../link';
+import { links } from '../link/read';
 import { createObserver } from '../observer';
 import { performer } from '../perform';
 import { createSettingsClient } from '../settings';
@@ -21,7 +23,8 @@ const stephook = createStephook({
   engine,
   observer: createObserver(),
   createSettings: createSettingsClient,
-  drivers: { webmcp: () => Promise.resolve(driver) },
+  drivers: { webmcp: () => Promise.resolve(driver), url: () => Promise.resolve(link) },
+  links,
   performer: () => Promise.resolve(performer),
   hasPage: () => true,
 });

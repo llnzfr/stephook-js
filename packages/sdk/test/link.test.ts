@@ -1,0 +1,62 @@
+import { intents, intentWrites, type ArgsSchema } from '@stephook/protocol';
+import { describe, expect, it } from 'vitest';
+import { READ_ONLY } from '../src/link';
+import { sortArgs } from '../src/perform/args';
+
+describe('the link adapter', () => {
+  it('knows which intents change nothing, as the taxonomy has them', () => {
+    // The adapter has its own short list, so no page loads the taxonomy. This keeps the two alike.
+    for (const intent of intents) {
+      expect([intent, READ_ONLY.test(intent)]).toEqual([intent, !intentWrites(intent)]);
+    }
+  });
+});
+
+describe("a link's arguments", () => {
+  const schema: ArgsSchema = {
+    type: 'object',
+    properties: {
+      date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      guests: { type: 'integer', minimum: 1, maximum: 8 },
+      email: { type: 'string' },
+      note: { type: 'string' },
+      pin: { type: 'string', format: 'password' },
+      token: { type: 'string', writeOnly: true },
+    },
+    required: ['date', 'guests', 'email'],
+    additionalProperties: false,
+  };
+  const never = () => false;
+
+  it('keeps every value that is right, and names what it leaves', () => {
+    const input = { date: '2027-03-01', guests: '40', colour: 'red', size: 'xl' };
+    expect(sortArgs(input, schema, never)).toEqual({
+      args: { date: '2027-03-01' },
+      left: { missing: ['email'], invalid: ['guests'], sensitive: [], unknown: 2 },
+    });
+  });
+
+  it('takes a number written as text, as a link writes it', () => {
+    expect(sortArgs({ guests: '4' }, schema, never).args).toEqual({ guests: '4' });
+  });
+
+  it('never takes a value the journey says is a secret', () => {
+    expect(sortArgs({ pin: '1234', token: 'abc' }, schema, never)).toMatchObject({
+      args: {},
+      left: { sensitive: ['pin', 'token'] },
+    });
+  });
+
+  it('does not miss an argument of a step the run is past', () => {
+    const { left } = sortArgs({ email: 'a@b.example' }, schema, (step) => step === 'date');
+    expect(left.missing).toEqual(['guests']);
+  });
+
+  it('is not misled by a name every object has', () => {
+    const input = Object.fromEntries([
+      ['__proto__', 'x'],
+      ['constructor', 'y'],
+    ]);
+    expect(sortArgs(input, schema, never)).toMatchObject({ args: {}, left: { unknown: 2 } });
+  });
+});

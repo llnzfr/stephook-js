@@ -11,6 +11,7 @@ const CDN = 'https://cdn.jsdelivr.net/npm/@stephook/sdk@0.0.0/dist/browser.globa
 
 const page = (tagIntegrity: string) => `<!doctype html>
 <form data-stephook-key="form"><button type="button" data-stephook-key="go">Go</button></form>
+<p data-stephook-key="finder"><input data-stephook-key="q" aria-label="Find"></p>
 <script src="${CDN}" integrity="${tagIntegrity}" crossorigin="anonymous" data-site-key="sk_test"></script>
 <script>
   window.events = [];
@@ -23,6 +24,15 @@ const page = (tagIntegrity: string) => `<!doctype html>
       goal: { start: { marker: 'form' }, done: { marker: 'done' } },
       steps: [{ click: 'go' }],
     });
+    stephook.register({
+      id: 'find',
+      intent: 'search.product',
+      tool: { name: 'find', description: 'Find a product.' },
+      expose: ['url'],
+      start: '/',
+      goal: { start: { marker: 'finder' }, done: { marker: 'found' } },
+      steps: [{ fill: 'q', schema: { type: 'string' } }],
+    });
     document.querySelector('button').onclick = () =>
       document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="done">Done</p>');
   }
@@ -32,7 +42,7 @@ let browser: Browser;
 beforeAll(async () => void (browser = await browserType.launch()));
 afterAll(() => browser?.close());
 
-async function open(tagIntegrity = integrity) {
+async function open(tagIntegrity = integrity, link = '') {
   const tab = await browser.newPage();
   const requests: { url: string; type: string }[] = [];
   tab.on('request', (request) =>
@@ -53,7 +63,7 @@ async function open(tagIntegrity = integrity) {
     // The settings file: data, from StepHook. None exists yet for this key.
     return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } });
   });
-  await tab.goto('https://shop.example/');
+  await tab.goto(`https://shop.example/${link}`);
   return { tab, requests };
 }
 
@@ -76,6 +86,14 @@ describe('the script tag', () => {
       'https://cdn.stephook.com/settings/sk_test/production.json',
     ]);
     expect(stephook.every(({ type }) => type === 'fetch')).toBe(true);
+  });
+
+  it('fills the page from a link, with the one file', async () => {
+    const { tab, requests } = await open(integrity, '#sh.journey=find&sh.q=red%20shoes');
+    await expect.poll(() => tab.getByLabel('Find').inputValue()).toBe('red shoes');
+    expect(await tab.evaluate(() => location.href)).toBe('https://shop.example/');
+    expect(requests.filter(({ type }) => type === 'script').map(({ url }) => url)).toEqual([CDN]);
+    expect(requests.filter(({ url }) => url.includes('shoes'))).toEqual([]);
   });
 
   it('does not run when its file does not match the SRI hash', async () => {

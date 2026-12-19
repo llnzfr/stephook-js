@@ -1,4 +1,5 @@
 import { engine } from './engine';
+import { links } from './link/read';
 import { lazyObserver } from './observer/lazy';
 import { createSettingsClient } from './settings';
 import { createStephook } from './shell';
@@ -21,7 +22,12 @@ export const stephook = createStephook({
       await observer.ready();
       return (await import('./drivers/webmcp')).driver;
     },
+    async url() {
+      await observer.ready();
+      return (await import('./link')).driver;
+    },
   },
+  links,
   async performer() {
     // Nothing is done on a page before something observes it.
     await observer.ready();

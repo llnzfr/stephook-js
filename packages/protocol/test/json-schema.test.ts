@@ -47,6 +47,14 @@ describe('journey.v0.json', () => {
     expect(validate({ ...observed, expose: [] })).toBe(true);
     expect(validate({ ...observed, expose: ['webmcp'] })).toBe(false);
   });
+
+  it('needs the page a journey starts on when a link offers it, and only then', () => {
+    const journey = toJourneyData(demos[0]!);
+    expect(validate({ ...journey, expose: ['webmcp'] })).toBe(true);
+    expect(validate({ ...journey, expose: ['url'] })).toBe(false);
+    expect(validate({ ...journey, expose: ['url'], start: '/quote' })).toBe(true);
+    expect(validate({ ...journey, expose: ['url'], start: 'quote' })).toBe(false);
+  });
 });
 
 describe('machine.v0.json', () => {

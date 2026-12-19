@@ -713,8 +713,10 @@ export const journeySchema: z.ZodObject<{
         name: z.ZodString;
     }, z.core.$strict>>;
     expose: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        url: "url";
         webmcp: "webmcp";
     }>>>;
+    start: z.ZodOptional<z.ZodString>;
     goal: z.ZodObject<{
         start: z.ZodObject<{
             marker: z.ZodString;
@@ -923,9 +925,14 @@ export const settingsSchema: z.ZodObject<{
     publishedAt: z.ZodISODateTime;
     site: z.ZodString;
     version: z.ZodInt;
+    links: z.ZodOptional<z.ZodEnum<{
+        "hash-route": "hash-route";
+        fragment: "fragment";
+    }>>;
     journeys: z.ZodRecord<z.ZodString, z.ZodObject<{
         enabled: z.ZodOptional<z.ZodBoolean>;
         expose: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            url: "url";
             webmcp: "webmcp";
         }>>>;
         tool: z.ZodOptional<z.ZodObject<{
@@ -974,8 +981,8 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:934:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:938:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:941:3 - (ae-forgotten-export) The symbol "Journey" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:945:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

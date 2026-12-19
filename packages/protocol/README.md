@@ -78,6 +78,12 @@ The observer always runs: it follows every journey from the page, whoever acts. 
 adapters that also offer the journey as a typed tool. It defaults to nothing, so a journey is
 observed only until it is exposed, here or in settings.
 
+There are two adapters. `url` offers the journey by link: a page opened with the journey's values
+after the `#` is filled in, as far as the first `confirm`. `webmcp` offers it as a WebMCP tool. A
+journey offered by link also needs `start`, the path of the page it starts on, such as `/book`. If
+its intent changes something, every way through it needs a `confirm`, because a link never submits.
+It can have no argument named `journey` or `via`, which a link uses for itself.
+
 A journey that lists an adapter in `expose` needs `tool: { name, description }`: the name agents call
 it by (up to 64 letters, digits and underscores, a letter first) and what it does, in the user's
 words. They are the only texts settings can change. Each argument's `description` is written in

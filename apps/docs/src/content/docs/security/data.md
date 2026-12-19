@@ -28,8 +28,12 @@ An event describes where a journey is, not what the person typed.
 
 So that a journey can cross page loads, the SDK keeps the state of a run in the tab's
 `sessionStorage`: the step it is at, when something last happened, and the ids that name the run.
-It holds no value a person typed, it is never sent anywhere, and it is removed when the run ends.
-See [Journeys across pages](/sdk/pages/).
+It holds no value a person typed on the page, it is never sent anywhere, and it is removed when the
+run ends. See [Journeys across pages](/sdk/pages/).
+
+A run that a [link](/sdk/links/) started also keeps the link's values that a later page still has
+to fill, until the link is done. A value for a password, payment or one-time-code field is never
+kept, and never filled.
 
 ## What never leaves the page
 

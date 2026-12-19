@@ -3,7 +3,7 @@ import { toStepData } from '../data';
 import { stepKinds, type JourneyData, type Step, type StepData, type StepKind } from '../journey';
 import { kindsOf } from '../walk';
 import { metaSchema } from './meta';
-import { checkRules, type LocatedStep, type ValidationError } from './rules';
+import { checkLinkRules, checkRules, type LocatedStep, type ValidationError } from './rules';
 import { doneByMarker, doneByResponse, journeyShape, KEY, PAGE, stepSchemas } from './schema';
 
 export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
@@ -267,6 +267,10 @@ export function validateJourney(value: unknown): ValidationResult {
     journey = { ...value, steps: walk(value.steps, '$.steps', out) };
     // The rules need every step to be readable; report shape errors first.
     if (errors.length === 0) errors.push(...checkRules(out.steps));
+    if (errors.length === 0 && Array.isArray(value.expose) && value.expose.includes('url')) {
+      const steps = (journey as unknown as JourneyData).steps;
+      errors.push(...checkLinkRules({ ...value, steps }, out.steps));
+    }
   }
 
   if (errors.length > 0) return { ok: false, errors };

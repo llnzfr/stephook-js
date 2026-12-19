@@ -42,11 +42,18 @@
       "items": {
         "type": "string",
         "enum": [
-          "webmcp"
+          "webmcp",
+          "url"
         ]
       },
       "uniqueItems": true,
       "description": "The adapters that offer the journey as a tool. Defaults to none: the journey is observed only."
+    },
+    "start": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^\\/[^?#\\s]*$",
+      "description": "The path of the page the journey starts on, such as /book. A * stands for one segment. Needed when expose lists url."
     },
     "goal": {
       "type": "object",
@@ -749,7 +756,8 @@
       "expose": {
         "contains": {
           "enum": [
-            "webmcp"
+            "webmcp",
+            "url"
           ]
         }
       }
@@ -759,5 +767,26 @@
     "required": [
       "tool"
     ]
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "expose"
+        ],
+        "properties": {
+          "expose": {
+            "contains": {
+              "const": "url"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "start"
+        ]
+      }
+    }
+  ]
 }

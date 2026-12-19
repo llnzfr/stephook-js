@@ -10,7 +10,7 @@ import { Code } from '@astrojs/starlight/components';
 import performInATest from '../../../samples/perform-in-a-test.ts?raw';
 
 A journey can be walked by hand, and it can be performed: StepHook does the steps on the page for
-whoever asked. The ways in for an agent are the journey's WebMCP tool and, soon, a link to the page.
+whoever asked. The ways in for an agent are a [link to the page](/sdk/links/) and the journey's WebMCP tool.
 Both call the same function, so a journey behaves the same whichever way it is reached.
 
 You don't call this function to build a feature. Your team adds markers, and your product team

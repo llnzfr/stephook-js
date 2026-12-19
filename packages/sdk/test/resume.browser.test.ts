@@ -152,12 +152,11 @@ describe('a journey over two pages', { timeout: 20_000 }, () => {
     await page.getByLabel('ZIP').fill('94110');
     await page.getByText('Next').click();
     await page.waitForURL('**/details?*');
-    const kept = (await saved())!;
-    expect(kept).not.toContain('94110');
-    expect(JSON.parse(kept)).toMatchObject({
-      snapshot: { value: 'plan', status: 'active' },
-      keep: { channel: 'page' },
-    });
+    // The new page catches up with what led to it a moment after it loads.
+    await expect
+      .poll(async () => JSON.parse((await saved())!) as unknown, { timeout: 5000 })
+      .toMatchObject({ snapshot: { value: 'plan', status: 'active' }, keep: { channel: 'page' } });
+    expect(await saved()).not.toContain('94110');
   });
 
   it('stops at the step that waits for a page when another page loads', async () => {

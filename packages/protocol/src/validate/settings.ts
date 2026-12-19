@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Journey } from '../journey';
-import type { Settings } from '../settings';
+import { linkShapes, type Settings } from '../settings';
 import { stepId, walkSteps } from '../walk';
 import type { ValidationError } from './rules';
 import { journeySchema, NAME, registry, toolDescription, toolName, toPublished } from './schema';
@@ -20,6 +20,10 @@ export const settingsSchema = z.strictObject({
   version: described(z.int().positive(), 'Only goes up.'),
   publishedAt: z.iso.datetime(),
   paused: described(z.boolean(), 'Stops every journey on the site.').optional(),
+  links: described(
+    z.enum(linkShapes),
+    'How links to journeys are written: fragment (the default) or hash-route, for a site that routes with #.',
+  ).optional(),
   journeys: described(
     z.record(
       journeySchema.shape.id,

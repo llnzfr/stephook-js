@@ -19,6 +19,7 @@ import { createResolver, type Resolver } from './resolver';
 import type {
   AgentDriver,
   JourneyContext,
+  Link,
   RunKeep,
   ObserverContext,
   Parts,
@@ -95,7 +96,12 @@ interface Attachment {
   keep: RunKeep;
   /** Aborts when the journey is detached, and its calls with it. */
   ended: AbortController;
+  /** The values of a link in progress that are still to fill. A run that starts keeps them. */
+  link?: Record<string, unknown> | undefined;
 }
+
+/** How long a link waits for its journey to be registered and ready. */
+const LINK_WAIT = 10_000;
 
 /** A journey's place with its drivers. A new one is made each time, so a late driver can tell. */
 interface Tool {
@@ -128,6 +134,8 @@ export function createStephook(parts: Parts): Stephook {
   let performer: Promise<Performer> | undefined;
   let applying = false;
   let stale = false;
+  /** The link that waits for its journey. */
+  let link: Link | undefined;
 
   const layers = {
     variant: (key: string) => guard('variant', () => parts.variant?.(key)),
@@ -196,10 +204,13 @@ export function createStephook(parts: Parts): Stephook {
             channel: [...attachment.calls][0]?.channel ?? 'page',
             settings: settings?.version ?? null,
             confirm,
+            ...(attachment.link && { link: attachment.link }),
           };
           // Once the run is over, the journey follows the settings of the day again.
           run.subscribe(({ status }) => {
-            if (status !== 'active' && attachment.run === run) attachment.keep.confirm = {};
+            if (status === 'active' || attachment.run !== run) return;
+            attachment.keep.confirm = {};
+            delete attachment.keep.link;
           });
           if (previous) guard('engine.stop', () => previous.stop(), id);
           notify(entry);
@@ -232,7 +243,9 @@ export function createStephook(parts: Parts): Stephook {
     attachment: Attachment,
     input: unknown,
     channel: PerformChannel,
-    request: Pick<PerformRequest, 'atConfirm' | 'name'> & { signal?: AbortSignal | undefined },
+    request: Pick<PerformRequest, 'atConfirm' | 'name' | 'link'> & {
+      signal?: AbortSignal | undefined;
+    },
   ): Promise<CallResult> => {
     const { journey } = entry;
     const { ended } = attachment;
@@ -271,6 +284,11 @@ export function createStephook(parts: Parts): Stephook {
                 keep.channel = channel;
               }
               return () => void attachment.calls.delete(call);
+            },
+            rest(args) {
+              attachment.link = args;
+              if (args) attachment.keep.link = args;
+              else delete attachment.keep.link;
             },
           },
         },
@@ -311,6 +329,36 @@ export function createStephook(parts: Parts): Stephook {
     return result as PerformResult;
   };
 
+  const ignoreLink = (reason: string, journeyId?: string) => {
+    link = undefined;
+    bus.emit({ type: 'link_ignored', reason, ...(journeyId !== undefined && { journeyId }) });
+  };
+
+  /** Hands the waiting link to the link adapter, once its journey is attached there. */
+  const openLink = () => {
+    const entry = link && registry.get(link.journey);
+    if (link === undefined || options === undefined || !entry?.ready) return;
+    const { id } = entry.journey;
+    if (entry.resolver.stopped()) return ignoreLink('turned_off', id);
+    if (!entry.resolver.expose().value.includes('url')) return ignoreLink('not_exposed', id);
+    const driver = [...(entry.attachment?.tool?.drivers ?? [])].find(({ open }) => open);
+    if (driver === undefined) return;
+    const opened = link;
+    link = undefined;
+    guard('url.open', () => driver.open?.(id, opened), id);
+  };
+
+  const takeLink = (taken: Link | 'framed') => {
+    if (taken === 'framed') return ignoreLink('framed');
+    link = taken;
+    openLink();
+    setTimeout(() => {
+      if (link !== taken) return;
+      const known = registry.has(taken.journey);
+      ignoreLink(known ? 'not_ready' : 'unknown_journey', known ? taken.journey : undefined);
+    }, LINK_WAIT);
+  };
+
   const attachDrivers = (entry: Registered, attachment: Attachment, name: string) => {
     const { journey } = entry;
     const tool: Tool = { name, drivers: new Set() };
@@ -327,15 +375,27 @@ export function createStephook(parts: Parts): Stephook {
               ...attachment.context,
               toolName: name,
               toolDescription: () => entry.resolver.tool('description').value ?? '',
-              perform: (input, signal) =>
+              perform: (input, signal, link) =>
                 perform(entry, attachment, input, driverName, {
                   atConfirm: 'return',
                   name,
                   signal,
+                  link,
                 }),
             }),
           journey.id,
         );
+        if (!driver.open) return;
+        // A link from the page before, whose run goes on here.
+        const rest = attachment.keep.link;
+        if (rest && attachment.run?.snapshot().status === 'active') {
+          guard(
+            'url.open',
+            () => driver.open?.(journey.id, { journey: journey.id, args: rest, resumed: true }),
+            journey.id,
+          );
+        }
+        openLink();
       });
     }
   };
@@ -441,6 +501,7 @@ export function createStephook(parts: Parts): Stephook {
     } finally {
       applying = false;
     }
+    openLink();
   };
 
   /** Checks a journey in debug mode. The validator is its own chunk and never loads otherwise. */
@@ -532,6 +593,7 @@ export function createStephook(parts: Parts): Stephook {
         }
         for (const entry of [...registry.values()]) start(entry);
         for (const journey of journeys) add(journey);
+        parts.links?.(takeLink);
         // Last, so the page starts on the saved copy and a fetched file changes it.
         if (settings) void settings.refresh();
       });

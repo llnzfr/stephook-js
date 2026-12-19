@@ -5,6 +5,7 @@
 import type { Adapter, JourneyData, PerformChannel, RunChannel } from '@stephook/protocol';
 import type { JourneyEngine, Run, RunSnapshot, RunView } from './engine';
 import type { EventInput } from './events';
+import type { LinkLeft } from './perform/args';
 import type { CallResult } from './perform/result';
 import type { Resolved } from './resolver';
 import type { SettingsClient, SettingsOptions } from './settings';
@@ -31,6 +32,42 @@ export interface RunKeep {
   settings: number | null;
   /** Whether each step's confirmation was required when the run started, by step id. */
   confirm: Record<string, Resolved<boolean>>;
+  /**
+   * The values of a link that a later page still has to fill. Never one for a password, payment
+   * or one-time-code field. Gone once the link is done, and with the run.
+   */
+  link?: Record<string, unknown>;
+}
+
+/** A link as read from the address bar: what follows `sh.` after the `#`. */
+export interface Link {
+  /** The journey's id. */
+  journey: string;
+  /** By argument name. */
+  args: Record<string, unknown>;
+  /** What the agent that wrote the link calls itself. Nothing checks it. */
+  via?: string | undefined;
+  /** The link was opened on a page before this one, and its run goes on here. */
+  resumed?: true;
+}
+
+/**
+ * Calls `listener` with the link the page was opened with, and with each one the address bar gets
+ * later. `framed` when the page sits in another site's frame, where no link is read.
+ */
+export type LinkSource = (listener: (link: Link | 'framed') => void) => void;
+
+/**
+ * A call that comes from a link. It fills every value that is right and leaves the rest to the
+ * user, waits at a field they have to fill, never fills a field that takes a secret, and stops at
+ * every confirmation.
+ */
+export interface LinkCall {
+  /**
+   * What the link's values could not be used for. Called once the page the journey starts on is
+   * there, and again for a field that turns out later to take a secret.
+   */
+  left(report: LinkLeft): void;
 }
 
 export interface ObserverContext extends JourneyContext {
@@ -62,6 +99,8 @@ export interface PerformContext extends JourneyContext {
   act(action: () => void): void;
   /** Says a caller is waiting for the journey's results. Returns a function that ends the call. */
   startCall(): () => void;
+  /** Sets the values of a link that are still to fill, for the run to keep. `undefined` drops them. */
+  rest(args: Record<string, unknown> | undefined): void;
 }
 
 export interface PerformRequest {
@@ -72,6 +111,7 @@ export interface PerformRequest {
   atConfirm: 'wait' | 'return';
   /** How the caller names the journey: an adapter's tool name. */
   name?: string | undefined;
+  link?: LinkCall | undefined;
 }
 
 /** Does a journey's steps on the page, for any channel. One call per journey at a time. */
@@ -88,7 +128,7 @@ export interface DriverContext extends JourneyContext {
    * Performs the journey for one call of its tool. It returns at a confirmation, which only the
    * user answers, and never rejects.
    */
-  perform(input: unknown, signal: AbortSignal): Promise<CallResult>;
+  perform(input: unknown, signal: AbortSignal, link?: LinkCall): Promise<CallResult>;
 }
 
 /** Turns what happens on the page into step events, whoever acts. Attached to every journey. */
@@ -102,6 +142,8 @@ export interface AgentDriver {
   readonly name: Adapter;
   attach(journey: JourneyData, context: DriverContext): void;
   detach(journeyId: string): void;
+  /** For the link adapter: performs an attached journey with a link's values. */
+  open?(journeyId: string, link: Link): void;
 }
 
 /** The modules a shell runs with. */
@@ -111,6 +153,8 @@ export interface Parts {
   observer?: Observer;
   /** Each is loaded the first time a journey needs it, as its own chunk. */
   drivers: Partial<Record<Adapter, () => Promise<AgentDriver>>>;
+  /** Where links come from. Without it, none is read. */
+  links?: LinkSource;
   /** Loaded the first time a journey is performed, as its own chunk. */
   performer?: () => Promise<Performer>;
   /** Called only with a site key or a settings URL, so without them nothing is fetched. */

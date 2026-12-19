@@ -154,6 +154,10 @@ export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, 
       'How agents find and call the journey as a tool. Needed when expose lists an adapter.',
     ).optional(),
     expose: expose.optional(),
+    start: described(
+      z.string().regex(PAGE).max(2048),
+      'The path of the page the journey starts on, such as /book. A * stands for one segment. Needed when expose lists url.',
+    ).optional(),
     goal: z.strictObject({ start: marked, done }),
     steps: z.array(step).min(1),
   });
@@ -177,5 +181,12 @@ export function buildJsonSchema(): Record<string, unknown> {
     // What Zod can't say: a journey offered as a tool has to say what the tool is.
     if: { required: ['expose'], properties: { expose: { contains: { enum: [...adapters] } } } },
     then: { required: ['tool'] },
+    // And one offered by link has to say which page it starts on.
+    allOf: [
+      {
+        if: { required: ['expose'], properties: { expose: { contains: { const: 'url' } } } },
+        then: { required: ['start'] },
+      },
+    ],
   };
 }

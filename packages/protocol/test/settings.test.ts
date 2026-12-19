@@ -30,6 +30,16 @@ const schema = JSON.parse(
 const matches = new Ajv2020({ strict: false, validateFormats: false }).compile(schema);
 
 describe('validateSettings', () => {
+  it('takes the shape of the links a site hands out', () => {
+    for (const links of ['fragment', 'hash-route']) {
+      expect(validateSettings({ ...settings(), links })).toMatchObject({ ok: true });
+    }
+    expect(validateSettings({ ...settings(), links: 'query' })).toMatchObject({
+      ok: false,
+      errors: [{ path: '$.links' }],
+    });
+  });
+
   it('accepts a full file, and one with nothing optional', () => {
     const least = settings();
     delete least.$schema;
