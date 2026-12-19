@@ -344,6 +344,9 @@ declare module '@stephook/protocol' {
 
 - `@stephook/protocol`: the types, `defineJourney` (for tests and tooling), `toJourneyData`, `collectArgs`, `collectResults`,
   `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
+  `compileJourney`, `collectArgs` and `collectResults` take a journey with JSON Schema, as a page
+  gets it. A schema from a library such as Zod goes through `toJourneyData` first, in a test, the
+  CLI or a build step: the browser runtime never converts one.
 - `@stephook/protocol/validate`: `validateJourney`, `validateBundle`, `validateEvent`,
   `validateEventBatch` and the Zod schemas, for tools and tests.
 - `@stephook/protocol/journey.v0.json`, `machine.v0.json`, `bundle.v0.json` and `event.v1.json`:

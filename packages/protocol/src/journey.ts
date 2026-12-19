@@ -278,7 +278,13 @@ export type JourneyData = JourneyOf<JsonSchema>;
  */
 export const reservedLinkNames = ['journey', 'via'] as const;
 
-/** Returns the journey unchanged, typed so an editor completes it. */
+/**
+ * Returns the journey unchanged, typed so an editor completes it. A schema is JSON Schema: the
+ * browser runtime takes no other. A journey written with a library such as Zod goes through
+ * `toJourneyData` first, in a test, the CLI or a build step.
+ */
+export function defineJourney(journey: JourneyData): JourneyData;
+export function defineJourney(journey: Journey): Journey;
 export function defineJourney(journey: Journey): Journey {
   return journey;
 }
