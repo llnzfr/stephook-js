@@ -6,9 +6,15 @@
     "gzip": true
   },
   {
-    "name": "Loaded only to perform a journey (WebMCP driver)",
+    "name": "Loaded only when a journey is performed",
+    "path": "dist/perform-*.js",
+    "limit": "12 kB",
+    "gzip": true
+  },
+  {
+    "name": "Loaded only where a journey is offered over WebMCP",
     "path": "dist/webmcp-*.js",
-    "limit": "15 kB",
+    "limit": "5 kB",
     "gzip": true
   },
   {

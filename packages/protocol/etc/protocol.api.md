@@ -301,7 +301,8 @@ export type JourneyData = JourneyOf<JsonSchema>;
 
 // @public
 export interface JourneyEventIdentity {
-    actor?: Adapter;
+    actor?: RunChannel;
+    channel: RunChannel;
     journeyId: string;
     journeyVersion: string;
     runId: string;
@@ -424,6 +425,9 @@ export interface ObjectSchema {
 export function parseIntent(intent: Intent): IntentParts;
 
 // @public
+export type PerformChannel = Exclude<RunChannel, 'page'>;
+
+// @public
 export type QualifierTree = Record<string, Record<string, Record<string, never>>>;
 
 // @public (undocumented)
@@ -470,6 +474,12 @@ export type ResponseMatch = {
 
 // @public
 export type ResultsSchema = ObjectSchema;
+
+// @public (undocumented)
+export type RunChannel = (typeof runChannels)[number];
+
+// @public
+export const runChannels: readonly ["page", "webmcp", "url", "bot", "test"];
 
 // @public (undocumented)
 export type RunGoal = (typeof runGoals)[number];

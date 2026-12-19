@@ -35,11 +35,15 @@ describe('the built package', () => {
     const modules = inCore.flatMap(below).join('\n');
     const size = gzipSync(inCore.map(({ code }) => code).join('')).length;
     console.info(`SDK core: ${size} bytes gzipped`);
-    expect(modules).not.toMatch(/webmcp|observer-|validate|verify|zod|ajv/);
+    expect(modules).not.toMatch(/webmcp|perform-|observer-|validate|verify|zod|ajv/);
     const driver = chunks.find((chunk) => below(chunk).some((id) => /sdk\/dist\/webmcp/.test(id)))!;
     const driverSize = gzipSync(driver.code).length;
     console.info(`WebMCP driver: ${driverSize} bytes gzipped`);
     expect(driverSize).toBeLessThanOrEqual(DRIVER_BUDGET);
+    // The adapter only passes a call on: the code that performs is a file of its own.
+    expect(below(driver).join()).not.toMatch(/perform-/);
+    const performer = chunks.find((chunk) => below(chunk).some((id) => /dist\/perform-/.test(id)))!;
+    expect(performer.isDynamicEntry).toBe(true);
     // Only a browser without WebMCP loads the polyfill.
     expect(below(driver).join()).not.toMatch(/polyfill/);
     expect(size).toBeLessThanOrEqual(BUDGET);

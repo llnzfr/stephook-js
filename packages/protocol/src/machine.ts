@@ -6,7 +6,6 @@ import { toJourneyData } from './data';
 import type {
   BranchStep,
   ConfirmLevel,
-  Adapter,
   Journey,
   JourneyData,
   JsonSchema,
@@ -88,12 +87,28 @@ export const defaultTimeouts: Readonly<Timeouts> = {
   goal: 30_000,
 };
 
+/**
+ * What drove a run. One per run, in its events and nowhere in the journey.
+ *
+ * - `page`: nobody performed the journey: the user, or an agent that uses the page as they do.
+ * - `webmcp`: an agent called the journey's tool.
+ * - `url`: a link opened it.
+ * - `bot`: the site's own code performed it, such as its chatbot.
+ * - `test`: a test performed it.
+ */
+export const runChannels = ['page', 'webmcp', 'url', 'bot', 'test'] as const;
+
+export type RunChannel = (typeof runChannels)[number];
+
+/** The channels that perform a journey: every one but `page`. */
+export type PerformChannel = Exclude<RunChannel, 'page'>;
+
 /** What a step event says about who acted and where. */
 interface StepEventBase {
   /** The step the event is for. An event for a step the run is not at is ignored. */
   step?: string;
-  /** The adapter that performed the action. Absent when no adapter did. */
-  actor?: Adapter;
+  /** The channel that performed the action. Absent when it was done on the page itself. */
+  actor?: PerformChannel;
 }
 
 /**

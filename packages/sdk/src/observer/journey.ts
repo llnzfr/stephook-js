@@ -1,8 +1,8 @@
 /** Follows one journey: starts its runs, and turns what happens on the page into step events. */
 import {
   compileJourney,
-  type Adapter,
   type JourneyData,
+  type PerformChannel,
   type StepEvent,
   type StepState,
 } from '@stephook/protocol';
@@ -45,7 +45,7 @@ const IDLE = 300_000;
 
 /** Who did something, as far as the page can tell. */
 interface Act {
-  actor?: Adapter | undefined;
+  actor?: PerformChannel | undefined;
   /** The browser's own word that it was real input, not a script's. */
   trusted: boolean;
 }
@@ -164,7 +164,13 @@ export function observeJourney(
   }
 
   const emit = (type: string, fields: Record<string, unknown>) =>
-    context.emit({ type, journeyVersion: machine.hash, runId, ...fields });
+    context.emit({
+      type,
+      journeyVersion: machine.hash,
+      runId,
+      channel: context.channel(),
+      ...fields,
+    });
 
   const send = (event: StepEvent, status?: Status, act?: Act) => {
     if (status !== undefined) {
@@ -174,8 +180,8 @@ export function observeJourney(
         status,
         // The kind only: the site's message can quote what the person typed.
         ...(status === 'rejected' && { errorKind: 'rejected' }),
-        ...(act && { trusted: act.trusted }),
-        ...(act?.actor && { actor: act.actor }),
+        // Who did it: the channel that performed it, or `page` for input on the page itself.
+        ...(act && { trusted: act.trusted, actor: act.actor ?? 'page' }),
       });
     }
     run!.send(
@@ -192,7 +198,7 @@ export function observeJourney(
     send(event);
   };
 
-  const ended = ({ value, context: { goal: met, step, error, actor } }: RunSnapshot) => {
+  const ended = ({ value, context: { goal: met, step, error } }: RunSnapshot) => {
     clearTimeout(timer);
     run = visit = click = held = undefined;
     emit('run_ended', {
@@ -204,7 +210,6 @@ export function observeJourney(
         errorKind: error.kind,
         ...(error.marker !== undefined && { marker: error.marker }),
       }),
-      ...(actor && { actor }),
     });
     startWasVisible = isMarkerVisible(goal.start);
     watch();

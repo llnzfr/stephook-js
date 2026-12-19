@@ -16,11 +16,20 @@ const entry = `
   import { createStephook } from ${source('shell.ts')};
   window.events = [];
   window.start = (journey) => {
-    const driver = { name: 'webmcp', attach: (_, context) => (window.driver = context), detach() {} };
+    // The test is the code that performs: it gets what a call gets, and never answers.
+    const driver = {
+      name: 'webmcp',
+      attach: (_, context) => void context.perform({}, new AbortController().signal),
+      detach() {},
+    };
+    const performer = {
+      perform: ({ context }) => new Promise(() => (window.driver = context)),
+    };
     const stephook = createStephook({
       engine,
       observer: createObserver(),
       drivers: { webmcp: async () => driver },
+      performer: async () => performer,
       createSettings() {},
     });
     stephook.on('event', ({ at, journeyId, journeyVersion, runId, ...event }) =>

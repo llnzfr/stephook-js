@@ -2,7 +2,7 @@
 import { compileJourney, type JourneyData, type StepState } from '@stephook/protocol';
 import type { Run } from '../src/engine';
 import type { AgentConnection, AgentTool, ToolHandler } from '../src/drivers/connection';
-import type { CallResult } from '../src/drivers/tool';
+import type { CallResult } from '../src/perform/result';
 import type { Observer, ObserverContext } from '../src/seams';
 
 /** A connection whose tools the test calls as an agent would. */

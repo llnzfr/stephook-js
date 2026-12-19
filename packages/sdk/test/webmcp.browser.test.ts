@@ -2,7 +2,7 @@
 import type { Browser } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { CallResult } from '../src/drivers/tool';
+import type { CallResult } from '../src/perform/result';
 import { browserType } from './engine.browser';
 
 const journey = {

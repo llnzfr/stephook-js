@@ -340,11 +340,13 @@ describe('tool names', () => {
 });
 
 describe('runs', () => {
-  it('gives the observer the run and the driver a view that cannot change it', async () => {
-    const { stephook, observed, driven } = setup();
+  it('gives the observer the run and a call a view that cannot change it', async () => {
+    const { stephook, observed, driven, performed } = setup();
     stephook.init({ journeys: [quote] });
     await settle();
-    const driver = driven.get('get-quote')!;
+    void driven.get('get-quote')!.perform({}, new AbortController().signal);
+    await settle();
+    const driver = performed[0]!.context;
     const changed = vi.fn();
     driver.subscribe(changed);
     expect(driver.run()).toBeUndefined();
@@ -462,16 +464,19 @@ describe('an error never reaches the page', () => {
 
 describe('who is acting', () => {
   it("tells every journey's observer about a driver's action, only while it happens", async () => {
-    const { stephook, observed, driven } = setup();
+    const { stephook, observed, driven, performed } = setup();
     stephook.init({ journeys: [quote, claim] });
     await settle();
-    const actors = () => [...observed.values()].map((context) => context.actor());
+    void driven.get('get-quote')!.perform({}, new AbortController().signal);
+    await settle();
+    const { context } = performed[0]!;
+    const actors = () => [...observed.values()].map((each) => each.actor());
     let during: unknown;
-    driven.get('get-quote')!.act(() => void (during = actors()));
+    context.act(() => void (during = actors()));
     expect(during).toEqual(['webmcp', 'webmcp']);
     expect(actors()).toEqual([undefined, undefined]);
     expect(() =>
-      driven.get('get-quote')!.act(() => {
+      context.act(() => {
         throw new Error('covered');
       }),
     ).toThrow('covered');
@@ -479,10 +484,12 @@ describe('who is acting', () => {
   });
 
   it("tells a journey's own observer that an agent waits for its results", async () => {
-    const { stephook, observed, driven } = setup();
+    const { stephook, observed, driven, performed } = setup();
     stephook.init({ journeys: [quote, claim] });
     await settle();
-    const end = driven.get('get-quote')!.startCall();
+    void driven.get('get-quote')!.perform({}, new AbortController().signal);
+    await settle();
+    const end = performed[0]!.context.startCall();
     expect(observed.get('get-quote')!.caller()).toBe('webmcp');
     expect(observed.get('file-claim')!.caller()).toBeUndefined();
     end();
