@@ -1,0 +1,8 @@
+extends: existence
+message: "Don't call part of the runtime a '%s'. Name the observer or the WebMCP driver."
+level: error
+ignorecase: true
+tokens:
+  - target
+  - targets
+exceptions: []

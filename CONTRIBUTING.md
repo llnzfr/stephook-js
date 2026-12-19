@@ -34,7 +34,9 @@ pnpm check:pack
 pnpm test
 ```
 
-A change to a published package also needs a changeset (`pnpm changeset`).
+A change to a published package also needs a changeset (`pnpm changeset`) and a docs change in the
+same pull request (a page or sample in `apps/docs`). If no reader would notice the change, ask a
+maintainer for the `no-docs-needed` label.
 
 ## Conduct and security
 

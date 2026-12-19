@@ -1,5 +1,6 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
+import starlightLinksValidator from 'starlight-links-validator';
 import { sections } from './src/sections.mjs';
 
 export default defineConfig({
@@ -7,6 +8,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'StepHook Docs',
+      // A broken internal link or anchor fails the build.
+      plugins: [starlightLinksValidator()],
       logo: {
         light: './src/assets/logo-light.svg',
         dark: './src/assets/logo-dark.svg',

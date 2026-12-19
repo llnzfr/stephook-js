@@ -1,0 +1,19 @@
+extends: existence
+message: "'%s' is a retired term. Journeys have one user. The observer watches the page and WebMCP is an adapter."
+level: error
+ignorecase: true
+tokens:
+  - markup target
+  - page target
+  - webmcp target
+  - compile target
+  - webmcp driver
+  - agent driver
+  - escape hatch
+  - run step
+  - run\(fn\)
+  - takeOver
+  - yieldTo
+  - hand-?off
+  - hand(ed)? over
+  - data-agent(-key)?
