@@ -1,0 +1,87 @@
+name: Docs deploy
+
+# Deploys apps/docs to the DocsSite stack in the private stephook/stephook repo
+# (ADR-019, ADR-043, ENG-213). Pull requests build the docs in ci.yml.
+#
+# - Staging (docs.staging.stephook.com): every push to main that touches the docs.
+# - Production (docs.stephook.com): every published release, in the `production`
+#   GitHub environment.
+#
+# Each job assumes `stephook-docs-deploy` in its AWS account through GitHub OIDC.
+# No AWS keys are stored. The role trusts only this repository: on `main` in
+# staging, and in the `production` environment in production. It can only read
+# the bucket name and distribution ID from SSM, write the docs bucket, and
+# invalidate the docs distribution. Account IDs are repository variables
+# (AWS_STAGING_ACCOUNT_ID, AWS_PRODUCTION_ACCOUNT_ID).
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/docs/**', 'packages/**', '.github/workflows/docs-deploy.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: docs-deploy-${{ github.event_name == 'release' && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Every action is pinned to a commit SHA.
+jobs:
+  staging:
+    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_STAGING_ACCOUNT_ID }}
+      STEPHOOK_ENV: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stephook/docs... build
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/stephook-docs-deploy
+          aws-region: us-east-1
+      - run: scripts/deploy-docs.sh
+
+  production:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    # The production role trusts only jobs in this environment. Limit it to
+    # release tags in the repository's environment settings.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_PRODUCTION_ACCOUNT_ID }}
+      STEPHOOK_ENV: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stephook/docs... build
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/stephook-docs-deploy
+          aws-region: us-east-1
+      - run: scripts/deploy-docs.sh
