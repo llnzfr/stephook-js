@@ -1,8 +1,9 @@
-/** Runs the SDK in real Chromium: what the observer reads (events, layout, names) needs a browser. */
+/** Runs the SDK in a real browser (Chromium unless STEPHOOK_BROWSER says otherwise): what the observer reads (events, layout, names) needs a browser. */
 import { defineJourney, type Journey } from '@stephook/protocol';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import type { StephookEvent } from '../src/events';
+import { browserType } from './engine.browser';
 
 const ORIGIN = 'https://shop.example';
 const source = (path: string) =>
@@ -46,7 +47,7 @@ export async function launch() {
     output: { format: 'iife', codeSplitting: false },
   });
   script = output[0].code;
-  browser = await chromium.launch();
+  browser = await browserType.launch();
 }
 
 export const close = () => browser?.close();
