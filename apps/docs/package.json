@@ -10,7 +10,11 @@
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "astro check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "changelog": "node scripts/build-changelog.mjs",
+    "predev": "node scripts/build-changelog.mjs",
+    "prebuild": "node scripts/build-changelog.mjs",
+    "pretypecheck": "node scripts/build-changelog.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
