@@ -454,7 +454,7 @@ describe('a link is left alone', { timeout: 30_000 }, () => {
       }),
     );
     await page.goto('https://other.example/');
-    const frame = page.frames().find((each) => each.url().startsWith(ORIGIN))!;
+    const frame = page.frames().find((each) => new URL(each.url()).origin === ORIGIN)!;
     await frame.waitForSelector('[data-stephook-key=date]');
     await expect
       .poll(() => frame.evaluate(() => sessionStorage.getItem('events') ?? ''), { timeout: 5000 })
