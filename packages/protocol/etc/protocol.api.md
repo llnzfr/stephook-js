@@ -4,6 +4,12 @@
 
 ```ts
 
+// @public (undocumented)
+export type Adapter = (typeof adapters)[number];
+
+// @public
+export const adapters: readonly ["webmcp"];
+
 // @public
 export type ArgsSchema = ObjectSchema;
 
@@ -74,10 +80,10 @@ export const defaultTimeouts: Readonly<Timeouts>;
 // @public
 export function defineJourney(journey: Journey): Journey;
 
-// @public (undocumented)
-export type Driver = (typeof drivers)[number];
+// @public @deprecated (undocumented)
+export type Driver = Adapter;
 
-// @public
+// @public @deprecated (undocumented)
 export const drivers: readonly ["webmcp"];
 
 // @public
@@ -298,7 +304,7 @@ export type JourneyData = JourneyOf<JsonSchema>;
 
 // @public
 export interface JourneyEventIdentity {
-    actor?: Driver;
+    actor?: Adapter;
     journeyId: string;
     journeyVersion: string;
     runId: string;
@@ -315,7 +321,7 @@ export const journeyIdPattern: RegExp;
 // @public (undocumented)
 export interface JourneyOf<S> {
     $schema?: string;
-    expose?: readonly Driver[];
+    expose?: readonly Adapter[];
     // (undocumented)
     goal: Goal;
     id: string;
@@ -332,7 +338,7 @@ export interface JourneySettings {
         required?: boolean;
     }>;
     enabled?: boolean;
-    expose?: readonly Driver[];
+    expose?: readonly Adapter[];
     tool?: {
         name?: string;
         description?: string;
