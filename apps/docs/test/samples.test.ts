@@ -7,10 +7,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file: string) => readFileSync(`${root}${file}`, 'utf8');
 
 const pages = globSync('src/content/docs/**/*.{md,mdx}', { cwd: root });
-const samples = globSync('src/samples/**/*.ts', { cwd: root });
+const samples = globSync('src/samples/**/*.{ts,json}', { cwd: root });
 
-// A journey shown in the docs is a file named *.journey.ts, so a broken one fails here.
-const journeys = import.meta.glob<unknown>('../src/samples/**/*.journey.ts', {
+// A journey shown in the docs is a file named *.journey.json, so a broken one fails here.
+const journeys = import.meta.glob<unknown>('../src/samples/**/*.journey.json', {
   eager: true,
   import: 'default',
 });

@@ -1,0 +1,85 @@
+/** The script-tag build in a real browser, loaded the way a site without a build step loads it. */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { browserType } from './engine.browser';
+
+const code = readFileSync(new URL('../dist/browser.global.js', import.meta.url));
+const integrity = `sha384-${createHash('sha384').update(code).digest('base64')}`;
+const CDN = 'https://cdn.jsdelivr.net/npm/@stephook/sdk@0.0.0/dist/browser.global.js';
+
+const page = (tagIntegrity: string) => `<!doctype html>
+<form data-agent="form"><button type="button" data-agent="go">Go</button></form>
+<script src="${CDN}" integrity="${tagIntegrity}" crossorigin="anonymous" data-site-key="sk_test"></script>
+<script>
+  window.events = [];
+  if (window.stephook) {
+    stephook.on('event', ({ type, outcome, error }) =>
+      events.push({ type, ...(outcome && { outcome }), ...(error && { error: String(error) }) }));
+    stephook.register({
+      id: 'go',
+      intent: 'check.quote',
+      goal: { start: { marker: 'form' }, done: { marker: 'done' } },
+      steps: [{ click: 'go' }],
+    });
+    document.querySelector('button').onclick = () =>
+      document.body.insertAdjacentHTML('beforeend', '<p data-agent="done">Done</p>');
+  }
+</script>`;
+
+let browser: Browser;
+beforeAll(async () => void (browser = await browserType.launch()));
+afterAll(() => browser?.close());
+
+async function open(tagIntegrity = integrity) {
+  const tab = await browser.newPage();
+  const requests: { url: string; type: string }[] = [];
+  tab.on('request', (request) =>
+    requests.push({ url: request.url(), type: request.resourceType() }),
+  );
+  await tab.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url === CDN) {
+      return route.fulfill({
+        body: code,
+        contentType: 'text/javascript',
+        headers: { 'access-control-allow-origin': '*' },
+      });
+    }
+    if (url === 'https://shop.example/') {
+      return route.fulfill({ body: page(tagIntegrity), contentType: 'text/html' });
+    }
+    // The settings file: data, from StepHook. None exists yet for this key.
+    return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await tab.goto('https://shop.example/');
+  return { tab, requests };
+}
+
+describe('the script tag', () => {
+  it('runs a journey, and loads no code from any StepHook host', async () => {
+    const { tab, requests } = await open();
+    await tab.getByText('Go').click();
+    await expect
+      .poll(() => tab.evaluate(() => (window as never as { events: unknown[] }).events))
+      .toEqual([
+        { type: 'run_started' },
+        { type: 'step' },
+        { type: 'run_ended', outcome: 'succeeded' },
+      ]);
+    const code = requests.filter(({ type }) => type === 'script');
+    expect(code.map(({ url }) => url)).toEqual([CDN]);
+    // Its site key came from its own tag: it asked StepHook for that site's settings.
+    const stephook = requests.filter(({ url }) => new URL(url).hostname.endsWith('stephook.com'));
+    expect(stephook.map(({ url }) => url)).toEqual([
+      'https://cdn.stephook.com/settings/sk_test/production.json',
+    ]);
+    expect(stephook.every(({ type }) => type === 'fetch')).toBe(true);
+  });
+
+  it('does not run when its file does not match the SRI hash', async () => {
+    const { tab } = await open(`sha384-${'A'.repeat(64)}`);
+    expect(await tab.evaluate(() => 'stephook' in window)).toBe(false);
+  });
+});

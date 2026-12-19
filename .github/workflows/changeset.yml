@@ -1,0 +1,30 @@
+name: Changeset
+
+# A pull request that changes a published package carries a changeset. For a change that needs no
+# release (tests, docs, tooling) add an empty one with `pnpm changeset --empty`.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changeset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: git fetch --no-tags origin "$BASE":"refs/remotes/origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+      - run: pnpm changeset status --since="origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}

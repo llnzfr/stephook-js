@@ -45,20 +45,29 @@
             "type": "boolean",
             "description": "false stops the journey."
           },
-          "toolName": {
-            "type": "string",
-            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
-            "description": "The name agents call the journey's tool by."
+          "expose": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "webmcp"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "The adapters that offer the journey as a tool. Defaults to none: the journey is observed only."
           },
-          "text": {
+          "tool": {
             "type": "object",
-            "propertyNames": {
-              "type": "string"
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/toolName"
+              },
+              "description": {
+                "$ref": "#/$defs/toolDescription"
+              }
             },
-            "additionalProperties": {
-              "$ref": "#/$defs/keyedText"
-            },
-            "description": "Replaces the text in code, by key."
+            "additionalProperties": false,
+            "description": "Replaces either field of the journey's tool. The only text settings change."
           },
           "confirm": {
             "type": "object",
@@ -75,7 +84,7 @@
               },
               "additionalProperties": false
             },
-            "description": "By step id: whether the person must confirm."
+            "description": "By step id: whether the user must confirm."
           }
         },
         "additionalProperties": false
@@ -92,9 +101,15 @@
   ],
   "additionalProperties": false,
   "$defs": {
-    "keyedText": {
+    "toolName": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+      "description": "Letters, digits and underscores, starting with a letter, at most 64."
+    },
+    "toolDescription": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
     }
   }
 }

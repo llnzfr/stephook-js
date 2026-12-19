@@ -1,7 +1,8 @@
 # @stephook/protocol
 
 The StepHook journey format. A journey describes one task on a site as plain typed data: the
-steps, the `data-agent` markers they use, and what "done" means.
+steps, the `data-stephook-key` markers they use, and what "done" means. A journey has one user,
+and never says whether that user is a person or an agent.
 
 Pre-release: the format is `v0` and will change.
 
@@ -11,7 +12,8 @@ import { defineJourney } from '@stephook/protocol';
 export default defineJourney({
   id: 'get-quote',
   intent: 'check.quote',
-  description: 'Get a car insurance quote',
+  tool: { name: 'get_quote', description: 'Get a car insurance quote' },
+  expose: ['webmcp'],
   goal: {
     start: { marker: 'quote-form' },
     done: { response: { url: '/api/quotes', method: 'POST', status: 201 } },
@@ -19,32 +21,32 @@ export default defineJourney({
   steps: [
     { fill: 'zip-code', schema: { type: 'string', pattern: '^\\d{5}$' } },
     { click: 'continue' },
-    { confirm: 'share-details', text: 'The person approves sharing their details.' },
+    { confirm: 'share-details' },
   ],
 });
 ```
 
 ## Steps
 
-| Step       | What it does                                                |
-| ---------- | ----------------------------------------------------------- |
-| `fill`     | Type a value into the marked field. Needs a `schema`.       |
-| `choose`   | Pick from a list, select or radio group. Needs a `schema`.  |
-| `click`    | Click the marked element.                                   |
-| `waitFor`  | Wait until the marked element is visible.                   |
-| `confirm`  | The person approves on the site's own marked control.       |
-| `takeOver` | Hand control to the person, as the last step. Needs `text`. |
-| `branch`   | Run the steps of the first `when` marker to appear.         |
-| `read`     | Return a visible marked element's value to the agent.       |
+| Step      | What it does                                               |
+| --------- | ---------------------------------------------------------- |
+| `fill`    | Type a value into the marked field. Needs a `schema`.      |
+| `choose`  | Pick from a list, select or radio group. Needs a `schema`. |
+| `click`   | Click the marked element.                                  |
+| `waitFor` | Wait until the marked element is visible.                  |
+| `confirm` | The user approves on the site's own marked control.        |
+| `branch`  | Run the steps of the first `when` marker to appear.        |
+| `read`    | Return a visible marked element's value.                   |
 
-Every step acts on, waits for or reads an element a person can see and use. There is no code
-step: a WebMCP tool built from a journey can do only what a person can do on the page.
+Every step acts on, waits for or reads an element on the page. There is no code step: a WebMCP
+tool built from a journey can do only what the user can do on the page itself.
 
 ## Confirmation
 
 StepHook draws no dialog. A `confirm` step names the marker of the site's own confirmation
-control, and a driver's tool stops there for the person to answer. `text` tells the agent what it
-is waiting for. `level` declares how the control confirms, and the CLI checks that it does:
+control, and the run waits there for the user to answer it. A step only the account holder can
+pass, such as paying, is a `confirm` too. `level` declares how the control confirms, and the CLI
+checks that it does:
 
 | Level         | The site's control                                        |
 | ------------- | --------------------------------------------------------- |
@@ -54,18 +56,16 @@ is waiting for. `level` declares how the control confirms, and the CLI checks th
 
 `required` defaults to `true`; the product team can turn a confirmation off in settings.
 
-## Agents
+## Tools
 
 The observer always runs: it follows every journey from the page, whoever acts. `expose` lists the
-drivers that also offer the journey to agents as a typed tool. It defaults to `['webmcp']`, and
-`[]` means the journey is observed only. The product team can change it in settings.
+adapters that also offer the journey as a typed tool. It defaults to nothing, so a journey is
+observed only until it is exposed, here or in settings.
 
-## Keyed text
-
-A journey's `description` and `title`, each argument's `title` and `description`, each result's
-`description`, and the `text` of `confirm` and `takeOver` are keyed text: plain strings that settings and
-experiments can change without a release. `listKeys(journey)` lists them. They reach agents only,
-through a driver: StepHook never changes the page.
+A journey that lists an adapter in `expose` needs `tool: { name, description }`: the name agents call
+it by (up to 64 letters, digits and underscores, a letter first) and what it does, in the user's
+words. They are the only texts settings can change. Each argument's `description` is written in
+code. StepHook never changes the page.
 
 Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker or key,
 and to `branch-<first marker>` for a branch. It must be unique in the journey.
@@ -78,18 +78,16 @@ a new journey.
 
 A journey has three names:
 
-| Field      | Example          | What it is                                                                                     |
-| ---------- | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `id`       | `get-quote`      | The stable key. Never changes.                                                                 |
-| `title`    | `Get your quote` | Optional free text for people.                                                                 |
-| `toolName` | `get_quote`      | Optional. What agents call the tool: up to 64 letters, digits and underscores, a letter first. |
+| Field       | Example          | What it is                                         |
+| ----------- | ---------------- | -------------------------------------------------- |
+| `id`        | `get-quote`      | The stable key. Never changes.                     |
+| `title`     | `Get your quote` | Optional free text for people.                     |
+| `tool.name` | `get_quote`      | What agents call the tool. Settings can change it. |
 
-Without a `toolName`, the tool is named from the id, with `_` for `-`, and `validateJourney` returns
-a warning that says so. The title is never used.
+A tool name is never made from the id or the title.
 
 - `isJourneyId(value)`: kebab-case, 2 to 63 characters, starting with a letter (`journeyIdPattern`).
 - `toolId(journeyId)`: the id of the journey's tool. A journey has one tool, so it is the same id.
-- `toolNameOf(journey)`: its `toolName`, or else `defaultToolName(id)`. A label, never a key.
 - `stepId(step)`: the step's `id`, or its marker or key.
 - `JourneyEventIdentity`: the fields that say which journey, version, run and step an event is about.
 
@@ -97,36 +95,35 @@ a warning that says so. The title is never used.
 
 `collectArgs(journey)` gathers every `fill` and `choose` into one JSON Schema object, keyed by step
 id. A step is required unless it is `optional` or sits inside a `branch`: the run may take another
-case, so the agent cannot be asked for it up front. Each argument's `schema` must itself be valid
+case, so the caller cannot be asked for it up front. Each argument's `schema` must itself be valid
 JSON Schema 2020-12; both `validateJourney` and the published schema check it.
 
 ## Results
 
 A `read` step waits until its marked element is visible, then returns its value: a form control's
-value, otherwise its rendered text, trimmed. An element a person can't see fails the step, so a
-journey never returns agent-only hidden text. An optional `schema` describes the value and coerces
+value, otherwise its rendered text, trimmed. A hidden element fails the step, so a journey never
+returns text the page doesn't show. An optional `schema` describes the value and coerces
 it from text (`number`, `integer`, `boolean`, or `string` with a `pattern`).
 
 `collectResults(journey)` gathers every `read` into one JSON Schema object, keyed by step id, with
-the same `required` rule as arguments. A `read` doesn't count as a step an agent performs: a
+the same `required` rule as arguments. A `read` doesn't count as a step that acts on the page: a
 journey of reads alone is rejected.
 
 ## Statechart
 
 `compileJourney(journey)` turns a journey into a statechart: plain JSON in StepHook's own machine
 format, `stephook.machine/v0`, published as `machine.v0.json`. Each step is a state named by its
-step id, with its marker, its text keys, its timeout and these exits:
+step id, with its marker, its timeout and these exits:
 
 | Exit                         | Goes to                                                   |
 | ---------------------------- | --------------------------------------------------------- |
 | done                         | the next step; after the last one, `goal`                 |
 | yes or no, at a `confirm`    | the next step, or `person_declined`                       |
 | a `when` marker, at a branch | the first step of that case, or the step after the branch |
-| done, at a `takeOver`        | `goal_after_handover`                                     |
 | an error                     | by its kind, below                                        |
 | the goal met, at any step    | `succeeded`                                               |
 | the goal failed, at any step | `wrong_outcome`                                           |
-| the visit ended              | `abandoned`, or `handed_over` after a `takeOver`          |
+| the visit ended              | `abandoned`                                               |
 
 Every step has an exit for the same closed set of errors, `stepErrorKinds`:
 
@@ -138,9 +135,9 @@ Every step has an exit for the same closed set of errors, `stepErrorKinds`:
 | `timeout`      | the step waited too long                                                 | `failed`      |
 | `unexpected`   | the page did something the journey doesn't describe, or a `read` misfits | `failed`      |
 
-A `takeOver` doesn't end the run. The person has control, and the run waits in
-`goal_after_handover`: it succeeds if they reach the goal, and ends as `handed_over` if they don't.
-In `goal`, time running out ends the run as `wrong_outcome`.
+In `goal`, time running out ends the run as `wrong_outcome`. No step leads to
+`goal_after_handover` any more; it leaves the format when run results record the path and the goal
+separately.
 
 A step without a `timeout` waits 30 seconds, a `confirm` 5 minutes, `goal` 30 seconds and
 `goal_after_handover` 30 minutes (`defaultTimeouts`; `compileJourney` takes others). The machine
@@ -150,8 +147,8 @@ its value.
 
 ## Settings
 
-A settings file changes what agents see without a release: which journeys run, their texts and
-whether a step needs confirmation. It is data only, for one site and environment, and the format is
+A settings file changes a journey without a release: whether it runs, which adapters offer it, its
+tool's name and description, and whether a step needs confirmation. It is data only, for one site and environment, and the format is
 open, so a site can host its own. `Settings` is its type and `settings.v0.json` its JSON Schema.
 
 ```json
@@ -165,22 +162,22 @@ open, so a site can host its own. `Settings` is its type and `settings.v0.json` 
   "journeys": {
     "get-quote": {
       "enabled": true,
-      "toolName": "get_quote",
-      "text": { "get-quote.description": "Get a car insurance quote in about two minutes" },
+      "expose": ["webmcp"],
+      "tool": { "description": "Get a car insurance quote in about two minutes" },
       "confirm": { "share-details": { "required": true } }
     }
   }
 }
 ```
 
-Texts use the keys `listKeys` gives, and each replaces the text in code. `paused` stops every
-journey, `enabled: false` stops one, and `version` only goes up.
+`tool.name` and `tool.description` each replace the journey's own, and `expose` replaces its list.
+`paused` stops every journey, `enabled: false` stops one, and `version` only goes up. If neither
+the journey nor settings give an exposed journey a tool name and description, it is not offered to
+agents and the SDK reports an error.
 
-`validateSettings(value, { journeys })` returns `{ ok, errors, warnings }`. A text over its limit is
-an error: 64 characters for a title, 280 for the text of a `confirm` or `takeOver`, 1,024 for a
-description. A title is free text. `toolName` is the name agents call the tool by: up to 64 letters,
-numbers and underscores, starting with a letter. An id or key the given journeys don't have is a warning, because their
-code may not be deployed yet.
+`validateSettings(value, { journeys })` returns `{ ok, errors, warnings }`. A description over 1,024
+characters is an error. An id or step the given journeys don't have, or an exposed journey with no
+tool name or description, is a warning, because their code may not be deployed yet.
 
 A hosted file is served as `SignedSettings`: the file's exact bytes in base64url, and its
 signatures. Each names its algorithm in `alg`: ES256 and ML-DSA-65 today.
@@ -188,7 +185,7 @@ signatures. Each names its algorithm in `alg`: ES256 and ML-DSA-65 today.
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
-  `listKeys`, `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
+  `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
 - `@stephook/protocol/validate`: `validateJourney`, `validateSettings` and the Zod schemas, for tools
   and tests.
 - `@stephook/protocol/journey.v0.json`, `machine.v0.json` and `settings.v0.json`: the JSON Schemas

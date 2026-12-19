@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { journeyIdPattern, toolNamePattern } from '../identity';
 import { intents, type Intent } from '../intent';
-import { confirmLevels, drivers, type StepKind } from '../journey';
+import { adapters, confirmLevels, type StepKind } from '../journey';
 
 export const SCHEMA_ID = 'https://stephook.com/schemas/journey/v0.json';
 
@@ -27,12 +27,19 @@ export const NAME = /^[a-z][a-z0-9-]*$/;
 const name = (description: string) => described(z.string().regex(NAME), description);
 const words = z.string().min(1);
 
-/** Text an agent reads, which settings and experiments can change. Never shown on the page. */
-export const keyedText = z.string().min(1);
-registry.add(keyedText, { id: 'keyedText' });
-
 export const intentSchema = z.enum(intents as [Intent, ...Intent[]]);
 registry.add(intentSchema, { id: 'intent' });
+
+/** A tool's name, as agents call it. */
+export const toolName = z.string().regex(toolNamePattern);
+registry.add(toolName, {
+  id: 'toolName',
+  description: 'Letters, digits and underscores, starting with a letter, at most 64.',
+});
+
+/** What a tool does, in the user's words. Agents read it to decide when to use it. */
+export const toolDescription = z.string().min(1).max(1024);
+registry.add(toolDescription, { id: 'toolDescription' });
 
 export const argument = z.looseObject({
   title: z.string().optional(),
@@ -40,7 +47,7 @@ export const argument = z.looseObject({
 });
 registry.add(argument, { $ref: META_SCHEMA });
 
-const marked = z.strictObject({ marker: name('The value of a data-agent attribute.') });
+const marked = z.strictObject({ marker: name('The value of a data-stephook-key attribute.') });
 
 const response = z.strictObject({
   url: words,
@@ -71,18 +78,12 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
     click: z.strictObject({ click: name('Click the marked element.'), ...base }),
     waitFor: z.strictObject({ waitFor: name('Wait for the marked element.'), ...base }),
     confirm: z.strictObject({
-      confirm: name("The person approves on the site's own control with this marker."),
-      text: keyedText,
+      confirm: name("The user approves on the site's own control with this marker."),
       required: z.boolean().optional(),
       level: described(
         z.enum(confirmLevels),
         "How the site's control confirms. Defaults to ask.",
       ).optional(),
-      ...base,
-    }),
-    takeOver: z.strictObject({
-      takeOver: name('Hand control to the person. The last step of its list.'),
-      text: keyedText,
       ...base,
     }),
     branch: z.strictObject({
@@ -93,7 +94,7 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
       ...base,
     }),
     read: z.strictObject({
-      read: name("Return the marked visible element's value to the agent."),
+      read: name("Return the marked visible element's value to the caller."),
       schema: argument.optional(),
       optional: z.boolean().optional(),
       ...base,
@@ -106,21 +107,20 @@ registry.add(anyStep, { id: 'step' });
 
 /** The whole journey but for its steps and its goal's done condition, checked one by one. */
 export function journeyShape<S extends z.ZodType, D extends z.ZodType>(step: S, done: D) {
-  const expose = z.array(z.enum(drivers));
+  const expose = z.array(z.enum(adapters));
   registry.add(expose, {
     uniqueItems: true,
     description:
-      'The drivers that offer the journey to agents. Defaults to ["webmcp"]; [] means observed only.',
+      'The adapters that offer the journey as a tool. Defaults to none: the journey is observed only.',
   });
   return z.strictObject({
     $schema: z.string().optional(),
     id: described(z.string().regex(journeyIdPattern), 'Never changes once published.'),
     intent: intentSchema,
-    description: keyedText,
-    title: keyedText.optional(),
-    toolName: described(
-      z.string().regex(toolNamePattern),
-      "The name agents call the journey's tool by. Defaults to the id with _ for -.",
+    title: described(z.string().min(1), 'A short name for people. Never the tool name.').optional(),
+    tool: described(
+      z.strictObject({ name: toolName, description: toolDescription }),
+      'How agents find and call the journey as a tool. Needed when expose lists an adapter.',
     ).optional(),
     expose: expose.optional(),
     goal: z.strictObject({ start: marked, done }),
@@ -141,5 +141,10 @@ export function toPublished(source: z.ZodType, id: string, title: string): Recor
 }
 
 export function buildJsonSchema(): Record<string, unknown> {
-  return toPublished(journeySchema, SCHEMA_ID, 'StepHook journey');
+  return {
+    ...toPublished(journeySchema, SCHEMA_ID, 'StepHook journey'),
+    // What Zod can't say: a journey offered as a tool has to say what the tool is.
+    if: { required: ['expose'], properties: { expose: { contains: { enum: [...adapters] } } } },
+    then: { required: ['tool'] },
+  };
 }

@@ -65,37 +65,25 @@ export interface CallResult {
 
 const text = { type: 'string' };
 
-/** A schema with the resolved texts. Agents need a description of everything: the id is the last resort. */
-function describe(
-  properties: Record<string, JsonSchema>,
-  journey: string,
-  resolve: DriverContext['resolve'],
-): Record<string, JsonSchema> {
+/** A schema as written in the journey. Agents need a description of everything: the id is the last resort. */
+function describe(properties: Record<string, JsonSchema>): Record<string, JsonSchema> {
   return Object.fromEntries(
-    Object.entries(properties).map(([id, schema]) => {
-      const title = resolve(`${journey}.${id}.title`).value ?? schema.title;
-      const description =
-        resolve(`${journey}.${id}.description`).value ??
-        schema.description ??
-        title ??
-        id.replaceAll('-', ' ');
-      return [id, { ...schema, ...(title !== undefined && { title }), description }];
-    }),
+    Object.entries(properties).map(([id, schema]) => [
+      id,
+      { ...schema, description: schema.description ?? schema.title ?? id.replaceAll('-', ' ') },
+    ]),
   );
 }
 
 export function describeTool(journey: JourneyData, context: DriverContext): AgentTool {
-  const { id } = journey;
-  const { resolve } = context;
   const args = collectArgs(journey);
   const results = collectResults(journey);
-  const title = resolve(`${id}.title`).value;
   const steps = [...walkSteps(journey.steps)];
   return {
     name: context.toolName,
-    ...(title !== undefined && { title }),
-    description: resolve(`${id}.description`).value ?? journey.description,
-    inputSchema: { ...args, properties: describe(args.properties, id, resolve) },
+    ...(journey.title !== undefined && { title: journey.title }),
+    description: context.toolDescription(),
+    inputSchema: { ...args, properties: describe(args.properties) },
     outputSchema: {
       type: 'object',
       properties: {
@@ -109,7 +97,7 @@ export function describeTool(journey: JourneyData, context: DriverContext): Agen
         results: {
           type: 'object',
           description: 'What the page showed.',
-          properties: describe(results.properties, id, resolve),
+          properties: describe(results.properties),
         },
         report: { type: 'object', description: "Details of the site's answer." },
         error: {

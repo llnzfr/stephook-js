@@ -1,5 +1,4 @@
 import type { Intent } from './intent';
-import type { KeyedText } from './keyed-text';
 
 /**
  * Augment this with the markers your app has, and marker fields complete and type-check:
@@ -16,7 +15,7 @@ import type { KeyedText } from './keyed-text';
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Markers {}
 
-/** The value of a `data-agent` attribute. Never a CSS selector. */
+/** The value of a `data-stephook-key` attribute on the page. Never a CSS selector. */
 export type Marker = [keyof Markers] extends [never] ? string : keyof Markers & string;
 
 /** JSON Schema (2020-12) for one argument. */
@@ -54,12 +53,18 @@ export interface StandardSchema {
 export type SchemaInput = JsonSchema | StandardSchema;
 
 /**
- * The agent interfaces a journey can offer. The observer always runs; a driver is an optional way
- * in for an agent, and acts only through the page's own UI.
+ * The ways a journey can be offered as a tool. The observer always runs; an adapter is an optional
+ * way in, and acts only through the page's own UI.
  */
-export const drivers = ['webmcp'] as const;
+export const adapters = ['webmcp'] as const;
 
-export type Driver = (typeof drivers)[number];
+export type Adapter = (typeof adapters)[number];
+
+/** @deprecated Use `adapters`. */
+export const drivers = adapters;
+
+/** @deprecated Use `Adapter`. */
+export type Driver = Adapter;
 
 export const confirmLevels = ['ask', 'passkey', 'out-of-band'] as const;
 
@@ -72,7 +77,6 @@ export const stepKinds = [
   'click',
   'waitFor',
   'confirm',
-  'takeOver',
   'branch',
   'read',
 ] as const;
@@ -81,9 +85,7 @@ export type StepKind = (typeof stepKinds)[number];
 
 /** Rules out every other step's fields, so a step has exactly one kind. */
 type Only<Field extends string> = {
-  [
-    Other in Exclude<StepKind | 'schema' | 'optional' | 'text' | 'required' | 'level', Field>
-  ]?: never;
+  [Other in Exclude<StepKind | 'schema' | 'optional' | 'required' | 'level', Field>]?: never;
 };
 
 interface StepBase {
@@ -122,35 +124,22 @@ export type WaitForStep = StepBase &
   };
 
 export type ConfirmStep = StepBase &
-  Only<'confirm' | 'text' | 'required' | 'level'> & {
+  Only<'confirm' | 'required' | 'level'> & {
     /**
-     * The person approves on the site's own confirmation control, named by its marker. StepHook
-     * draws no dialog: a driver stops here and the person answers.
+     * The user approves on the site's own confirmation control, named by its marker. StepHook
+     * draws no dialog. A step only the account holder can pass is a `confirm` with a `level`.
      */
     confirm: Marker;
-    /** What the agent is told it is waiting for. */
-    text: KeyedText;
     /** Defaults to `true`. */
     required?: boolean;
     /** How the site's control confirms. Declared here and checked by the CLI. Defaults to `ask`. */
     level?: ConfirmLevel;
   };
 
-export type TakeOverStep = StepBase &
-  Only<'takeOver' | 'text'> & {
-    /**
-     * Hand control to the person. The run takes no more steps and waits for the goal, so this must
-     * be the last step of its list. The value is this step's key.
-     */
-    takeOver: string;
-    /** What the agent is told. */
-    text: KeyedText;
-  };
-
 export type ReadStep<S = SchemaInput> = StepBase &
   Only<'read' | 'schema' | 'optional'> & {
     /**
-     * Wait until the marked element is visible, then return its value to the agent: a form
+     * Wait until the marked element is visible, then return its value to the caller: a form
      * control's value, otherwise its rendered text. A hidden element fails the step.
      */
     read: Marker;
@@ -171,18 +160,11 @@ export type BranchStep<S = SchemaInput> = StepBase &
   };
 
 /**
- * There is no code step. Every step acts on, waits for or reads an element a person can see and
- * use, so an agent can do nothing through a tool that a person couldn't do through the page.
+ * There is no code step. Every step acts on, waits for or reads an element on the page, so the
+ * user can do nothing through a tool that they couldn't do through the page itself.
  */
 export type StepOf<S> =
-  | FillStep<S>
-  | ChooseStep<S>
-  | ClickStep
-  | WaitForStep
-  | ConfirmStep
-  | TakeOverStep
-  | BranchStep<S>
-  | ReadStep<S>;
+  FillStep<S> | ChooseStep<S> | ClickStep | WaitForStep | ConfirmStep | BranchStep<S> | ReadStep<S>;
 
 export type Step = StepOf<SchemaInput>;
 /** A step as it is stored: plain JSON. */
@@ -207,6 +189,14 @@ export interface Goal {
   done: { marker: Marker; response?: never } | { response: ResponseGoal; marker?: never };
 }
 
+/** What an agent reads about a journey's tool. */
+export interface JourneyTool {
+  /** Letters, digits and underscores, starting with a letter, at most 64. Such as `get_quote`. */
+  name: string;
+  /** What the journey does, in the user's words. Agents read it to decide when to use it. */
+  description: string;
+}
+
 export interface JourneyOf<S> {
   /** Lets an editor validate a JSON file against the published schema. */
   $schema?: string;
@@ -214,21 +204,18 @@ export interface JourneyOf<S> {
   id: string;
   /** What kind of task this is, from the fixed taxonomy. */
   intent: Intent;
-  /** What the journey does, in the person's words. Agents read it to decide when to use it. */
-  description: KeyedText;
-  /** A short name for people, in free text, such as "Get a quote". Never becomes the tool's name. */
-  title?: KeyedText;
+  /** A short name for people, such as "Get a quote". Never becomes the tool's name. */
+  title?: string;
   /**
-   * The name agents call the journey's tool by, such as `get_quote`: letters, digits and
-   * underscores, starting with a letter, at most 64. Defaults to the id with `_` for `-`, and
-   * `validateJourney` warns when it does.
+   * How agents find and call the journey as a tool. Needed only when `expose` lists an adapter.
+   * Settings can change both fields without a release.
    */
-  toolName?: string;
+  tool?: JourneyTool;
   /**
-   * The drivers that offer this journey to agents. Defaults to `['webmcp']`; `[]` means the journey
-   * is observed only. The product team can change it in settings.
+   * The adapters that offer this journey as a tool. Defaults to none: the journey is observed
+   * only. Settings can change it.
    */
-  expose?: readonly Driver[];
+  expose?: readonly Adapter[];
   goal: Goal;
   steps: readonly StepOf<S>[];
 }

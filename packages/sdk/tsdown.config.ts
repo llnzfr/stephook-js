@@ -1,9 +1,37 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsdown';
 
-export default defineConfig({
-  entry: { index: 'src/index.ts', sign: 'src/settings/sign.ts' },
-  format: 'esm',
-  platform: 'browser',
-  fixedExtension: false,
-  dts: true,
-});
+const stub = (file: string) => fileURLToPath(new URL(`./src/script/${file}`, import.meta.url));
+
+export default defineConfig([
+  {
+    // Each entry point is its own set of files, so a page bundle never pulls in server code.
+    entry: {
+      index: 'src/index.ts',
+      browser: 'src/browser.ts',
+      server: 'src/server.ts',
+      sign: 'src/settings/sign.ts',
+    },
+    format: 'esm',
+    platform: 'browser',
+    fixedExtension: false,
+    dts: true,
+    // The build script empties `dist` once, so neither build removes the other's files.
+    clean: false,
+  },
+  {
+    // The script tag: one self-contained file, so the tag's SRI hash covers every byte it runs.
+    entry: { browser: 'src/script/index.ts' },
+    format: 'iife',
+    platform: 'browser',
+    minify: true,
+    dts: false,
+    clean: false,
+    deps: { alwaysBundle: [/.*/] },
+    alias: {
+      '@w3c/webmcp-polyfill/auto': stub('polyfill.ts'),
+      '@stephook/protocol/validate': stub('validate.ts'),
+    },
+    outputOptions: { codeSplitting: false, entryFileNames: '[name].global.js' },
+  },
+]);

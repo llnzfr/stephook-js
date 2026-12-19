@@ -4,9 +4,13 @@ import { createSettingsClient } from '../src/settings';
 import { createSettingsKeys, signSettings } from '../src/settings/sign';
 import { createStephook } from '../src/shell';
 import type { Parts } from '../src/seams';
-import { fakes, file, quote, settle } from './fakes';
+import { fakes, file, omit, quote, settle } from './fakes';
 
-const claim = { ...quote, id: 'file-claim' };
+const claim = {
+  ...quote,
+  id: 'file-claim',
+  tool: { name: 'file_claim', description: 'File a claim' },
+};
 const observedOnly = { ...quote, id: 'observed-only', expose: [] };
 const siteKey = 'sk_test';
 
@@ -115,13 +119,13 @@ describe('debug mode', () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
-  it('runs a journey with no tool name, and says which name it gets', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { stephook, names, events } = setup();
-    stephook.init({ debug: true, journeys: [quote, { ...claim, toolName: 'claim_now' }] });
-    await vi.waitFor(() => expect(names.toSorted()).toEqual(['claim_now', 'get_quote']));
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toContain('"get_quote"');
+  it('observes a journey with neither expose nor tool, and offers it to no driver', async () => {
+    const plain = omit(claim, 'tool', 'expose');
+    const { stephook, observed, driven, events } = setup();
+    stephook.init({ debug: true, journeys: [quote, plain] });
+    await vi.waitFor(() => expect(observed.size).toBe(2));
+    await settle();
+    expect([...driven.keys()]).toEqual(['get-quote']);
     expect(events).toEqual([]);
   });
 });
@@ -151,22 +155,52 @@ describe('settings', () => {
     expect(log).toEqual([]);
   });
 
-  it('uses the saved copy, then a fresh file, then the text in code', async () => {
-    const key = 'get-quote.description';
-    const text = (value: string) => file({ 'get-quote': { text: { [key]: value } } });
-    const { stephook, observed, driven, publish } = setup(text('Saved'));
+  it('uses the saved copy, then a fresh file, then the tool description in code', async () => {
+    const text = (description: string) => file({ 'get-quote': { tool: { description } } });
+    const { stephook, driven, publish } = setup(text('Saved'));
     stephook.init({ siteKey, journeys: [quote] });
     await settle();
+    const driver = driven.get('get-quote')!;
     const changed = vi.fn();
-    driven.get('get-quote')!.subscribe(changed);
-    const both = () => [observed, driven].map((each) => each.get('get-quote')!.resolve(key).value);
+    driver.subscribe(changed);
 
-    expect(both()).toEqual(['Saved', 'Saved']);
+    expect(driver.toolDescription()).toBe('Saved');
     publish(text('Fresh'));
-    expect(both()).toEqual(['Fresh', 'Fresh']);
+    expect(driver.toolDescription()).toBe('Fresh');
     expect(changed).toHaveBeenCalledTimes(1);
     publish(undefined);
-    expect(both()).toEqual(['Get a quote', 'Get a quote']);
+    expect(driver.toolDescription()).toBe('Get a quote');
+  });
+
+  it('offers a journey that settings expose, and takes it away again', async () => {
+    const observed = omit(quote, 'expose');
+    const { stephook, driven, publish } = setup();
+    stephook.init({ siteKey, journeys: [observed] });
+    await settle();
+    expect(driven.size).toBe(0);
+    publish(file({ 'get-quote': { expose: ['webmcp'] } }));
+    await settle();
+    expect([...driven.keys()]).toEqual(['get-quote']);
+    publish(file({ 'get-quote': { expose: [] } }));
+    expect(driven.size).toBe(0);
+  });
+
+  it('does not offer an exposed journey without a tool name or description, and says so', async () => {
+    const nameless = omit(quote, 'tool');
+    const { stephook, observed, driven, events, publish } = setup(
+      file({ 'get-quote': { tool: { name: 'get_quote' } } }),
+    );
+    stephook.init({ siteKey, journeys: [nameless] });
+    await settle();
+    expect(observed.size).toBe(1);
+    expect(driven.size).toBe(0);
+    expect(events).toMatchObject([{ type: 'sdk_error', during: 'tool', journeyId: 'get-quote' }]);
+    expect(String(events[0]!.error)).toContain('no tool description');
+    // Settings can fill the gap without a release.
+    publish(file({ 'get-quote': { tool: { name: 'get_quote', description: 'Get a quote' } } }));
+    await settle();
+    expect([...driven.keys()]).toEqual(['get-quote']);
+    expect(events).toHaveLength(1);
   });
 
   it('gives the client its options, and none without a site key or a settings URL', () => {
@@ -225,7 +259,7 @@ describe('the real settings client', () => {
 
 describe('tool names', () => {
   const named = (names: Record<string, string>) =>
-    file(Object.fromEntries(Object.entries(names).map(([id, toolName]) => [id, { toolName }])));
+    file(Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { tool: { name } }])));
   const clash = named({ 'file-claim': 'get_quote' });
 
   it('reach the driver, and a new name attaches it again', async () => {
@@ -274,7 +308,7 @@ describe('tool names', () => {
     await settle();
     expect([...driven.keys()]).toEqual(['file-claim']);
     stephook.register(quote);
-    publish(file({ 'file-claim': { toolName: 'get_quote', enabled: false } }));
+    publish(file({ 'file-claim': { tool: { name: 'get_quote' }, enabled: false } }));
     await settle();
     expect([...driven.keys()]).toEqual(['get-quote']);
   });

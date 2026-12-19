@@ -12,10 +12,9 @@ export interface ValidationError {
 export interface LocatedStep {
   step: StepData;
   path: string;
-  isLast: boolean;
 }
 
-const AGENT_STEPS = ['fill', 'choose', 'click', 'waitFor'] as const;
+const ACTION_STEPS = ['fill', 'choose', 'click', 'waitFor'] as const;
 
 /** The types a `read` can turn the page's text into. */
 const READ_TYPES = ['string', 'number', 'integer', 'boolean'];
@@ -23,7 +22,7 @@ const READ_TYPES = ['string', 'number', 'integer', 'boolean'];
 export function checkRules(steps: LocatedStep[]): ValidationError[] {
   const errors: ValidationError[] = [];
   const seen = new Map<string, string>();
-  for (const { step, path, isLast } of steps) {
+  for (const { step, path } of steps) {
     const id = stepId(step);
     const first = seen.get(id);
     if (first === undefined) seen.set(id, path);
@@ -46,17 +45,11 @@ export function checkRules(steps: LocatedStep[]): ValidationError[] {
         message: `A read returns one of ${READ_TYPES.join(', ')}, not ${readType}.`,
       });
     }
-    if (step.takeOver !== undefined && !isLast) {
-      errors.push({
-        path,
-        message: 'Nothing follows a `takeOver`, so it must be the last step of its list.',
-      });
-    }
   }
-  if (!steps.some(({ step }) => AGENT_STEPS.some((kind) => step[kind] !== undefined))) {
+  if (!steps.some(({ step }) => ACTION_STEPS.some((kind) => step[kind] !== undefined))) {
     errors.push({
       path: '$.steps',
-      message: `A journey needs at least one step an agent performs: ${AGENT_STEPS.join(', ')}.`,
+      message: `A journey needs at least one step that acts on the page: ${ACTION_STEPS.join(', ')}.`,
     });
   }
   return errors;

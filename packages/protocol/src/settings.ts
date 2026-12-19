@@ -1,3 +1,5 @@
+import type { Adapter } from './journey';
+
 /**
  * The settings file: what a product team changes without a release. It is data only, for one site
  * and environment, and the format is open, so a site can host its own.
@@ -18,11 +20,11 @@ export interface Settings {
 export interface JourneySettings {
   /** `false` stops the journey. */
   enabled?: boolean;
-  /** The name agents call the journey's tool by. Letters, digits and underscores. */
-  toolName?: string;
-  /** Replaces the text in code, by the keys `listKeys` gives. */
-  text?: Record<string, string>;
-  /** By step id: whether the person must confirm. */
+  /** Replaces the journey's `expose`. */
+  expose?: readonly Adapter[];
+  /** Replaces either field of the journey's `tool`. The only text settings can change. */
+  tool?: { name?: string; description?: string };
+  /** By step id: whether the user must confirm. */
   confirm?: Record<string, { required?: boolean }>;
 }
 

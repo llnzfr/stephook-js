@@ -1,7 +1,7 @@
 {
   "format": "stephook.machine/v0",
   "journey": "buy-policy",
-  "hash": "7yjovl0nm9",
+  "hash": "1fjcsb1fz1",
   "initial": "checkout-first-name",
   "on": {
     "goal.met": "succeeded",
@@ -16,10 +16,6 @@
       "on": {
         "done": "checkout-last-name"
       },
-      "keys": [
-        "buy-policy.checkout-first-name.title",
-        "buy-policy.checkout-first-name.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -36,10 +32,6 @@
       "on": {
         "done": "checkout-email"
       },
-      "keys": [
-        "buy-policy.checkout-last-name.title",
-        "buy-policy.checkout-last-name.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -56,10 +48,6 @@
       "on": {
         "done": "checkout-phone"
       },
-      "keys": [
-        "buy-policy.checkout-email.title",
-        "buy-policy.checkout-email.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -76,10 +64,6 @@
       "on": {
         "done": "checkout-start-date"
       },
-      "keys": [
-        "buy-policy.checkout-phone.title",
-        "buy-policy.checkout-phone.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -96,10 +80,6 @@
       "on": {
         "done": "checkout-plan"
       },
-      "keys": [
-        "buy-policy.checkout-start-date.title",
-        "buy-policy.checkout-start-date.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -116,10 +96,6 @@
       "on": {
         "done": "checkout-confirm-accurate"
       },
-      "keys": [
-        "buy-policy.checkout-plan.title",
-        "buy-policy.checkout-plan.description"
-      ],
       "timeout": 30000,
       "errors": {
         "not_found": "failed",
@@ -135,12 +111,9 @@
       "marker": "checkout-confirm-accurate",
       "level": "ask",
       "on": {
-        "approve": "card-details",
+        "approve": "checkout-read-documents",
         "decline": "person_declined"
       },
-      "keys": [
-        "buy-policy.checkout-confirm-accurate.text"
-      ],
       "timeout": 300000,
       "errors": {
         "not_found": "failed",
@@ -150,20 +123,38 @@
         "unexpected": "failed"
       }
     },
-    "card-details": {
+    "checkout-read-documents": {
       "type": "step",
-      "kind": "takeOver",
+      "kind": "confirm",
+      "marker": "checkout-read-documents",
+      "level": "ask",
       "on": {
-        "done": "goal_after_handover"
+        "approve": "checkout-pay",
+        "decline": "person_declined"
       },
-      "keys": [
-        "buy-policy.card-details.text"
-      ],
-      "timeout": 30000,
+      "timeout": 300000,
       "errors": {
         "not_found": "failed",
         "not_operable": "failed",
-        "rejected": "card-details",
+        "rejected": "checkout-read-documents",
+        "timeout": "failed",
+        "unexpected": "failed"
+      }
+    },
+    "checkout-pay": {
+      "type": "step",
+      "kind": "confirm",
+      "marker": "checkout-pay",
+      "level": "ask",
+      "on": {
+        "approve": "goal",
+        "decline": "person_declined"
+      },
+      "timeout": 300000,
+      "errors": {
+        "not_found": "failed",
+        "not_operable": "failed",
+        "rejected": "checkout-pay",
         "timeout": "failed",
         "unexpected": "failed"
       }

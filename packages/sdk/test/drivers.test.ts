@@ -13,7 +13,8 @@ const journey = defineJourney({
   id: 'get-quote',
   intent: 'check.quote',
   title: 'Get a quote',
-  description: 'Get a car insurance quote',
+  tool: { name: 'get_quote', description: 'Get a car insurance quote' },
+  expose: ['webmcp'],
   goal: { start: { marker: 'form' }, done: { marker: 'price' } },
   steps: [
     { fill: 'zip', schema: { type: 'string', pattern: '^\\d{5}$', description: 'ZIP code' } },
@@ -129,15 +130,13 @@ describe('the tool', () => {
     expect(events).toMatchObject([{ type: 'tool_registered', toolName: 'get_quote' }]);
   });
 
-  it('is offered again, with no second tool, when settings change its words', async () => {
+  it('is offered again, with no second tool, when settings change its description', async () => {
     const { tools, publish, events } = await setup();
-    publish(file({ 'get-quote': { text: { 'get-quote.zip.description': 'Where you park' } } }));
+    publish(file({ 'get-quote': { tool: { description: 'Price your car' } } }));
     await settle();
     expect([...tools.keys()]).toEqual(['get_quote']);
-    expect(tools.get('get_quote')!.tool.inputSchema).toMatchObject({
-      properties: { zip: { description: 'Where you park' } },
-    });
-    publish(file({ 'get-quote': { text: { 'get-quote.zip.description': 'Where you park' } } }));
+    expect(tools.get('get_quote')!.tool.description).toBe('Price your car');
+    publish(file({ 'get-quote': { tool: { description: 'Price your car' } } }));
     await settle();
     expect(events.filter(({ type }) => type === 'tool_registered')).toHaveLength(2);
   });
@@ -161,11 +160,11 @@ describe('the tool', () => {
     };
     const events: unknown[] = [];
     createDriver('webmcp', refusing).attach(journey as never, {
-      resolve: () => ({ value: undefined, source: 'default' }),
       confirmRequired: () => ({ value: true, source: 'default' }),
       emit: (event) => events.push(event),
       subscribe: () => () => {},
       toolName: 'get_quote',
+      toolDescription: () => 'Get a quote',
       run: () => undefined,
       act: (action) => action(),
       startCall: () => () => {},
@@ -332,13 +331,14 @@ describe('a call', () => {
   });
 });
 
-describe('the person', () => {
+describe('the user', () => {
+  // The second confirmation stands for the site's own Pay button.
   const buying = defineJourney({
     ...journey,
     steps: [
       { fill: 'zip', schema: { type: 'string', description: 'ZIP code' } },
-      { confirm: 'roadside', text: 'Ask the person to agree.' },
-      { takeOver: 'card', text: 'The person enters their card.' },
+      { confirm: 'roadside' },
+      { confirm: 'next', id: 'pay' },
     ],
   });
 
@@ -347,22 +347,26 @@ describe('the person', () => {
     expect(tools.get('get_quote')!.tool.consequential).toBe(true);
     const asked = await call('get_quote', { zip: '94103' });
     expect(asked.status).toBe('waiting_for_person');
-    expect(asked.message).toContain('Ask the person to agree.');
+    expect(asked.message).toContain('confirm, at "roadside"');
     expect(element('roadside').checked).toBe(false);
     expect(await call('get_quote', { zip: '94103' })).toMatchObject({
       status: 'waiting_for_person',
     });
     runs[0]!.send({ type: 'approve', step: 'roadside' });
-    const over = await call('get_quote', { zip: '94103' });
-    expect(over.status).toBe('handed_over');
-    expect(over.message).toContain('The person enters their card.');
+    const paying = await call('get_quote', { zip: '94103' });
+    expect(paying.status).toBe('waiting_for_person');
+    expect(paying.message).toContain('confirm, at "pay"');
   });
 
   it('is not asked when settings turn the confirmation off', async () => {
     const saved = file({ 'get-quote': { confirm: { roadside: { required: false } } } });
     const { call, tools } = await setup(buying, { saved });
-    expect(tools.get('get_quote')!.tool.consequential).toBe(false);
-    expect(await call('get_quote', { zip: '94103' })).toMatchObject({ status: 'handed_over' });
+    // The site's Pay button still asks.
+    expect(tools.get('get_quote')!.tool.consequential).toBe(true);
+    expect(await call('get_quote', { zip: '94103' })).toMatchObject({
+      status: 'waiting_for_person',
+      message: expect.stringContaining('at "pay"'),
+    });
     expect(element('roadside').checked).toBe(false);
   });
 });

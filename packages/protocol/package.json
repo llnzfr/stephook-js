@@ -39,7 +39,10 @@
     "typecheck": "tsc && tsc -p test/augment",
     "test": "vitest run",
     "schema:build": "tsdown && node scripts/build-schema.mjs",
-    "intents:record": "RECORD_INTENTS=1 vitest run intent"
+    "intents:record": "RECORD_INTENTS=1 vitest run intent",
+    "check:package": "publint --strict && attw --pack . --profile esm-only",
+    "check:api": "node ../../scripts/api-report.mjs",
+    "update:api": "node ../../scripts/api-report.mjs --update"
   },
   "dependencies": {
     "zod": "^4.6.7"

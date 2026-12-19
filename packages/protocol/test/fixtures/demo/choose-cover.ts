@@ -4,7 +4,7 @@ import { defineJourney } from '../../../src';
 export default defineJourney({
   id: 'choose-cover',
   intent: 'check.quote',
-  description: 'Choose the cover for the quote on this page',
+  tool: { name: 'choose_cover', description: 'Choose the cover for the quote on this page' },
   expose: ['webmcp'],
   goal: { start: { marker: 'cover-form' }, done: { marker: 'checkout-form' } },
   steps: [

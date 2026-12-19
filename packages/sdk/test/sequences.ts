@@ -1,5 +1,5 @@
 /** Event sequences for the demo journeys, as the observer would send them. */
-import type { Driver, StepEvent } from '@stephook/protocol';
+import type { Adapter, StepEvent } from '@stephook/protocol';
 import buyPolicy from '../../protocol/test/fixtures/demo/buy-policy';
 import chooseCover from '../../protocol/test/fixtures/demo/choose-cover';
 import getQuote from '../../protocol/test/fixtures/demo/get-quote';
@@ -35,7 +35,7 @@ export const checkoutForm: StepEvent[] = [
 ].map(done);
 
 /** The same events as the observer sends them when a driver performed the actions. */
-export const performedBy = (actor: Driver, events: StepEvent[]): StepEvent[] =>
+export const performedBy = (actor: Adapter, events: StepEvent[]): StepEvent[] =>
   events.map((event) =>
     event.type.startsWith('goal.') || event.type === 'abandon'
       ? event
@@ -68,10 +68,10 @@ export const scenarios: Scenario[] = [
     events: [
       ...quoteForm,
       { type: 'seen', step: 'branch-quote-total', markers: ['quote-error'] },
-      done('quote-failed'),
+      { type: 'done', step: 'quote-error', value: 'We could not quote this car.' },
       { type: 'abandon' },
     ],
-    value: 'handed_over',
+    value: 'abandoned',
   },
   {
     name: 'a step that errors',
@@ -91,32 +91,33 @@ export const scenarios: Scenario[] = [
     value: 'succeeded',
   },
   {
-    name: 'a purchase the person declines',
+    name: 'a purchase the user declines',
     journey: buyPolicy,
     events: [...checkoutForm, { type: 'decline', step: 'checkout-confirm-accurate' }],
     value: 'person_declined',
   },
   {
-    name: 'a purchase the person pays for after the handover',
+    name: 'a purchase the user reads up on and pays for',
     journey: buyPolicy,
     events: [
       ...checkoutForm,
       { type: 'approve', step: 'checkout-confirm-accurate' },
-      done('card-details'),
+      { type: 'approve', step: 'checkout-read-documents' },
+      { type: 'approve', step: 'checkout-pay' },
       { type: 'goal.met' },
     ],
     value: 'succeeded',
   },
   {
-    name: 'a purchase handed over, and the person leaves',
+    name: 'a purchase the user leaves at the payment',
     journey: buyPolicy,
     events: [
       ...checkoutForm,
       { type: 'approve', step: 'checkout-confirm-accurate' },
-      done('card-details'),
+      { type: 'approve', step: 'checkout-read-documents' },
       { type: 'abandon' },
     ],
-    value: 'handed_over',
+    value: 'abandoned',
   },
   {
     name: 'a visit that ends mid-journey',

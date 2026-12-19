@@ -5,6 +5,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isFlag = (value: unknown) => value === undefined || typeof value === 'boolean';
 
+const isText = (value: unknown) => value === undefined || typeof value === 'string';
+
 const isMap = (value: unknown, each: (item: unknown) => boolean) =>
   value === undefined || (isObject(value) && Object.values(value).every(each));
 
@@ -25,8 +27,13 @@ export function isSettings(value: unknown): value is Settings {
       (journey) =>
         isObject(journey) &&
         isFlag(journey.enabled) &&
-        (journey.toolName === undefined || typeof journey.toolName === 'string') &&
-        isMap(journey.text, (text) => typeof text === 'string') &&
+        (journey.expose === undefined ||
+          (Array.isArray(journey.expose) &&
+            journey.expose.every((driver) => typeof driver === 'string'))) &&
+        (journey.tool === undefined ||
+          (isObject(journey.tool) &&
+            isText(journey.tool.name) &&
+            isText(journey.tool.description))) &&
         isMap(journey.confirm, (confirm) => isObject(confirm) && isFlag(confirm.required)),
     )
   );
