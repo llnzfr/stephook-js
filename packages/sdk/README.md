@@ -161,8 +161,8 @@ starts another.
 | `run_ended`    | those three, `path` and `goal`, and where they apply `step`, `reason`, `errorKind` and `marker`                                                             |
 | `marker_error` | those three when a run is on, `step`, `stepKind`, `key`, `value` when the step names one, `problem` (`missing`, `wrong_kind` or `repeated`) and `found`     |
 
-`channel` says what drove the run: `page` when nobody performed it, `webmcp`, `url` (links, not
-built yet), `bot` or `test`. A run that a call joins takes that call's channel from there on.
+`channel` says what drove the run: `page` when nobody performed it, `webmcp`, `url` (a link), `bot`
+or `test`. A run that a call joins takes that call's channel from there on.
 `actor` says who did one step: the channel that performed it, or `page` for input on the page
 itself, such as the user's answer at a `confirm`.
 
@@ -224,11 +224,41 @@ To try it in Chrome, turn on `chrome://flags/#enable-webmcp-testing`, or start C
 `src/drivers/connection.ts` is the seam for another protocol: `webmcp/connection.ts` is the only file
 that names WebMCP's API.
 
+## Links
+
+A journey whose `expose` lists `url` can be opened by link: `/book#sh.journey=<id>&sh.<argument>=<value>`,
+or `/#/book?sh.journey=…` on a site that routes with `#`.
+
+- `src/link/read.ts` is on every page and only reads. It runs as the SDK module loads, before a
+  router can drop the hash, takes the `sh.` names out of the address bar with `replaceState`, and
+  keeps the rest of the hash and the history entry's state. It reads nothing in another site's
+  frame.
+- The shell holds a link until its journey is registered, ready and attached, for at most 10
+  seconds, and says why with `link_ignored` when a link is left alone.
+- `src/link` is the adapter: a chunk of its own, loaded only where a journey is offered by link. It
+  checks the journey starts on this page (`start`), then calls the code that performs with the
+  link's values.
+- A call from a link differs from any other in four ways. It fills every value that is right and
+  leaves the rest (`sortArgs`). It waits at a field the user has to fill. It never fills a field
+  for a password, a payment detail or a one-time code (`isSecret`). And it returns at every
+  `confirm`, whatever settings say: a link never submits.
+- The values a later page still has to fill are kept with the run (`RunKeep.link`), so they cross a
+  page load in `sessionStorage` and go when the link is done or the run ends.
+
+| Event                | Fields                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `link_opened`        | `missing`, `invalid`, `sensitive` (argument names), `unknown` (a count), `declaredAgent` |
+| `link_value_ignored` | `argument`, `reason`                                                                     |
+| `link_performed`     | `status`, `goal`, `ms`, and on an error `errorKind` and `step`                           |
+| `link_ignored`       | `reason`                                                                                 |
+
+No event holds a value or the link.
+
 ## Performing a journey
 
 `src/perform` does a journey's steps on the real page: it fills and clicks the marked elements, and
-the observer follows as it follows anyone. Every way in calls it: the WebMCP adapter today, the link
-adapter next. It is a chunk of its own, loaded the first time a journey is performed, and it names
+the observer follows as it follows anyone. Every way in calls it: the link adapter and the WebMCP
+adapter. It is a chunk of its own, loaded the first time a journey is performed, and it names
 no protocol.
 
 `stephook.journey(id).perform(args, options)` calls it by the journey's id. Use it in tests:

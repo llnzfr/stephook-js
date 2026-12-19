@@ -1,7 +1,7 @@
 [
   {
     "name": "Loaded by every page with a journey (the browser entry and the observer)",
-    "path": ["dist/browser.js", "dist/observer-*.js", "dist/markers-*.js"],
+    "path": ["dist/browser.js", "dist/observer-*.js", "dist/markers-*.js", "dist/path-*.js"],
     "limit": "20 kB",
     "gzip": true
   },
@@ -9,6 +9,12 @@
     "name": "Loaded only when a journey is performed",
     "path": "dist/perform-*.js",
     "limit": "12 kB",
+    "gzip": true
+  },
+  {
+    "name": "Loaded only where a journey is offered by link",
+    "path": "dist/link-*.js",
+    "limit": "2 kB",
     "gzip": true
   },
   {

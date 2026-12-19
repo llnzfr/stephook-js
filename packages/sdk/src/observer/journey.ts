@@ -26,6 +26,7 @@ import {
   within,
 } from './dom';
 import type { Page } from './page';
+import { isPath } from '../path';
 import { clearRun, loadRun, saveRun } from './saved';
 import { watchResponses, type GoalEvent } from './responses';
 
@@ -81,13 +82,7 @@ const markOf = ({ marker, value }: StepState): Mark => ({ marker: marker!, value
 const token = describeMark;
 
 /** Whether the visitor is on the page with this path. A `*` stands for one segment. */
-const isPage = (path: string) => {
-  const trim = (each: string) => each.replace(/\/+$/, '');
-  const pattern = trim(path)
-    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '[^/]+');
-  return new RegExp(`^${pattern}$`).test(trim(location.pathname));
-};
+const isPage = (path: string) => isPath(path, location.pathname);
 
 const isField = ({ kind }: StepState) => kind === 'fill' || kind === 'choose';
 const isPassive = ({ kind }: StepState) =>

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   intentLabel,
   intentLevels,
+  intentWrites,
   intentObjects,
   intents,
   intentVerbs,
@@ -86,6 +87,13 @@ describe('helpers', () => {
       'cancel.subscription',
       'cancel.subscription.software',
     ]);
+  });
+
+  it('says whether an intent changes something', () => {
+    expect(intentWrites('search.product')).toBe(false);
+    expect(intentWrites('check.quote')).toBe(false);
+    expect(intentWrites('create.order')).toBe(true);
+    expect(intentWrites('sign_in.account')).toBe(true);
   });
 
   it('labels an intent in plain words', () => {

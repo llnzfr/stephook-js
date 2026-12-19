@@ -128,6 +128,18 @@ const isText = (element: Element): element is HTMLInputElement | HTMLTextAreaEle
       element.type,
     ));
 
+/**
+ * Whether the field is for a password, a payment detail or a one-time code, by what the page says
+ * of it. A link never fills one.
+ */
+export function isSecret(element: Element): boolean {
+  const field = element.matches('input') ? element : (element.querySelector('input') ?? element);
+  return (
+    (field as HTMLInputElement).type === 'password' ||
+    /\b(cc-|(current|new)-password|one-time-code)/.test(field.getAttribute('autocomplete') ?? '')
+  );
+}
+
 /** Types into a field, or sets a checkbox. */
 export function fill(element: HTMLElement, value: unknown): void {
   if (element instanceof HTMLInputElement && element.type === 'checkbox') {

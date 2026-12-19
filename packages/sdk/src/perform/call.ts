@@ -16,8 +16,8 @@ import {
 } from '@stephook/protocol';
 import type { RunSnapshot, RunView } from '../engine';
 import { allMarked, describeMark, type Mark } from '../markers';
-import type { PerformContext } from '../seams';
-import { checkArgs, type Args } from './args';
+import type { LinkCall, PerformContext } from '../seams';
+import { checkArgs, sortArgs, type Args } from './args';
 import { Cancelled, Pacer } from './pacer';
 import {
   choose,
@@ -26,6 +26,7 @@ import {
   fill,
   find,
   holds,
+  isSecret,
   isShown,
   NotAControl,
   obstacle,
@@ -63,7 +64,12 @@ export interface Call {
   atConfirm: 'wait' | 'return';
   /** How the caller names the journey: an adapter's tool name. */
   name?: string | undefined;
+  /** The call comes from a link: see `LinkCall`. */
+  link?: LinkCall | undefined;
 }
+
+/** How long a link waits for the user at a field nobody has started on, where the step says nothing. */
+const LINK_WAIT = 120_000;
 
 const pathMessages: Partial<Record<RunPath, string>> = {
   declined: 'The person declined on the page. Do not try again unless they ask.',
@@ -101,6 +107,8 @@ export async function performCall(call: Call, input: unknown): Promise<CallResul
     if (error instanceof Cancelled) return notRun('cancelled', 'The call was stopped.');
     throw error;
   } finally {
+    // The link is done with the page, so nothing of it is kept for a later one.
+    if (call.link) call.context.rest(undefined);
     end();
     pacer.stop();
   }
@@ -115,7 +123,7 @@ class Performance {
 
   async perform(input: unknown): Promise<CallResult> {
     const { call, pacer } = this;
-    const { machine, memory, schema, limits } = call;
+    const { machine, memory, schema, limits, link, context } = call;
 
     const resumed = pacer.active();
     if (!resumed || memory.run !== pacer.run) memory.values = {};
@@ -124,7 +132,9 @@ class Performance {
     // States are in the order of the journey's steps. A run at its goal is past every step.
     const order = Object.keys(machine.states);
     const at = order.indexOf(resumed?.value ?? machine.initial);
-    const checked = checkArgs(input, schema, (step) => order.indexOf(step) < at);
+    const isPast = (step: string) => order.indexOf(step) < at;
+    const sorted = link && sortArgs(input as Record<string, unknown>, schema, isPast);
+    const checked = sorted ?? checkArgs(input, schema, isPast);
     if ('error' in checked) return { status: 'not_run', error: checked.error };
     const { args } = checked;
     this.join();
@@ -134,11 +144,28 @@ class Performance {
       : await this.#waitForStart();
     if (stopped) return stopped;
 
+    /** Leaves a field that takes a secret to the user. `true` if this one is. */
+    const spare = (step: string) => {
+      const field = find(markOf(machine.states[step] as StepState));
+      if (field === undefined || !isSecret(field)) return false;
+      delete args[step];
+      return true;
+    };
+    /** Keeps, for a later page, the values this call has yet to fill. */
+    const keep = () =>
+      context.rest(Object.fromEntries(Object.entries(args).filter(([step]) => !acted.has(step))));
+    if (link && sorted) {
+      const { left } = sorted;
+      left.sensitive.push(...Object.keys(args).filter(spare));
+      link.left(left);
+    }
+
     /** The run that had already ended when the call came. */
     const before = resumed ? undefined : pacer.run;
     /** The steps this call acted on, and `pacer.moves` just before the latest. */
     const acted = new Set<string>();
     let actedAt = Infinity;
+    if (link) keep();
 
     for (;;) {
       const run = pacer.run === before ? undefined : pacer.run;
@@ -171,6 +198,12 @@ class Performance {
       const { moves } = pacer;
       if (state.type === 'step' && isAction(kind) && !acted.has(step)) {
         const value = args[step];
+        if (kind !== 'click' && value === undefined && link) {
+          // The user fills this one. The run moves on once they have, and ends if nobody does.
+          const moved = await pacer.until(state.maxGap ?? LINK_WAIT, moves);
+          if (moved || pacer.active()) continue;
+          return this.#failed('timeout', errorMessages.timeout, step);
+        }
         if (kind !== 'click' && value === undefined) {
           return this.#result({
             status: 'rejected',
@@ -186,10 +219,17 @@ class Performance {
         // The run moved while the page was getting ready: a person may be helping. Look again.
         if (pacer.moves !== moves) continue;
         if (blocked) return this.#failed(blocked.kind, blocked.message, step);
+        // A field that came late, or on a later page, can turn out to take a secret.
+        if (link && kind !== 'click' && spare(step)) {
+          link.left({ missing: [], invalid: [], sensitive: [step], unknown: 0 });
+          keep();
+          continue;
+        }
         acted.add(step);
         actedAt = moves;
         const refused = this.#act(step, value);
         if (refused) return refused;
+        if (link) keep();
         // The observer needs a moment to start a run. Without one, nothing follows this call.
         const followed = snapshot ?? (await pacer.until(limits.start, moves));
         if (!followed) return this.#failed('unexpected', errorMessages.unexpected, step);
@@ -215,9 +255,10 @@ class Performance {
     for (let step = from; ;) {
       const state = machine.states[step]!;
       if (state.type !== 'step') return step;
+      // A link stops at every confirmation, whatever settings say of it.
       const isSkipped =
         state.kind === 'confirm'
-          ? !context.confirmRequired(step).value
+          ? !this.call.link && !context.confirmRequired(step).value
           : state.kind !== 'read' && state.optional === true && args[step] === undefined;
       if (!isSkipped) return step;
       step = state.on?.approve ?? state.on?.done ?? GOAL_STATE;

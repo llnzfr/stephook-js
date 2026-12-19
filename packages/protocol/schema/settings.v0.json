@@ -31,6 +31,14 @@
       "type": "boolean",
       "description": "Stops every journey on the site."
     },
+    "links": {
+      "type": "string",
+      "enum": [
+        "fragment",
+        "hash-route"
+      ],
+      "description": "How links to journeys are written: fragment (the default) or hash-route, for a site that routes with #."
+    },
     "journeys": {
       "type": "object",
       "propertyNames": {
@@ -50,7 +58,8 @@
             "items": {
               "type": "string",
               "enum": [
-                "webmcp"
+                "webmcp",
+                "url"
               ]
             },
             "uniqueItems": true,

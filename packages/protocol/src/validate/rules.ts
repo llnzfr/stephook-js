@@ -1,5 +1,6 @@
 /** What JSON Schema cannot say about a journey. */
-import type { StepData } from '../journey';
+import { intentWrites, type Intent } from '../intent';
+import { reservedLinkNames, type BranchStep, type JsonSchema, type StepData } from '../journey';
 import { reservedStateNames } from '../machine';
 import { stepId } from '../walk';
 import { NAME } from './schema';
@@ -60,6 +61,55 @@ export function checkRules(steps: LocatedStep[]): ValidationError[] {
     errors.push({
       path: '$.steps',
       message: `A journey needs at least one step that acts on the page: ${ACTION_STEPS.join(', ')}.`,
+    });
+  }
+  return errors;
+}
+
+/** Whether every way through these steps comes to a `confirm`. */
+function alwaysConfirms(steps: readonly StepData[]): boolean {
+  return steps.some(
+    (step) =>
+      step.confirm !== undefined ||
+      (step.branch !== undefined &&
+        (step as BranchStep<JsonSchema>).branch.every((each) => alwaysConfirms(each.steps))),
+  );
+}
+
+/** What a journey offered by link has to have. `steps` are the journey's own, already checked. */
+export function checkLinkRules(
+  journey: { intent?: unknown; start?: unknown; steps: readonly StepData[] },
+  steps: LocatedStep[],
+): ValidationError[] {
+  const errors: ValidationError[] = [];
+  if (journey.start === undefined) {
+    errors.push({
+      path: '$.start',
+      message:
+        'The journey is exposed to url, so it needs `start`: the path of the page it starts on, such as `/book`.',
+    });
+  }
+  for (const { step, path } of steps) {
+    const id = stepId(step);
+    const isArgument = step.fill !== undefined || step.choose !== undefined;
+    if (isArgument && (reservedLinkNames as readonly string[]).includes(id)) {
+      errors.push({
+        path,
+        message: `A link uses "sh.${id}" for itself, so a journey exposed to url can't have an argument named "${id}". Give the step another \`id\`.`,
+      });
+    }
+  }
+  let writes = false;
+  try {
+    writes = intentWrites(journey.intent as Intent);
+  } catch {
+    // Not an intent: reported already.
+  }
+  if (writes && !alwaysConfirms(journey.steps)) {
+    errors.push({
+      path: '$.steps',
+      message:
+        "The journey changes something and is exposed to url, but there is a way through it with no `confirm`. A link never submits: add a `confirm` on the site's own button to every path, so the user reviews the page and presses it.",
     });
   }
   return errors;

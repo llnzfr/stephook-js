@@ -21,9 +21,12 @@ One entry per journey, under `stephook.run.<journey id>`:
 - The channel that drives the run, and the version of the settings it started on.
 - Which steps a call performed, by step id.
 - A click that may be what led to the next page.
+- For a run a [link](/sdk/links/) started: the link's values that a later page still has to fill.
+  They are removed once the link is done, at the first `confirm`. A value for a password, payment
+  or one-time-code field is never kept.
 
-It holds no value anyone typed and none of your site's messages. It is never sent anywhere. It is
-removed when the run ends, however it ends. `sessionStorage` belongs to one tab, so a second tab has
+It holds no value anyone typed on the page and none of your site's messages. It is never sent
+anywhere. It is removed when the run ends, however it ends. `sessionStorage` belongs to one tab, so a second tab has
 runs of its own.
 
 ## Leaving a page ends nothing

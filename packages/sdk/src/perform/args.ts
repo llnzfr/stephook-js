@@ -61,3 +61,39 @@ export function checkArgs(
   }
   return { args };
 }
+
+/** What a link's values could not be used for. Names only: never a value. */
+export interface LinkLeft {
+  /** Required arguments the link did not give. */
+  missing: string[];
+  /** Arguments whose value the journey does not take. */
+  invalid: string[];
+  /** Arguments for a password, payment or one-time-code field, which a link never fills. */
+  sensitive: string[];
+  /** How many names the journey has no argument for. */
+  unknown: number;
+}
+
+/**
+ * A link's arguments: every value that is right is used, and the rest is left for the user. Unlike
+ * `checkArgs`, nothing here stops the call.
+ */
+export function sortArgs(
+  input: Record<string, unknown>,
+  schema: ArgsSchema,
+  isPast: (step: string) => boolean,
+): { args: Args; left: LinkLeft } {
+  const args: Args = {};
+  const left: LinkLeft = { missing: [], invalid: [], sensitive: [], unknown: 0 };
+  for (const [name, value] of Object.entries(input)) {
+    const property = Object.hasOwn(schema.properties, name) ? schema.properties[name]! : undefined;
+    if (property === undefined) left.unknown++;
+    // A schema can say so itself. The page says so too, once the field is there.
+    else if (property.format === 'password' || property.writeOnly === true)
+      left.sensitive.push(name);
+    else if (problem(value, property) !== undefined) left.invalid.push(name);
+    else args[name] = value;
+  }
+  left.missing = schema.required.filter((name) => !Object.hasOwn(input, name) && !isPast(name));
+  return { args, left };
+}

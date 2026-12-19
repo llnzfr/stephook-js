@@ -13,9 +13,19 @@ export interface Settings {
   publishedAt: string;
   /** Stops every journey on the site. */
   paused?: boolean;
+  /**
+   * How the site's links to journeys are written. `fragment` (the default) is
+   * `/book#sh.journey=…`. `hash-route`, for a site that routes with `#`, is
+   * `/#/book?sh.journey=…`. A page reads both: this only decides which one guidance for agents shows.
+   */
+  links?: LinkShape;
   /** By journey id. A journey that isn't listed runs on its defaults in code. */
   journeys: Record<string, JourneySettings>;
 }
+
+export const linkShapes = ['fragment', 'hash-route'] as const;
+
+export type LinkShape = (typeof linkShapes)[number];
 
 export interface JourneySettings {
   /** `false` stops the journey. */

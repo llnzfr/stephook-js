@@ -1,0 +1,468 @@
+/**
+ * Links, in a real browser: a page opened with a journey's values after the `#` is filled in, as
+ * far as the first confirmation and never past it.
+ */
+import type { Browser, Page } from 'playwright';
+import { build } from 'rolldown';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StephookEvent } from '../src/events';
+import { browserType } from './engine.browser';
+
+const ORIGIN = 'https://shop.example';
+const SAVED = 'stephook.run.book-table';
+
+const journey = (changes: Record<string, unknown> = {}) => ({
+  id: 'book-table',
+  intent: 'create.reservation',
+  tool: { name: 'book_table', description: 'Book a table.' },
+  expose: ['url'],
+  start: '/book',
+  goal: { start: { marker: 'form' }, done: { marker: 'booked' } },
+  steps: [
+    { fill: 'date', schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } },
+    { choose: 'guests', schema: { type: 'string', enum: ['2', '4'] } },
+    { fill: 'email', schema: { type: 'string', minLength: 3 } },
+    { click: 'review' },
+    { confirm: 'book' },
+  ],
+  ...changes,
+});
+
+/** The booking form. `review` shows the site's own confirmation, which only the user answers. */
+const form = (fields: string) => `
+  <a id="top"></a>
+  <form data-stephook-key="form" novalidate>
+    ${fields}
+    <button data-stephook-key="review">Review</button>
+  </form>
+  <script>
+    document.querySelector('form').onsubmit = (event) => {
+      event.preventDefault();
+      event.target.outerHTML =
+        '<div data-stephook-key="book"><button data-stephook-key="book-approve">Book it</button>' +
+        '<button data-stephook-key="book-decline">Not now</button></div>';
+      document.querySelector('[data-stephook-key=book-approve]').onclick = (click) => {
+        click.target.parentElement.outerHTML = '<p data-stephook-key="booked">Booked</p>';
+      };
+    };
+  </script>`;
+
+const fields = `
+  <label>Date <input data-stephook-key="date"></label>
+  <label>Guests <select data-stephook-key="guests">
+    <option value=""><option value="2">Two<option value="4">Four</select></label>
+  <label>Email <input data-stephook-key="email"></label>`;
+
+const pages: Record<string, string> = {
+  '/book': form(fields),
+  '/': form(fields),
+  '/other': '<h1>Other</h1>',
+  '/secrets': form(`
+    <label>Date <input data-stephook-key="date"></label>
+    <label>Password <input type="password" data-stephook-key="password"></label>
+    <label>Card <span data-stephook-key="card"><input autocomplete="cc-number"></span></label>
+    <label>Code <input autocomplete="one-time-code" data-stephook-key="code"></label>`),
+  '/first': `
+    <form data-stephook-key="form" action="/second">
+      <label>Date <input name="date" data-stephook-key="date"></label>
+      <button data-stephook-key="next">Next</button>
+    </form>`,
+  '/second': form(`
+    <label>Email <input data-stephook-key="email"></label>
+    <label>Member code <input data-stephook-key="member"></label>`),
+  '/search': `
+    <form data-stephook-key="form" onsubmit="event.preventDefault();
+      this.outerHTML = '<p data-stephook-key=results>3 tables</p>'">
+      <label>Date <input data-stephook-key="date"></label>
+      <button data-stephook-key="search">Search</button>
+    </form>`,
+};
+
+type Recorded = StephookEvent & Record<string, unknown>;
+
+let browser: Browser;
+let script: string;
+
+beforeAll(async () => {
+  const { output } = await build({
+    input: 'page',
+    plugins: [
+      {
+        name: 'page',
+        resolveId: (id) => (id === 'page' ? id : null),
+        load: (id) =>
+          id === 'page'
+            ? `import { stephook } from ${JSON.stringify(new URL('../src/browser.ts', import.meta.url).pathname)};
+               window.stephook = stephook;
+               // Events are kept across pages, as a site's own analytics would keep them.
+               stephook.on('event', (event) => {
+                 const all = JSON.parse(sessionStorage.getItem('events') ?? '[]');
+                 all.push({ ...event, ...(event.error && { error: String(event.error) }) });
+                 sessionStorage.setItem('events', JSON.stringify(all));
+               });
+               stephook.init({ journeys: [window.journey], ...window.options });`
+            : null,
+      },
+    ],
+    write: false,
+    output: { format: 'iife', codeSplitting: false },
+  });
+  script = output[0].code;
+  browser = await browserType.launch();
+  await (await browser.newPage()).close();
+}, 60_000);
+afterAll(() => browser?.close());
+
+interface Visit {
+  journey?: Record<string, unknown>;
+  /** A settings file the site hosts itself: the journey's part of it. */
+  settings?: Record<string, unknown>;
+  clock?: boolean;
+}
+
+/** A tab on the site. Every page of it starts the SDK, as a site's own bundle would. */
+async function visit({ journey: given = journey(), settings, clock = false }: Visit = {}) {
+  const page: Page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  if (clock) await page.clock.install();
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(`${request.url()} ${request.postData() ?? ''}`));
+  const current = { settings };
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/settings.json') {
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          site: 'shop',
+          environment: 'production',
+          version: 1,
+          publishedAt: '2027-01-01T00:00:00Z',
+          journeys: { 'book-table': current.settings },
+        }),
+      });
+    }
+    const options = current.settings ? { settingsUrl: '/settings.json' } : {};
+    return route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><body>${pages[pathname] ?? '<h1>Not found</h1>'}
+        <script>history.replaceState({ router: 'kept' }, '');
+          window.journey = ${JSON.stringify(given)};
+          window.options = ${JSON.stringify(options)};</script>
+        <script>${script}</script></body>`,
+    });
+  });
+  const events = (type?: string) =>
+    page.evaluate(
+      (wanted) =>
+        (JSON.parse(sessionStorage.getItem('events') ?? '[]') as Recorded[]).filter(
+          (event) => wanted === undefined || event.type === wanted,
+        ),
+      type,
+    );
+  const heard = async (type: string) => {
+    await expect.poll(() => events(type), { timeout: 8000 }).not.toHaveLength(0);
+    return (await events(type)).map(({ at: _, ...event }) => event);
+  };
+  const value = (marker: string) =>
+    page.evaluate((key) => {
+      const marked = document.querySelector(`[data-stephook-key=${key}]`)!;
+      const field = marked.matches('input, select') ? marked : marked.querySelector('input')!;
+      return (field as HTMLInputElement).value;
+    }, marker);
+  const saved = () => page.evaluate((key) => sessionStorage.getItem(key), SAVED);
+  return { page, requests, current, events, heard, value, saved };
+}
+
+const LINK = 'sh.journey=book-table&sh.date=2027-03-01&sh.guests=4&sh.email=ana%40mail.example';
+
+describe('a link', { timeout: 30_000 }, () => {
+  it('fills the form, stops at the confirmation, and the run completes only once the user presses the button', async () => {
+    const { page, events, heard, requests } = await visit();
+    await page.goto(`${ORIGIN}/book#${LINK}&sh.via=Example%20Agent`);
+    await page.getByText('Book it').waitFor();
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
+    expect(await heard('link_opened')).toEqual([
+      {
+        type: 'link_opened',
+        journeyId: 'book-table',
+        missing: [],
+        invalid: [],
+        sensitive: [],
+        unknown: 0,
+        declaredAgent: 'Example Agent',
+      },
+    ]);
+    expect(await heard('run_started')).toMatchObject([{ channel: 'url' }]);
+
+    // The link has not touched the button, and nothing presses it but the user.
+    await page.waitForTimeout(500);
+    expect(await events('run_ended')).toEqual([]);
+    expect(await page.locator('[data-stephook-key=booked]').count()).toBe(0);
+
+    await page.getByText('Book it').click();
+    expect(await heard('run_ended')).toMatchObject([
+      { channel: 'url', path: 'completed', goal: 'met' },
+    ]);
+    const steps = (await events('step')).map(({ step, status, actor }) => [step, status, actor]);
+    expect(steps).toEqual([
+      ['date', 'done', 'url'],
+      ['guests', 'done', 'url'],
+      ['email', 'done', 'url'],
+      ['review', 'done', 'url'],
+      ['book', 'approved', 'page'],
+    ]);
+
+    // The values were in no request, and no event holds one, or the link.
+    for (const secret of ['2027-03-01', 'ana%40mail.example', 'ana@mail.example', 'sh.journey']) {
+      expect(requests.filter((request) => request.includes(secret))).toEqual([]);
+      expect(JSON.stringify(await events())).not.toContain(secret);
+    }
+  });
+
+  it('takes its names out of the address bar once read, and a reload does not run it again', async () => {
+    const { page, events, heard, value } = await visit();
+    await page.goto(`${ORIGIN}/book#${LINK}`);
+    await page.getByText('Book it').waitFor();
+    expect(await page.evaluate(() => location.href)).toBe(`${ORIGIN}/book`);
+    expect(await page.evaluate(() => history.state as unknown)).toEqual({ router: 'kept' });
+
+    await page.reload();
+    await page.waitForTimeout(700);
+    expect(await value('date')).toBe('');
+    expect(await heard('link_opened')).toHaveLength(1);
+    expect(await events('link_performed')).toHaveLength(1);
+  });
+
+  it('never gets past a confirmation, also when settings say it is not required', async () => {
+    const { page, events, heard } = await visit({
+      settings: { confirm: { book: { required: false } } },
+    });
+    // The page before saves the settings, so the page with the link starts on them.
+    await page.goto(`${ORIGIN}/other`);
+    await expect
+      .poll(() => page.evaluate(() => Object.keys(localStorage).length), { timeout: 5000 })
+      .toBeGreaterThan(0);
+    await page.goto(`${ORIGIN}/book#${LINK}`);
+    await page.getByText('Book it').waitFor();
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
+    await page.waitForTimeout(500);
+    expect(await page.locator('[data-stephook-key=booked]').count()).toBe(0);
+    expect(await events('run_ended')).toEqual([]);
+  });
+
+  it('reads both shapes, and leaves the anchor or the route of the site as it was', async () => {
+    const anchor = await visit();
+    await anchor.page.goto(`${ORIGIN}/book#top&${LINK}`);
+    await anchor.page.getByText('Book it').waitFor();
+    expect(await anchor.page.evaluate(() => location.hash)).toBe('#top');
+
+    // A site that routes with `#`: the page is the route inside the hash.
+    const route = await visit();
+    await route.page.goto(`${ORIGIN}/#/book?tab=2&${LINK}`);
+    await route.page.getByText('Book it').waitFor();
+    expect(await route.page.evaluate(() => location.href)).toBe(`${ORIGIN}/#/book?tab=2`);
+    expect(await route.heard('run_started')).toMatchObject([{ channel: 'url' }]);
+  });
+
+  it('runs when the address bar gets a link later', async () => {
+    const { page, heard } = await visit();
+    await page.goto(`${ORIGIN}/book`);
+    await page.evaluate((link) => (location.hash = link), LINK);
+    await page.getByText('Book it').waitFor();
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
+    expect(await page.evaluate(() => location.hash)).toBe('');
+  });
+
+  it('fills what is right and leaves the rest to the user, then goes on', async () => {
+    const { page, events, heard, value } = await visit();
+    await page.goto(
+      `${ORIGIN}/book#sh.journey=book-table&sh.date=2027-03-01&sh.guests=zz9&sh.colour=crimson`,
+    );
+    expect(await heard('link_opened')).toMatchObject([
+      { missing: ['email'], invalid: ['guests'], sensitive: [], unknown: 1 },
+    ]);
+    await expect.poll(() => value('date')).toBe('2027-03-01');
+    expect(await value('guests')).toBe('');
+    await page.waitForTimeout(300);
+    expect(await page.getByText('Book it').count()).toBe(0);
+
+    // The user does the two the link could not. The link then does the next step.
+    await page.getByLabel('Guests').selectOption('2');
+    await page.getByLabel('Email').fill('ana@mail.example');
+    await page.getByLabel('Email').blur();
+    await page.getByText('Book it').waitFor();
+    const steps = async () => (await events('step')).map(({ step, actor }) => [step, actor]);
+    await expect.poll(steps).toEqual([
+      ['date', 'url'],
+      ['guests', 'page'],
+      ['email', 'page'],
+      ['review', 'url'],
+    ]);
+    const all = JSON.stringify(await events());
+    for (const text of ['2027-03-01', 'zz9', 'crimson', 'colour', 'ana@']) {
+      expect(all).not.toContain(text);
+    }
+  });
+
+  it('never fills a field for a password, a card or a one-time code', async () => {
+    const secret = { type: 'string' };
+    const { page, heard, value } = await visit({
+      journey: journey({
+        start: '/secrets',
+        steps: [
+          { fill: 'date', schema: { type: 'string' } },
+          { fill: 'password', schema: secret },
+          { fill: 'card', schema: secret },
+          { fill: 'code', schema: secret },
+          { click: 'review' },
+          { confirm: 'book' },
+        ],
+      }),
+    });
+    await page.goto(
+      `${ORIGIN}/secrets#sh.journey=book-table&sh.date=2027-03-01&sh.password=hunter2&sh.card=card-number-x&sh.code=one-time-x`,
+    );
+    expect(await heard('link_opened')).toMatchObject([
+      { missing: [], invalid: [], sensitive: ['password', 'card', 'code'], unknown: 0 },
+    ]);
+    await expect.poll(() => value('date')).toBe('2027-03-01');
+    await page.waitForTimeout(300);
+    expect([await value('password'), await value('card'), await value('code')]).toEqual([
+      '',
+      '',
+      '',
+    ]);
+    // Nothing of them is kept for a later page either.
+    for (const text of ['hunter2', 'card-number-x', 'one-time-x']) {
+      expect(
+        await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage })),
+      ).not.toContain(text);
+    }
+  });
+
+  it('runs a journey that changes nothing to its end', async () => {
+    const { page, heard } = await visit({
+      journey: journey({
+        intent: 'search.reservation',
+        start: '/search',
+        goal: { start: { marker: 'form' }, done: { marker: 'results' } },
+        steps: [{ fill: 'date', schema: { type: 'string' } }, { click: 'search' }],
+      }),
+    });
+    await page.goto(`${ORIGIN}/search#sh.journey=book-table&sh.date=2027-03-01`);
+    expect(await heard('run_ended')).toMatchObject([{ path: 'completed', goal: 'met' }]);
+    expect(await heard('link_performed')).toMatchObject([{ status: 'completed', goal: 'met' }]);
+  });
+
+  it('fills the pages that follow, and keeps nothing once it is done', async () => {
+    const { page, heard, value, saved } = await visit({
+      journey: journey({
+        start: '/first',
+        steps: [
+          { fill: 'date', schema: { type: 'string' } },
+          { click: 'next' },
+          { id: 'details', waitFor: { url: '/second' } },
+          { fill: 'email', schema: { type: 'string' } },
+          { fill: 'member', schema: { type: 'string', format: 'password' } },
+          { click: 'review' },
+          { confirm: 'book' },
+        ],
+      }),
+    });
+    let kept = '';
+    page.on('framenavigated', () => void saved().then((text) => (kept ||= text ?? '')));
+    await page.goto(
+      `${ORIGIN}/first#sh.journey=book-table&sh.date=2027-03-01&sh.email=ana%40mail.example&sh.member=s3cret`,
+    );
+    await page.waitForURL(`${ORIGIN}/second?*`);
+    await expect.poll(() => value('email'), { timeout: 8000 }).toBe('ana@mail.example');
+    // The value for the later page crossed in the tab's storage. The secret one never did.
+    const crossed = (await saved()) ?? kept;
+    expect(crossed).not.toContain('s3cret');
+    expect(await value('member')).toBe('');
+    expect(await heard('link_opened')).toMatchObject([{ sensitive: ['member'] }]);
+
+    // The user types the one the link left, and the link goes on to the confirmation.
+    await page.getByLabel('Member code').fill('s3cret');
+    await page.getByLabel('Member code').blur();
+    await page.getByText('Book it').waitFor();
+    await expect.poll(async () => (await saved()) ?? '').not.toContain('ana@mail.example');
+    await page.getByText('Book it').click();
+    expect(await heard('run_ended')).toMatchObject([{ channel: 'url', path: 'completed' }]);
+    expect(await saved()).toBeNull();
+  });
+});
+
+describe('a link is left alone', { timeout: 30_000 }, () => {
+  it('when no journey has its id', async () => {
+    const { page, heard, events } = await visit({ clock: true });
+    await page.goto(`${ORIGIN}/book#sh.journey=book-room&sh.date=2027-03-01`);
+    await page.clock.fastForward(11_000);
+    expect(await heard('link_ignored')).toEqual([
+      { type: 'link_ignored', reason: 'unknown_journey' },
+    ]);
+    expect(await events('run_started')).toEqual([]);
+    // Its names are gone from the address bar all the same.
+    expect(await page.evaluate(() => location.hash)).toBe('');
+  });
+
+  it('when the journey starts on another page', async () => {
+    const { page, heard, events } = await visit();
+    await page.goto(`${ORIGIN}/other#${LINK}`);
+    expect(await heard('link_ignored')).toEqual([
+      { type: 'link_ignored', journeyId: 'book-table', reason: 'wrong_page' },
+    ]);
+    expect(await events('link_opened')).toEqual([]);
+  });
+
+  it('when the journey is turned off, or no longer offered by link', async () => {
+    for (const [settings, reason] of [
+      [{ enabled: false }, 'turned_off'],
+      [{ expose: [] }, 'not_exposed'],
+    ] as const) {
+      const { page, heard, value } = await visit({ settings });
+      await page.goto(`${ORIGIN}/other`);
+      await expect
+        .poll(() => page.evaluate(() => Object.keys(localStorage).length), { timeout: 5000 })
+        .toBeGreaterThan(0);
+      await page.goto(`${ORIGIN}/book#${LINK}`);
+      expect(await heard('link_ignored')).toEqual([
+        { type: 'link_ignored', journeyId: 'book-table', reason },
+      ]);
+      expect(await value('date')).toBe('');
+      await page.close();
+    }
+  });
+
+  it('when a journey that changes something has no confirmation', async () => {
+    const { page, heard, value } = await visit({
+      journey: journey({
+        steps: [{ fill: 'date', schema: { type: 'string' } }, { click: 'review' }],
+      }),
+    });
+    await page.goto(`${ORIGIN}/book#${LINK}`);
+    expect(await heard('link_ignored')).toMatchObject([{ reason: 'no_confirm' }]);
+    expect(await value('date')).toBe('');
+  });
+
+  it("when the page is in another site's frame", async () => {
+    const { page } = await visit();
+    await page.route('https://other.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><iframe src="${ORIGIN}/book#${LINK}" width="700" height="500"></iframe>`,
+      }),
+    );
+    await page.goto('https://other.example/');
+    const frame = page.frames().find((each) => each.url().startsWith(ORIGIN))!;
+    await frame.waitForSelector('[data-stephook-key=date]');
+    await expect
+      .poll(() => frame.evaluate(() => sessionStorage.getItem('events') ?? ''), { timeout: 5000 })
+      .toContain('framed');
+    expect(
+      await frame.evaluate(
+        () => (document.querySelector('[data-stephook-key=date]') as HTMLInputElement).value,
+      ),
+    ).toBe('');
+  });
+});

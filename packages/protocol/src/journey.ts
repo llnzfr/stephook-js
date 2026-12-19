@@ -82,8 +82,13 @@ export type SchemaInput = JsonSchema | StandardSchema;
 /**
  * The ways a journey can be offered as a tool. The observer always runs; an adapter is an optional
  * way in, and acts only through the page's own UI.
+ *
+ * - `url`: a link. The page opens with the journey's values after the `#`, such as
+ *   `/book#sh.journey=book-table&sh.date=2027-03-01`, and the SDK fills them in. A link never gets
+ *   past a `confirm`: the user reviews the page and presses the site's own button.
+ * - `webmcp`: a WebMCP tool, where the browser or a polyfill has WebMCP.
  */
-export const adapters = ['webmcp'] as const;
+export const adapters = ['webmcp', 'url'] as const;
 
 export type Adapter = (typeof adapters)[number];
 
@@ -251,6 +256,12 @@ export interface JourneyOf<S> {
    * only. Settings can change it.
    */
   expose?: readonly Adapter[];
+  /**
+   * The path of the page the journey starts on, such as `/book`. A `*` stands for one segment.
+   * Needed when `expose` lists `url`: a link runs only on this page. On a site
+   * that routes with `#`, it is the route inside the hash.
+   */
+  start?: string;
   goal: Goal;
   steps: readonly StepOf<S>[];
 }
@@ -260,6 +271,12 @@ export type Journey = JourneyOf<SchemaInput>;
 
 /** A journey as it is stored: plain JSON. */
 export type JourneyData = JourneyOf<JsonSchema>;
+
+/**
+ * The names a link uses for itself after `sh.`, so a journey offered by link can have no argument
+ * with one of them.
+ */
+export const reservedLinkNames = ['journey', 'via'] as const;
 
 /** Returns the journey unchanged, typed so an editor completes it. */
 export function defineJourney(journey: Journey): Journey {

@@ -358,4 +358,92 @@ describe('validateJourney', () => {
       },
     });
   });
+
+  describe('a journey offered by link', () => {
+    const tool = { name: 'book_table', description: 'Book a table.' };
+    const linked = (over: object = {}) => ({
+      id: 'book-table',
+      intent: 'create.reservation',
+      tool,
+      expose: ['url'],
+      start: '/book',
+      goal: { start: { marker: 'form' }, done: { marker: 'booked' } },
+      steps: [
+        { fill: 'date', schema: { type: 'string' } },
+        { click: 'review' },
+        { confirm: 'book' },
+      ],
+      ...over,
+    });
+
+    it('is valid with a page to start on and a confirmation', () => {
+      expect(errorsOf(linked())).toEqual([]);
+      expect(errorsOf(linked({ start: '/shops/*/book' }))).toEqual([]);
+    });
+
+    it('needs the page it starts on', () => {
+      expect(errorsOf(linked({ start: undefined }))).toEqual([
+        { path: '$.start', message: expect.stringMatching(/exposed to url, so it needs `start`/) },
+      ]);
+      // Only a link needs it.
+      expect(errorsOf(linked({ start: undefined, expose: ['webmcp'] }))).toEqual([]);
+    });
+
+    it.each(['book', '/book?table=2', '/book#top', 'https://shop.example/book'])(
+      'rejects %s as the page it starts on',
+      (start) => {
+        expect(errorsOf(linked({ start }))).toMatchObject([{ path: '$.start' }]);
+      },
+    );
+
+    it('cannot change something without a confirmation on every way through', () => {
+      const none = [{ fill: 'date', schema: { type: 'string' } }, { click: 'review' }];
+      expect(errorsOf(linked({ steps: none }))).toEqual([
+        { path: '$.steps', message: expect.stringMatching(/A link never submits/) },
+      ]);
+      const oneWay = [
+        { fill: 'date', schema: { type: 'string' } },
+        {
+          branch: [
+            { when: { marker: 'member' }, steps: [{ confirm: 'book' }] },
+            { when: { marker: 'guest' }, steps: [{ click: 'review' }] },
+          ],
+        },
+      ];
+      expect(errorsOf(linked({ steps: oneWay }))).toMatchObject([{ path: '$.steps' }]);
+      const everyWay = [
+        { fill: 'date', schema: { type: 'string' } },
+        {
+          branch: [
+            { when: { marker: 'member' }, steps: [{ confirm: 'book' }] },
+            {
+              when: { marker: 'guest' },
+              steps: [{ click: 'review' }, { id: 'pay', confirm: 'pay' }],
+            },
+          ],
+        },
+      ];
+      expect(errorsOf(linked({ steps: everyWay }))).toEqual([]);
+      // The same journey over WebMCP stops at confirmations by itself, so it is not held to this.
+      expect(errorsOf(linked({ steps: none, expose: ['webmcp'], start: undefined }))).toEqual([]);
+    });
+
+    it('may run to its end when it changes nothing', () => {
+      const steps = [{ fill: 'date', schema: { type: 'string' } }, { click: 'review' }];
+      expect(errorsOf(linked({ intent: 'search.reservation', steps }))).toEqual([]);
+      expect(errorsOf(linked({ intent: 'check.reservation', steps }))).toEqual([]);
+    });
+
+    it.each(['journey', 'via'])('has no argument named %s', (name) => {
+      const steps = [{ id: name, fill: 'date', schema: { type: 'string' } }, { confirm: 'book' }];
+      expect(errorsOf(linked({ steps }))).toEqual([
+        { path: '$.steps[0]', message: expect.stringContaining(`"sh.${name}"`) },
+      ]);
+      // A step that takes no value can have the name, and so can any step without a link.
+      expect(
+        errorsOf(linked({ steps: [{ id: name, click: 'review' }, { confirm: 'book' }] })),
+      ).toEqual([]);
+      expect(errorsOf(linked({ steps, expose: [], start: undefined }))).toEqual([]);
+    });
+  });
 });

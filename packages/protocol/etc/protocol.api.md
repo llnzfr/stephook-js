@@ -8,7 +8,7 @@
 export type Adapter = (typeof adapters)[number];
 
 // @public
-export const adapters: readonly ["webmcp"];
+export const adapters: readonly ["webmcp", "url"];
 
 // @public
 export type ArgsSchema = ObjectSchema;
@@ -87,7 +87,7 @@ export function defineJourney(journey: Journey): Journey;
 export type Driver = Adapter;
 
 // @public @deprecated (undocumented)
-export const drivers: readonly ["webmcp"];
+export const drivers: readonly ["webmcp", "url"];
 
 // @public
 export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen' | 'activity'>;
@@ -144,7 +144,7 @@ export const INTENT_TAXONOMY_VERSION = 1;
 // @public
 export function intentLabel(intent: Intent): string;
 
-// @public
+// @public (undocumented)
 export function intentLevels(intent: Intent): string[];
 
 // @public (undocumented)
@@ -293,6 +293,9 @@ export const intentVerbs: {
     };
 };
 
+// @public
+export function intentWrites(intent: Intent): boolean;
+
 // @public (undocumented)
 export function isJourneyId(value: string): boolean;
 
@@ -327,6 +330,7 @@ export interface JourneyOf<S> {
     goal: Goal;
     id: string;
     intent: Intent;
+    start?: string;
     // (undocumented)
     steps: readonly StepOf<S>[];
     title?: string;
@@ -377,6 +381,12 @@ export interface JsonSchema {
     // (undocumented)
     type?: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'null';
 }
+
+// @public (undocumented)
+export type LinkShape = (typeof linkShapes)[number];
+
+// @public (undocumented)
+export const linkShapes: readonly ["fragment", "hash-route"];
 
 // @public
 export type Locator = Marker | MarkerRef;
@@ -454,6 +464,9 @@ export type ReadStep<S = SchemaInput> = StepBase & Only<'read' | 'schema' | 'opt
 };
 
 // @public
+export const reservedLinkNames: readonly ["journey", "via"];
+
+// @public
 export const reservedStateNames: readonly string[];
 
 // @public (undocumented)
@@ -511,6 +524,7 @@ export interface Settings {
     // (undocumented)
     environment: string;
     journeys: Record<string, JourneySettings>;
+    links?: LinkShape;
     paused?: boolean;
     // (undocumented)
     publishedAt: string;
