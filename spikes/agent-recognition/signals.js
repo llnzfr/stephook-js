@@ -25,8 +25,8 @@
   let lastKey;
   const now = () => performance.now() - started;
   const field = (target) =>
-    target instanceof HTMLElement && target.dataset.agent
-      ? (record.fields[target.dataset.agent] ??= {
+    target instanceof HTMLElement && target.dataset.stephookKey
+      ? (record.fields[target.dataset.stephookKey] ??= {
           kind: target.localName,
           keys: 0,
           pastes: 0,
@@ -90,9 +90,9 @@
     },
     execute: async ({ zip, make }) => {
       record.webmcpCalls += 1;
-      document.querySelector('[data-agent=zip]').value = zip;
-      document.querySelector('[data-agent=make]').value = make;
-      document.querySelector('[data-agent=send]').click();
+      document.querySelector('[data-stephook-key=zip]').value = zip;
+      document.querySelector('[data-stephook-key=make]').value = make;
+      document.querySelector('[data-stephook-key=send]').click();
       return { status: 'succeeded' };
     },
   });
@@ -104,7 +104,7 @@
   document.querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault();
     record.completed = true;
-    document.querySelector('[data-agent=result]').hidden = false;
+    document.querySelector('[data-stephook-key=result]').hidden = false;
     send();
   });
   addEventListener('pagehide', () => record.completed || send());
