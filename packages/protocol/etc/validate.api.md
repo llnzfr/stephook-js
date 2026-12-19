@@ -11451,10 +11451,10 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:465:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11381:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11388:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11399:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:466:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11382:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11389:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11400:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

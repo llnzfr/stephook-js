@@ -2,11 +2,9 @@
  * Compiles a journey to a statechart: plain JSON in StepHook's own machine format, versioned by
  * `MACHINE_FORMAT` and published as `machine.v0.json`. The SDK's interpreter reads only this.
  */
-import { toJourneyData } from './data';
 import type {
   BranchStep,
   ConfirmLevel,
-  Journey,
   JourneyData,
   JsonSchema,
   StepData,
@@ -236,8 +234,7 @@ export interface CompileOptions {
 }
 
 /** Compiles a journey to a machine. Trusts its input: validate the journey first. */
-export function compileJourney(journey: Journey, options: CompileOptions = {}): MachineDefinition {
-  const data = toJourneyData(journey);
+export function compileJourney(data: JourneyData, options: CompileOptions = {}): MachineDefinition {
   const timeouts = { ...defaultTimeouts, ...options.timeouts };
   // Each step takes its place first, so the states come out in document order, then the goal and
   // the paths: easier to read and to diff.

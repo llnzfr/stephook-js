@@ -6,6 +6,7 @@ import {
   runGoals,
   runPaths,
   stepErrorKinds,
+  type JourneyData,
   type JsonSchema,
   type FatalStepErrorKind,
   type MachineDefinition,
@@ -28,8 +29,7 @@ const start = (journey = getQuote, report = vi.fn()) =>
   createMachine(compileJourney(journey), { report });
 
 /** A journey of one step, then whatever `steps` adds. */
-const small = (steps: Parameters<typeof defineJourney>[0]['steps']) =>
-  defineJourney({ ...getQuote, steps });
+const small = (steps: JourneyData['steps']) => defineJourney({ ...getQuote, steps });
 
 describe('a run', () => {
   it('starts at the first step', () => {

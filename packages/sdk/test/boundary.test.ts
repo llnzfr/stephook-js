@@ -12,7 +12,11 @@ const FORBIDDEN_MODULES = [
   { pattern: /node_modules\/ajv\//, what: 'Ajv' },
   { pattern: /protocol\/(src|dist)\/validate/, what: '@stephook/protocol/validate' },
 ];
-const FORBIDDEN_CODE = [{ text: 'toJSONSchema', what: "Zod's JSON Schema converter" }];
+const FORBIDDEN_CODE = [
+  { text: 'toJSONSchema', what: "Zod's JSON Schema converter" },
+  // `toJourneyData` turns a library schema into JSON Schema. Journeys reach a page as JSON Schema.
+  { text: 'cannot be converted to JSON Schema', what: 'the Standard Schema converter' },
+];
 
 type Chunk = Extract<RolldownOutput['output'][number], { type: 'chunk' }>;
 
@@ -94,5 +98,24 @@ describe('what a page loads up front', () => {
     });
     const found = offenders(output);
     expect(found.join('\n')).toMatch(/includes Zod/);
+  });
+
+  it('fails when a page entry imports the Standard Schema converter', async () => {
+    const { output } = await build({
+      input: 'page',
+      plugins: [
+        {
+          name: 'page',
+          resolveId: (id) => (id === 'page' ? id : null),
+          load: (id) =>
+            id === 'page'
+              ? `import { toJourneyData } from '@stephook/protocol'; console.log(toJourneyData);`
+              : null,
+        },
+      ],
+      write: false,
+      output: { format: 'esm' },
+    });
+    expect(offenders(output).join('\n')).toMatch(/includes the Standard Schema converter/);
   });
 });

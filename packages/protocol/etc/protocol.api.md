@@ -100,13 +100,13 @@ export type ClickStep = StepBase & Only<'click'> & {
 export function coerceRead(raw: unknown, schema?: JsonSchema): ReadResult;
 
 // @public
-export function collectArgs(journey: Journey): ArgsSchema;
+export function collectArgs(journey: JourneyData): ArgsSchema;
 
 // @public
-export function collectResults(journey: Journey): ResultsSchema;
+export function collectResults(journey: JourneyData): ResultsSchema;
 
 // @public
-export function compileJourney(journey: Journey, options?: CompileOptions): MachineDefinition;
+export function compileJourney(data: JourneyData, options?: CompileOptions): MachineDefinition;
 
 // @public (undocumented)
 export interface CompileOptions {
@@ -169,6 +169,9 @@ export const defaultMaxGaps: Readonly<Partial<Record<StepKind, number>>>;
 export const defaultTimeouts: Readonly<Timeouts>;
 
 // @public
+export function defineJourney(journey: JourneyData): JourneyData;
+
+// @public (undocumented)
 export function defineJourney(journey: Journey): Journey;
 
 // @public @deprecated (undocumented)

@@ -6,7 +6,7 @@
 
 import { EventMap } from '@stephook/protocol';
 import { EventType } from '@stephook/protocol';
-import { Journey } from '@stephook/protocol';
+import { JourneyData } from '@stephook/protocol';
 import { RunGoal } from '@stephook/protocol';
 import { RunPath } from '@stephook/protocol';
 import { StepErrorKind } from '@stephook/protocol';
@@ -25,7 +25,7 @@ export type EventOf<Type extends EventType> = Type extends Thrower ? EventMap[Ty
 export interface InitOptions {
     bundleUrl?: string;
     debug?: boolean;
-    journeys?: readonly Journey[];
+    journeys?: readonly JourneyData[];
     siteKey?: string;
 }
 
@@ -97,7 +97,7 @@ export interface Stephook {
     on<Type extends EventType>(type: Type, handler: EventHandler<Type>): () => void;
     // (undocumented)
     on(type: 'event', handler: (event: StephookEvent) => void): () => void;
-    register(journey: Journey): () => void;
+    register(journey: JourneyData): () => void;
 }
 
 // @public
