@@ -35,8 +35,12 @@ operates that control, and no argument or option skips the step.
 
 - When the user approves, it goes on with the steps that follow.
 - When the user declines, the run ends `declined`.
-- The WebMCP tool does not wait. It answers `waiting_for_confirmation`, and the agent calls again once
-  the user has answered.
+- The WebMCP tool does not wait. It answers `waiting_for_confirmation` with a message that tells the
+  agent to tell the user. The agent calls the tool again with the same arguments:
+  - while the user has not answered, it gets `waiting_for_confirmation` again;
+  - once the user has approved, the call goes on with the steps that follow;
+  - when the run ended while the agent was away, the first call after it says how that run ended,
+    with the values it read. It does not start the task again.
 
 ## What it answers with
 
