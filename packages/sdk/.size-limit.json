@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Loaded by every page with a journey (index and the observer)",
+    "path": ["dist/index.js", "dist/observer-*.js"],
+    "limit": "20 kB",
+    "gzip": true
+  },
+  {
+    "name": "Loaded only to perform a journey (WebMCP driver)",
+    "path": "dist/webmcp-*.js",
+    "limit": "15 kB",
+    "gzip": true
+  }
+]

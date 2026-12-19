@@ -32,12 +32,21 @@ pnpm format:check
 pnpm typecheck
 pnpm build
 pnpm check:pack
+pnpm check:packages
 pnpm test
 ```
 
 A change to a published package also needs a changeset (`pnpm changeset`) and a docs change in the
 same pull request (a page or sample in `apps/docs`). If no reader would notice the change, ask a
 maintainer for the `no-docs-needed` label.
+
+`pnpm check:packages` runs three gates on the built packages:
+
+- **Package checks** (publint and Are the Types Wrong) catch broken `exports` and type resolution.
+- **Size budget** (size-limit) fails if the SDK grows past its gzipped budget.
+- **API report** (API Extractor) fails if the public API changed. The report is in each package's
+  `etc/` folder. If the change is intended, run `pnpm build && pnpm update:api` and commit the
+  updated report, so the change shows in review. A breaking change needs a major changeset.
 
 ## Conduct and security
 

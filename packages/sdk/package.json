@@ -33,7 +33,11 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:package": "publint --strict && attw --pack . --profile esm-only",
+    "check:api": "api-extractor run && api-extractor run -c api-extractor.sign.json",
+    "update:api": "api-extractor run --local && api-extractor run --local -c api-extractor.sign.json",
+    "check:size": "size-limit"
   },
   "dependencies": {
     "@stephook/protocol": "workspace:*",
