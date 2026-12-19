@@ -31,6 +31,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:pack
+      # Every entry point resolves, with its types, as published.
+      - run: pnpm --filter @stephook/sdk check:package
       # The observer's tests run in a real browser.
       - run: pnpm --filter @stephook/sdk exec playwright install --with-deps --only-shell chromium
       - run: pnpm test

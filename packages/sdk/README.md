@@ -1,10 +1,23 @@
 # @stephook/sdk
 
-The StepHook runtime: it follows journeys on the page, whoever acts. Pre-release: names may change
-before 1.0.
+The StepHook SDK: the browser runtime that follows journeys on the page, whoever acts, and
+helpers for your server. Pre-release: names may change before 1.0.
+
+```sh
+npm i @stephook/sdk
+```
+
+| Import                  | Holds                                                      | Runs in            |
+| ----------------------- | ---------------------------------------------------------- | ------------------ |
+| `@stephook/sdk/browser` | The runtime: observer, statechart, WebMCP driver, settings | The page           |
+| `@stephook/sdk/server`  | Server helpers (the first is still to come)                | Server routes only |
+| `@stephook/sdk`         | Shared types only, no code                                 | Anywhere           |
+
+Each entry point is its own set of files, so a page bundle never holds server code. The server
+entry throws if it is loaded in a page.
 
 ```ts
-import { stephook } from '@stephook/sdk';
+import { stephook } from '@stephook/sdk/browser';
 import getQuote from './journeys/get-quote';
 
 stephook.on('event', (event) => console.log(event.type, event));
@@ -25,6 +38,26 @@ The observer follows each journey, whoever acts. The WebMCP driver offers it to 
 - **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors and warnings.
 
 On a server, `init` does nothing.
+
+## Script tag
+
+Sites without a build step load the same runtime from jsDelivr, which serves the npm package's
+files. Pin a version and keep the SRI hash: StepHook hosts no code. The tag reads its site key from
+`data-site-key`, starts at once, and puts the SDK on `window.stephook`.
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@stephook/sdk@VERSION/dist/browser.global.js"
+  integrity="sha384-HASH"
+  crossorigin="anonymous"
+  data-site-key="sk_live_abc123"
+></script>
+```
+
+`browser.global.js` is one self-contained file, so its hash covers everything it runs. It leaves
+out the WebMCP polyfill and the `debug` checks: a site that offers WebMCP adds the official
+polyfill's own tag (`@w3c/webmcp-polyfill/dist/polyfill.js`) before this one, and `debug` needs the
+npm package.
 
 ## How it fits together
 
