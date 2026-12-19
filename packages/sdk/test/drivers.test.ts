@@ -28,27 +28,27 @@ const journey = defineJourney({
 });
 
 const page = `
-  <form data-agent="form">
-    <input data-agent="zip" maxlength="5">
-    <input data-agent="dob" type="date" aria-errormessage="dob-error">
+  <form data-stephook-key="form">
+    <input data-stephook-key="zip" maxlength="5">
+    <input data-stephook-key="dob" type="date" aria-errormessage="dob-error">
     <p id="dob-error"></p>
-    <select data-agent="cover">
+    <select data-stephook-key="cover">
       <option value="">Choose one</option>
       <option value="std">Standard</option>
       <option value="full">Full cover</option>
     </select>
-    <fieldset data-agent="history-claims">
+    <fieldset data-stephook-key="history-claims">
       <label><input type="radio" name="claims" value="none">None</label>
       <label><input type="radio" name="claims" value="some">Some</label>
     </fieldset>
-    <input data-agent="roadside" type="checkbox">
-    <button data-agent="next">Next</button>
+    <input data-stephook-key="roadside" type="checkbox">
+    <button data-stephook-key="next">Next</button>
   </form>`;
 
 const args = { zip: '94103', dob: '1990-04-12', cover: 'std', 'history-claims': 'none' };
 
 const element = <T extends HTMLElement = HTMLInputElement>(marker: string) =>
-  document.querySelector<T>(`[data-agent="${marker}"]`)!;
+  document.querySelector<T>(`[data-stephook-key="${marker}"]`)!;
 
 /** The site: it refuses a date of birth in the future, and shows a price once the form is right. */
 function openSite(meetGoal: () => void) {
@@ -60,7 +60,7 @@ function openSite(meetGoal: () => void) {
     dob.setAttribute('aria-invalid', String(isFuture));
     document.getElementById('dob-error')!.textContent = isFuture ? 'Enter a past date.' : '';
     if (isFuture) return;
-    document.body.innerHTML = '<output data-agent="price">89</output>';
+    document.body.innerHTML = '<output data-stephook-key="price">89</output>';
     setTimeout(meetGoal, 40);
   });
 }
@@ -250,7 +250,7 @@ describe('a call', () => {
 
   it.each([
     ['not_operable', 'is disabled', () => element('cover').toggleAttribute('disabled', true)],
-    ['not_found', 'is not on the page', () => element('cover').remove()],
+    ['not_found', 'No element on the page has data-stephook-key=', () => element('cover').remove()],
   ])('ends with %s when an element stays out of reach', async (kind, why, spoil) => {
     const { call } = await setup();
     spoil();
@@ -262,14 +262,19 @@ describe('a call', () => {
 
   it('uses neither of two elements with the same marker', async () => {
     const { call, log } = await setup();
-    document.body.insertAdjacentHTML('afterbegin', '<p><input data-agent="zip" id="copy"></p>');
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<p><input data-stephook-key="zip" id="copy"></p>',
+    );
     const { status, error } = await call('get_quote', args);
     expect(status).toBe('failed');
     expect(error).toMatchObject({ kind: 'not_operable', step: 'zip' });
-    expect(error!.message).toContain('More than one element');
+    expect(error!.message).toContain('2 elements on the page have data-stephook-key=');
     expect(log).toEqual([]);
     expect(
-      [...document.querySelectorAll<HTMLInputElement>('[data-agent=zip]')].map((e) => e.value),
+      [...document.querySelectorAll<HTMLInputElement>('[data-stephook-key=zip]')].map(
+        (e) => e.value,
+      ),
     ).toEqual(['', '']);
   });
 
@@ -280,7 +285,7 @@ describe('a call', () => {
     zip.replaceWith(wrapper);
     wrapper.append(zip);
     const button = element('next');
-    button.innerHTML = '<span data-agent="next">Next</span>';
+    button.innerHTML = '<span data-stephook-key="next">Next</span>';
     expect(await call('get_quote', args)).toMatchObject({ status: 'succeeded' });
   });
 

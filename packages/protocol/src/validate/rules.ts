@@ -2,6 +2,7 @@
 import type { StepData } from '../journey';
 import { reservedStateNames } from '../machine';
 import { stepId } from '../walk';
+import { NAME } from './schema';
 
 export interface ValidationError {
   /** For example `$.steps[3].branch[1].steps[0]`. */
@@ -24,6 +25,12 @@ export function checkRules(steps: LocatedStep[]): ValidationError[] {
   const seen = new Map<string, string>();
   for (const { step, path } of steps) {
     const id = stepId(step);
+    if (step.id === undefined && !NAME.test(id)) {
+      errors.push({
+        path,
+        message: `Give the step an \`id\`: a step's id starts with a letter, so "${id}" can't name it.`,
+      });
+    }
     const first = seen.get(id);
     if (first === undefined) seen.set(id, path);
     else {

@@ -1,7 +1,7 @@
 [
   {
     "name": "Loaded by every page with a journey (the browser entry and the observer)",
-    "path": ["dist/browser.js", "dist/observer-*.js"],
+    "path": ["dist/browser.js", "dist/observer-*.js", "dist/markers-*.js"],
     "limit": "20 kB",
     "gzip": true
   },

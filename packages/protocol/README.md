@@ -41,6 +41,22 @@ export default defineJourney({
 Every step acts on, waits for or reads an element on the page. There is no code step: a WebMCP
 tool built from a journey can do only what the user can do on the page itself.
 
+## Markers
+
+A step finds its element by the `data-stephook-key` on it, and by nothing else: there is no lookup
+by role, by visible text or by selector. A key is 1 to 64 lowercase letters, digits and hyphens, and
+names a kind of thing. It may repeat, as on the rows of a list. Each such element then has a
+`data-stephook-value`, the public id of that one item, and a step names both:
+
+```ts
+{ click: 'continue' }
+{ click: { key: 'service-row', value: 'haircut' } }
+```
+
+A value is never an internal id or personal data, and never the value to type into a field. The
+goal's markers and a branch's `when` markers are keys. Validation rejects any other way of naming an
+element, and a malformed key, with a message that says what to use.
+
 ## Confirmation
 
 StepHook draws no dialog. A `confirm` step names the marker of the site's own confirmation
@@ -67,8 +83,9 @@ it by (up to 64 letters, digits and underscores, a letter first) and what it doe
 words. They are the only texts settings can change. Each argument's `description` is written in
 code. StepHook never changes the page.
 
-Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the marker or key,
-and to `branch-<first marker>` for a branch. It must be unique in the journey.
+Every step can have an `id` and a `timeout` in milliseconds. The id defaults to the step's key, and
+to `branch-<first marker>` for a branch. It must be unique in the journey and start with a letter,
+so a step whose key starts with a digit or a hyphen needs an `id` of its own.
 
 ## Identity
 
@@ -88,7 +105,7 @@ A tool name is never made from the id or the title.
 
 - `isJourneyId(value)`: kebab-case, 2 to 63 characters, starting with a letter (`journeyIdPattern`).
 - `toolId(journeyId)`: the id of the journey's tool. A journey has one tool, so it is the same id.
-- `stepId(step)`: the step's `id`, or its marker or key.
+- `stepId(step)`: the step's `id`, or its key.
 - `JourneyEventIdentity`: the fields that say which journey, version, run and step an event is about.
 
 ## Arguments

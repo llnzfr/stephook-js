@@ -56,7 +56,7 @@
           "properties": {
             "marker": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "pattern": "^[a-z0-9-]{1,64}$",
               "description": "The value of a data-stephook-key attribute."
             }
           },
@@ -72,7 +72,7 @@
               "properties": {
                 "marker": {
                   "type": "string",
-                  "pattern": "^[a-z][a-z0-9-]*$",
+                  "pattern": "^[a-z0-9-]{1,64}$",
                   "description": "The value of a data-stephook-key attribute."
                 }
               },
@@ -289,8 +289,30 @@
           "type": "object",
           "properties": {
             "fill": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,64}$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
               "description": "Type into the marked field."
             },
             "schema": {
@@ -330,8 +352,30 @@
           "type": "object",
           "properties": {
             "choose": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,64}$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
               "description": "Pick from the marked list."
             },
             "schema": {
@@ -371,8 +415,30 @@
           "type": "object",
           "properties": {
             "click": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,64}$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
               "description": "Click the marked element."
             },
             "id": {
@@ -395,8 +461,30 @@
           "type": "object",
           "properties": {
             "waitFor": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,64}$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
               "description": "Wait for the marked element."
             },
             "id": {
@@ -419,8 +507,30 @@
           "type": "object",
           "properties": {
             "confirm": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,64}$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
               "description": "The user approves on the site's own control with this marker."
             },
             "required": {
@@ -465,7 +575,7 @@
                     "properties": {
                       "marker": {
                         "type": "string",
-                        "pattern": "^[a-z][a-z0-9-]*$",
+                        "pattern": "^[a-z0-9-]{1,64}$",
                         "description": "The value of a data-stephook-key attribute."
                       }
                     },
@@ -509,8 +619,30 @@
           "type": "object",
           "properties": {
             "read": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,64}$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
               "description": "Return the marked visible element's value to the caller."
             },
             "schema": {

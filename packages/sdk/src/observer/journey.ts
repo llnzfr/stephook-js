@@ -7,6 +7,7 @@ import {
   type StepState,
 } from '@stephook/protocol';
 import type { Run, RunSnapshot } from '../engine';
+import { describeMark, markedAround, type Mark } from '../markers';
 import type { ObserverContext } from '../seams';
 import {
   answersField,
@@ -19,10 +20,10 @@ import {
   isOptionOf,
   isUsable,
   isVisible,
+  problemWith,
   rejectionOf,
   textOf,
   within,
-  withMarker,
 } from './dom';
 import type { Page } from './page';
 import { watchResponses, type GoalEvent } from './responses';
@@ -75,6 +76,11 @@ interface Visit {
 
 type Status = 'done' | 'skipped' | 'rejected' | 'approved' | 'declined';
 
+/** The mark of a step's element. Only for a step that has one: a `branch` does not. */
+const markOf = ({ marker, value }: StepState): Mark => ({ marker: marker!, value });
+/** Names a mark in a map. */
+const token = describeMark;
+
 const isField = ({ kind }: StepState) => kind === 'fill' || kind === 'choose';
 const isPassive = ({ kind }: StepState) =>
   kind === 'waitFor' || kind === 'read' || kind === 'branch';
@@ -100,23 +106,22 @@ export function observeJourney(
   for (const [id, state] of Object.entries(machine.states)) {
     if (state.type === 'step') steps.set(id, state);
   }
-  const markers = [
-    ...new Set(
-      [...steps.values()].flatMap(({ marker, cases }) => [
-        marker,
-        ...(cases ?? []).map((each) => each.marker),
-      ]),
-    ),
-  ].filter((marker) => marker !== undefined);
+  const markers: Mark[] = [...steps.values()].flatMap((state) => [
+    ...(state.marker === undefined ? [] : [markOf(state)]),
+    ...(state.cases ?? []).map(({ marker }) => ({ marker })),
+  ]);
   const initial = steps.get(machine.initial)!;
   /** Nobody can start the journey by doing its first step, so it starts by itself. */
   const startsAlone = isPassive(initial) || initial.kind === 'confirm';
+
+  const doneMark: Mark | undefined =
+    goal.done.marker === undefined ? undefined : { marker: goal.done.marker };
 
   let run: Run | undefined;
   let runId = '';
   let visit: Visit | undefined;
   let click: Click | undefined;
-  /** The fields and confirmations answered in this run, by marker, in whatever order. */
+  /** The fields and confirmations answered in this run, by mark, in whatever order. */
   let answers = new Map<string, Answer>();
   /**
    * The field being typed in. Leaving it, or acting on another, finishes its answer: a field that
@@ -188,7 +193,7 @@ export function observeJourney(
       ...(handedOver !== undefined && { handedOver }),
       ...(actor && { actor }),
     });
-    startWasVisible = isMarkerVisible(goal.start.marker);
+    startWasVisible = isMarkerVisible(goal.start);
     watch();
   };
 
@@ -200,7 +205,7 @@ export function observeJourney(
     visit = click = held = undefined;
     answers = new Map();
     typing = undefined;
-    goalWasVisible = goal.done.marker !== undefined && isMarkerVisible(goal.done.marker);
+    goalWasVisible = doneMark !== undefined && isMarkerVisible(doneMark);
     lastInput = Date.now();
     started.subscribe((snapshot) => {
       if (run !== started) return;
@@ -216,7 +221,7 @@ export function observeJourney(
   const refusal = () => {
     for (const state of steps.values()) {
       if (!isField(state)) continue;
-      const element = find(state.marker!);
+      const element = find(markOf(state));
       const message = element && isVisible(element) ? rejectionOf(element) : undefined;
       if (message !== undefined) return message;
     }
@@ -225,17 +230,18 @@ export function observeJourney(
 
   /** Whether the page went on after the click: it left, or took the clicked element away. */
   const movedOn = ({ step, url }: Click) =>
-    location.href !== url || !isMarkerVisible(steps.get(step)!.marker!);
+    location.href !== url || !isMarkerVisible(markOf(steps.get(step)!));
 
   /** Whether something was done that comes after the step, so the step was passed over. */
   const passedBy = (id: string): Act | undefined => {
-    for (const [later, { kind, marker }] of path(id)) {
+    for (const [later, state] of path(id)) {
+      const { kind } = state;
       if (later === id) continue;
       if (click?.step === later) return click;
-      const answer = marker !== undefined && answers.get(marker);
+      const answer = state.marker !== undefined && answers.get(token(markOf(state)));
       if (answer && (kind === 'confirm' || isFree(id))) return answer;
       // A field that must be answered, and isn't, is where the run goes next.
-      if (kind === 'click' && isMarkerVisible(marker!)) return undefined;
+      if (kind === 'click' && isMarkerVisible(markOf(state))) return undefined;
     }
     return undefined;
   };
@@ -248,8 +254,8 @@ export function observeJourney(
 
   const nextIsUsable = (id: string) => {
     const next = after(id);
-    const marker = next === undefined ? undefined : steps.get(next)!.marker;
-    const element = marker === undefined ? undefined : find(marker);
+    const state = next === undefined ? undefined : steps.get(next)!;
+    const element = state?.marker === undefined ? undefined : find(markOf(state));
     return element !== undefined && isUsable(element);
   };
 
@@ -272,15 +278,19 @@ export function observeJourney(
   };
 
   /** An agent waits for the text, and it could be a copy's. */
-  const isUnsafeRead = ({ marker }: StepState) =>
-    context.caller() !== undefined && isAmbiguous(marker!);
+  const isUnsafeRead = (state: StepState) =>
+    context.caller() !== undefined && isAmbiguous(markOf(state));
 
   /** Fails the step when its element has been missing or unusable for too long. */
   const checkElement = (id: string, state: StepState, here: Visit) => {
     const now = Date.now();
-    const element = find(state.marker!);
+    const mark = markOf(state);
+    const element = find(mark);
     const visible = element !== undefined && isVisible(element);
-    const usable = visible && (state.kind === 'read' ? !isUnsafeRead(state) : isUsable(element));
+    // An element of the wrong kind, or one of two with the mark, is never used in another's place.
+    const mismarked = () => (problemWith(state.kind, mark)?.problem ?? 'missing') !== 'missing';
+    const usable =
+      visible && (state.kind === 'read' ? !isUnsafeRead(state) : isUsable(element) && !mismarked());
     // Back at an earlier page of the journey, or at a later part of it: they are still at it.
     const elsewhere = here.seen && !visible && markers.some(isMarkerVisible);
     if (usable || elsewhere) {
@@ -296,24 +306,34 @@ export function observeJourney(
     const waited = now - Math.max(here.badSince, lastInput);
     if (waited < patience && timeLeft(state.timeout) > 0) return;
     const kind = element !== undefined ? 'not_operable' : here.seen ? 'unexpected' : 'not_found';
+    const problem = kind === 'unexpected' ? undefined : problemWith(state.kind, mark);
+    if (problem) {
+      // For whoever fixes the page: what the step looked for, and what was there.
+      emit('marker_error', {
+        step: id,
+        stepKind: state.kind,
+        key: mark.marker,
+        ...(mark.value !== undefined && { value: mark.value }),
+        ...problem,
+      });
+    }
     send({ type: 'error', kind, step: id });
   };
 
   /** Sends what the page shows about the step. Returns whether it sent anything. */
   const judge = (id: string, state: StepState, here: Visit): boolean => {
     const now = Date.now();
-    const marker = state.marker;
 
     switch (state.kind) {
       case 'branch': {
-        const visible = state.cases!.map((each) => each.marker).filter(isMarkerVisible);
+        const visible = state.cases!.filter(isMarkerVisible).map((each) => each.marker);
         if (visible.length === 0) return false;
         send({ type: 'seen', step: id, markers: visible }, 'done');
         return true;
       }
       case 'waitFor':
       case 'read': {
-        const element = find(marker!);
+        const element = find(markOf(state));
         const isUnsafe = state.kind === 'read' && isUnsafeRead(state);
         if (element && isVisible(element) && !isUnsafe) {
           // The value is for the agent that asked. Without one it is not read at all.
@@ -327,14 +347,16 @@ export function observeJourney(
     }
 
     if (now < settlesAt) return false;
-    const element = find(marker!);
-    const answer = answers.get(marker!);
+    const mark = markOf(state);
+    const marker = token(mark);
+    const element = find(mark);
+    const answer = answers.get(marker);
     const passed = passedBy(id);
     const lingered = isFree(id) && nextLooks(id) && now - Math.max(lastInput, here.since) > LINGER;
 
     if (state.kind === 'confirm') {
       if (answer?.verdict) {
-        answers.delete(marker!);
+        answers.delete(marker);
         const { verdict } = answer;
         send({ type: verdict, step: id }, verdict === 'approve' ? 'approved' : 'declined', answer);
         return true;
@@ -384,12 +406,12 @@ export function observeJourney(
         }
       }
       if (answer) {
-        answers.delete(marker!);
+        answers.delete(marker);
         send({ type: 'done', step: id }, 'done', answer);
         return true;
       }
       if (passed) {
-        const full = element !== undefined && hasValue(element);
+        const full = element !== undefined && hasValue(element, mark);
         if (full || isFree(id) || (click !== undefined && movedOn(click))) {
           send({ type: 'done', step: id }, isFree(id) ? 'skipped' : 'done', passed);
           return true;
@@ -407,16 +429,18 @@ export function observeJourney(
   const nextShows = (id: string) => {
     const next = after(id);
     if (next === undefined) return false;
-    const { marker, cases = [] } = steps.get(next)!;
-    return [marker, ...cases.map((each) => each.marker)].some(
-      (each) => each !== undefined && isMarkerVisible(each),
-    );
+    const state = steps.get(next)!;
+    const marks: Mark[] = [
+      ...(state.marker === undefined ? [] : [markOf(state)]),
+      ...(state.cases ?? []),
+    ];
+    return marks.some(isMarkerVisible);
   };
 
   const look = () => {
     if (run === undefined) return lookForStart();
-    if (goal.done.marker !== undefined) {
-      const visible = isMarkerVisible(goal.done.marker);
+    if (doneMark !== undefined) {
+      const visible = isMarkerVisible(doneMark);
       if (visible && !goalWasVisible) held ??= { event: { type: 'goal.met' }, at: Date.now() };
       goalWasVisible = visible;
     }
@@ -451,7 +475,7 @@ export function observeJourney(
 
   /** A journey that starts by waiting starts when its start marker appears. */
   const lookForStart = () => {
-    const visible = isMarkerVisible(goal.start.marker);
+    const visible = isMarkerVisible(goal.start);
     if (visible && !startWasVisible && startsAlone) begin();
     startWasVisible = visible;
   };
@@ -480,14 +504,14 @@ export function observeJourney(
   };
 
   /** The answer an event gives at a confirmation. `retract` when a box is unticked again. */
-  const verdictOf = (event: Event, target: Element, marker: string) => {
+  const verdictOf = (event: Event, target: Element, mark: Mark) => {
     const { type } = event;
     // Only inside the one marked confirmation: a copy elsewhere on the page must not approve.
-    const marked = target.closest(withMarker(marker));
-    if (marked === null || isAmbiguous(marker)) return undefined;
+    const marked = markedAround(target, mark);
+    if (marked === null || isAmbiguous(mark)) return undefined;
     if (type === 'click') {
-      if (within(target, `${marker}-decline`)) return 'decline';
-      if (within(target, `${marker}-approve`)) return 'approve';
+      if (within(target, { marker: `${mark.marker}-decline` })) return 'decline';
+      if (within(target, { marker: `${mark.marker}-approve` })) return 'approve';
     }
     // Escape, or anything else that cancels a `<dialog>`.
     if (type === 'cancel') return 'decline';
@@ -504,8 +528,8 @@ export function observeJourney(
         event.type !== 'focusout' &&
         event.type !== 'cancel' &&
         !startsAlone &&
-        (within(target, goal.start.marker) ||
-          (initial.marker !== undefined && within(target, initial.marker)));
+        (within(target, goal.start) ||
+          (initial.marker !== undefined && within(target, markOf(initial))));
       if (starts) begin();
       if (run === undefined) return;
     }
@@ -519,9 +543,9 @@ export function observeJourney(
       const { element, act: typist } = typing;
       // A click in the field being typed in only moves the cursor.
       if (element !== target || event.type !== 'click') {
-        for (const { kind, marker } of steps.values()) {
-          if (kind !== 'fill' || !within(element, marker!)) continue;
-          answers.set(marker!, typist);
+        for (const state of steps.values()) {
+          if (state.kind !== 'fill' || !within(element, markOf(state))) continue;
+          answers.set(token(markOf(state)), typist);
           matters = true;
         }
         typing = undefined;
@@ -530,10 +554,11 @@ export function observeJourney(
     if (event.type === 'input') typing = { element: target, act };
 
     for (const state of steps.values()) {
-      const { marker } = state;
-      if (marker === undefined) continue;
+      if (state.marker === undefined) continue;
+      const mark = markOf(state);
+      const marker = token(mark);
       if (isField(state)) {
-        const element = target.closest(withMarker(marker)) ?? find(marker);
+        const element = markedAround(target, mark) ?? find(mark);
         if (element === undefined) continue;
         if (!element.contains(target) && !isOptionOf(target, element)) continue;
         if (!answersField(event, target, element)) continue;
@@ -541,7 +566,7 @@ export function observeJourney(
         matters = true;
       } else if (state.kind === 'confirm' && act.actor === undefined) {
         // Only the person can answer. A driver that clicks here has answered nothing.
-        const verdict = verdictOf(event, target, marker);
+        const verdict = verdictOf(event, target, mark);
         if (verdict === undefined) continue;
         if (verdict === 'retract') answers.delete(marker);
         else answers.set(marker, { ...act, verdict });
@@ -550,15 +575,15 @@ export function observeJourney(
     }
 
     if (event.type === 'click' && target.closest(':disabled, [aria-disabled=true]') === null) {
-      for (const [id, { kind, marker }] of path(run.snapshot().value)) {
-        if (kind !== 'click') continue;
-        if (within(target, marker!)) {
+      for (const [id, state] of path(run.snapshot().value)) {
+        if (state.kind !== 'click') continue;
+        if (within(target, markOf(state))) {
           click = { ...act, step: id, url: location.href, at: Date.now() };
           matters = true;
           break;
         }
         // A button before it that is still there has yet to be clicked.
-        if (isMarkerVisible(marker!)) break;
+        if (isMarkerVisible(markOf(state))) break;
       }
     }
     if (matters) {

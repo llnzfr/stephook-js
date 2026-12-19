@@ -12,6 +12,16 @@ const errorsOf = (value: unknown) => {
 const journey = (over: object) => ({ ...getQuote, ...over });
 
 describe('validateJourney', () => {
+  it('accepts a key, and a key with a value where the key repeats', () => {
+    const steps = [
+      { click: { key: 'service-row', value: 'haircut' } },
+      { id: 'lives', click: '9-lives' },
+      { id: 'again', click: { key: 'service-row' } },
+      { fill: 'a'.repeat(64), schema: { type: 'string' } },
+    ];
+    expect(errorsOf(journey({ steps }))).toEqual([]);
+  });
+
   it.each(demos)('accepts $id', (demo) => {
     expect(errorsOf(demo)).toEqual([]);
   });
@@ -88,6 +98,70 @@ describe('validateJourney', () => {
       /exists\? \} or/,
     ],
     ['a fill without a schema', { steps: [{ fill: 'a' }] }, '$.steps[0].schema', /Missing/],
+    // Elements are found by marker only.
+    [
+      'a role and name',
+      { steps: [{ click: { role: 'button', name: 'Send' } }] },
+      '$.steps[0].click',
+      /found only by its marker.*data-stephook-key/,
+    ],
+    [
+      'a data-step fallback',
+      { steps: [{ click: { 'data-step': 'send' } }] },
+      '$.steps[0].click',
+      /found only by its marker/,
+    ],
+    [
+      'a role in the goal',
+      { goal: { start: { role: 'form' }, done: { marker: 'a' } } },
+      '$.goal.start',
+      /found only by its marker/,
+    ],
+    ['an upper-case key', { steps: [{ click: 'Send' }] }, '$.steps[0].click', /1 to 64 lowercase/],
+    ['a key with a dot', { steps: [{ click: 'a.b' }] }, '$.steps[0].click', /1 to 64 lowercase/],
+    ['an empty key', { steps: [{ click: '' }] }, '$.steps[0].click', /1 to 64 lowercase/],
+    [
+      'a key of 65 characters',
+      { steps: [{ click: 'a'.repeat(65) }] },
+      '$.steps[0].click',
+      /1 to 64 lowercase/,
+    ],
+    [
+      'a bad key beside a value',
+      { steps: [{ click: { key: 'Row', value: 'haircut' } }] },
+      '$.steps[0].click.key',
+      /1 to 64 lowercase/,
+    ],
+    [
+      'a value without a key',
+      { steps: [{ click: { value: 'x' } }] },
+      '$.steps[0].click.key',
+      /Missing "key"/,
+    ],
+    [
+      'an empty value',
+      { steps: [{ click: { key: 'row', value: '' } }] },
+      '$.steps[0].click.value',
+      /data-stephook-value/,
+    ],
+    [
+      'an unknown locator field',
+      { steps: [{ click: { key: 'row', nth: 2 } }] },
+      '$.steps[0].click',
+      /Unknown field: "nth"/,
+    ],
+    [
+      'a bad goal marker',
+      { goal: { start: { marker: 'A' }, done: { marker: 'a' } } },
+      '$.goal.start.marker',
+      /1 to 64 lowercase/,
+    ],
+    [
+      'a key that cannot name its step',
+      { steps: [{ click: '9-lives' }] },
+      '$.steps[0]',
+      /Give the step an `id`/,
+    ],
   ])('rejects %s', (_, over, path, message) => {
     expect(errorsOf(journey(over))).toContainEqual({
       path,

@@ -13,7 +13,7 @@ import type {
   StepData,
   StepKind,
 } from './journey';
-import { kindsOf, stepId, walkSteps } from './walk';
+import { kindsOf, locatorOf, stepId, walkSteps } from './walk';
 
 /** The name and version of the machine format. A change that breaks readers bumps the version. */
 export const MACHINE_FORMAT = 'stephook.machine/v0';
@@ -125,8 +125,10 @@ export type Exits = Partial<Record<ExitEvent, string>>;
 export interface StepState {
   type: 'step';
   kind: StepKind;
-  /** The marker the step acts on, waits for or reads. A `branch` has none. */
+  /** The key of the element the step acts on, waits for or reads. A `branch` has none. */
   marker?: string;
+  /** Narrows a key that repeats to the element with this `data-stephook-value`. */
+  value?: string;
   /** A `fill`, `choose` or `read` the run may skip. */
   optional?: true;
   /** A `confirm` the product team may turn off. Defaults to required. */
@@ -203,7 +205,9 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
         to: addList(steps, next),
       }));
     } else {
-      own.marker = String((step as unknown as Record<string, unknown>)[kind]);
+      const { key, value } = locatorOf(step)!;
+      own.marker = key;
+      if (value !== undefined) own.value = value;
       if (step.optional) own.optional = true;
       if (step.confirm !== undefined) {
         if (step.required === false) own.required = false;

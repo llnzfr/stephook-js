@@ -4,7 +4,7 @@ import { stepKinds, type JourneyData, type Step, type StepData } from '../journe
 import { kindsOf } from '../walk';
 import { metaSchema } from './meta';
 import { checkRules, type LocatedStep, type ValidationError } from './rules';
-import { doneByMarker, doneByResponse, journeyShape, stepSchemas } from './schema';
+import { doneByMarker, doneByResponse, journeyShape, KEY, stepSchemas } from './schema';
 
 export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
 export { buildJsonSchema, intentSchema, journeySchema, SCHEMA_ID } from './schema';
@@ -74,6 +74,7 @@ function explain(issue: z.core.$ZodIssue, root: unknown, base: string): Validati
   if (toolField && field === 'name') {
     return say('Use up to 64 letters, numbers and underscores, starting with a letter.');
   }
+  if (field === 'marker' && issue.code === 'invalid_format') return say(BAD_KEY);
   if (issue.code === 'invalid_format') {
     return say(
       base === '$' && field === 'id'
@@ -97,10 +98,46 @@ function removed(base: string, path: Path, key: string, at: unknown): string | u
     return 'There is no top-level `description`: put what agents read in `tool.description`.';
   }
   if (atJourney && key === 'toolName') return 'There is no `toolName`: use `tool.name`.';
+  if (RETIRED_LOCATORS.includes(key)) return NO_OTHER_LOCATOR;
   if (key === 'text' && isObject(at) && at.confirm !== undefined) {
     return "A `confirm` has no `text`: the site's own control says what the user confirms.";
   }
   return undefined;
+}
+
+const BAD_KEY =
+  'Use the value of a `data-stephook-key` attribute: 1 to 64 lowercase letters, digits and hyphens.';
+
+/** The ways of finding an element that the format no longer has. */
+const RETIRED_LOCATORS = ['role', 'name', 'step', 'data-step', 'agent', 'data-agent', 'selector'];
+
+const NO_OTHER_LOCATOR =
+  "An element is found only by its marker: put `data-stephook-key` on the element and use that key here, such as `book-date`. Where a key repeats, use `{ key, value }` with the element's `data-stephook-value`.";
+
+/** What is wrong with the way a step names its element, or nothing. */
+function locatorProblem(locator: unknown): ValidationError[] {
+  const bad = (path: string, message: string) => [{ path, message }];
+  if (typeof locator === 'string') return KEY.test(locator) ? [] : bad('', BAD_KEY);
+  if (!isObject(locator)) return bad('', NO_OTHER_LOCATOR);
+  const unknown = Object.keys(locator).filter((field) => field !== 'key' && field !== 'value');
+  if (unknown.length > 0) {
+    return bad(
+      '',
+      unknown.some((field) => RETIRED_LOCATORS.includes(field))
+        ? NO_OTHER_LOCATOR
+        : `Unknown field: ${unknown.map((field) => `"${field}"`).join(', ')}. Use { key, value? }.`,
+    );
+  }
+  if (typeof locator.key !== 'string') return bad('.key', 'Missing "key".');
+  if (!KEY.test(locator.key)) return bad('.key', BAD_KEY);
+  const { value } = locator;
+  if (value !== undefined && (typeof value !== 'string' || value === '' || value.length > 256)) {
+    return bad(
+      '.value',
+      'Use the value of a `data-stephook-value` attribute, at most 256 characters.',
+    );
+  }
+  return [];
 }
 
 const NO_TAKE_OVER =
@@ -149,6 +186,18 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
       step = toStepData(input as unknown as Step) as unknown as Record<string, unknown>;
     } catch (error) {
       return fail((error as Error).message);
+    }
+
+    const named =
+      kind === 'branch'
+        ? []
+        : locatorProblem(step[kind]).map((each) => ({
+            path: `${path}.${kind}${each.path}`,
+            message: each.message,
+          }));
+    if (named.length > 0) {
+      out.errors.push(...named);
+      return step;
     }
 
     const issues = check(shallow[kind], step, path);

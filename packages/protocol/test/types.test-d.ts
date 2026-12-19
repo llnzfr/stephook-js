@@ -1,7 +1,7 @@
 /** Checked by `tsc` (`pnpm typecheck`); nothing here runs. */
 import { expectTypeOf } from 'vitest';
 import { z } from 'zod';
-import { defineJourney, type Journey, type JourneyData, type Step } from '../src';
+import { defineJourney, type Journey, type JourneyData, type Locator, type Step } from '../src';
 import type { journeySchema } from '../src/validate';
 
 const base = {
@@ -79,4 +79,8 @@ type Parsed = import('zod').infer<typeof journeySchema>;
 expectTypeOf<JourneyData['id']>().toEqualTypeOf<Parsed['id']>();
 expectTypeOf<keyof JourneyData>().toEqualTypeOf<keyof Parsed>();
 expectTypeOf<JourneyData>().toExtend<Journey>();
-expectTypeOf<Extract<Step, { click: string }>['click']>().toEqualTypeOf<string>();
+expectTypeOf<Extract<Step, { click: Locator }>['click']>().toEqualTypeOf<Locator>();
+// A key that repeats is narrowed by its element's public value.
+defineJourney({ ...base, steps: [{ click: { key: 'row', value: 'haircut' } }] });
+// @ts-expect-error elements are found by marker, never by role and name
+defineJourney({ ...base, steps: [{ click: { role: 'button', name: 'Send' } }] });
