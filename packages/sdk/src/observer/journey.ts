@@ -26,6 +26,7 @@ import {
   within,
 } from './dom';
 import type { Page } from './page';
+import { clearRun, loadRun, saveRun } from './saved';
 import { watchResponses, type GoalEvent } from './responses';
 
 /** After an input, how long the page gets to react before it is judged. */
@@ -78,6 +79,15 @@ type Status = 'done' | 'skipped' | 'rejected' | 'approved' | 'declined';
 const markOf = ({ marker, value }: StepState): Mark => ({ marker: marker!, value });
 /** Names a mark in a map. */
 const token = describeMark;
+
+/** Whether the visitor is on the page with this path. A `*` stands for one segment. */
+const isPage = (path: string) => {
+  const trim = (each: string) => each.replace(/\/+$/, '');
+  const pattern = trim(path)
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '[^/]+');
+  return new RegExp(`^${pattern}$`).test(trim(location.pathname));
+};
 
 const isField = ({ kind }: StepState) => kind === 'fill' || kind === 'choose';
 const isPassive = ({ kind }: StepState) =>
@@ -134,6 +144,11 @@ export function observeJourney(
   let goalWasVisible = false;
   let startWasVisible = false;
   let lastInput = 0;
+  /**
+   * The run came from another page and nothing of the journey has shown on this one: the visitor
+   * may be on a detour. The run's gap says when they are not coming back.
+   */
+  let away = false;
   let settlesAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let unwatch: (() => void) | undefined;
@@ -196,8 +211,64 @@ export function observeJourney(
     send(event);
   };
 
+  /** Keeps the run for the next page: its state, and a click that may be what leads there. */
+  const save = () => {
+    if (run?.snapshot().status !== 'active') return;
+    saveRun(journey.id, { runId, snapshot: run.snapshot(), keep: context.keep(), click });
+  };
+
+  /** Follows a run until it ends. */
+  const follow = (started: Run) => {
+    started.subscribe((snapshot) => {
+      if (run !== started) return;
+      if (snapshot.status === 'done') ended(snapshot);
+      else {
+        save();
+        soon(0);
+      }
+    });
+    watch();
+    soon(0);
+  };
+
+  /**
+   * Goes on with the run the page before this one left, if it left one. Whether it is stale is the
+   * run's own to say, from when something last happened.
+   */
+  const resume = () => {
+    const gaps = [...steps.values()].map(({ maxGap = 0 }) => maxGap);
+    const saved = loadRun(journey.id, Math.max(...gaps));
+    if (saved === undefined) return;
+    const { snapshot, keep } = saved;
+    runId = saved.runId;
+    if (snapshot.hash !== machine.hash) {
+      // The journey changed between two pages. A run never goes on on another version.
+      clearRun(journey.id);
+      context.emit({
+        type: 'run_ended',
+        journeyVersion: snapshot.hash,
+        runId,
+        channel: keep.channel,
+        path: 'abandoned',
+        goal: snapshot.context.goal,
+        step: snapshot.value,
+        reason: 'journey_changed',
+      });
+      return;
+    }
+    // The steps' own timeouts start again: a page load is not the page being slow.
+    const restored = context.startRun({ ...snapshot, enteredAt: Date.now() }, keep);
+    if (restored === undefined) return clearRun(journey.id);
+    run = restored;
+    away = true;
+    click = saved.click;
+    lastInput = snapshot.activeAt;
+    follow(restored);
+  };
+
   const ended = ({ value, context: { goal: met, step, error, reason } }: RunSnapshot) => {
     clearTimeout(timer);
+    clearRun(journey.id);
     run = visit = click = held = undefined;
     emit('run_ended', {
       // Two facts: how the journey went, and whether its goal was met.
@@ -224,14 +295,9 @@ export function observeJourney(
     typing = undefined;
     goalWasVisible = doneMark !== undefined && isMarkerVisible(doneMark);
     lastInput = Date.now();
-    started.subscribe((snapshot) => {
-      if (run !== started) return;
-      if (snapshot.status === 'done') ended(snapshot);
-      else soon(0);
-    });
     emit('run_started', {});
-    watch();
-    soon(0);
+    save();
+    follow(started);
   };
 
   /** Judges the fields that the run is past or at for a message from the site. */
@@ -304,6 +370,10 @@ export function observeJourney(
     const mark = markOf(state);
     const element = find(mark);
     const visible = element !== undefined && isVisible(element);
+    if (away) {
+      if (!markers.some(isMarkerVisible)) return hold(state.timeout);
+      away = false;
+    }
     // An element of the wrong kind, or one of two with the mark, is never used in another's place.
     const mismarked = () => (problemWith(state.kind, mark)?.problem ?? 'missing') !== 'missing';
     const usable =
@@ -350,6 +420,11 @@ export function observeJourney(
       }
       case 'waitFor':
       case 'read': {
+        if (state.url !== undefined) {
+          if (!isPage(state.url)) return false;
+          send({ type: 'done', step: id }, 'done');
+          return true;
+        }
         const element = find(markOf(state));
         const isUnsafe = state.kind === 'read' && isUnsafeRead(state);
         if (element && isVisible(element) && !isUnsafe) {
@@ -615,7 +690,9 @@ export function observeJourney(
 
   const remove = page.add({
     input: (event, target) => safely(() => onInput(event, target)),
-    leave: () => safely(() => run && send({ type: 'abandon' })),
+    // Leaving ends nothing: the visitor may be on their way to the journey's next page. The page
+    // that loads next decides, from when something last happened.
+    leave: () => safely(save),
   });
   const { response } = goal.done;
   const unwatchResponses =
@@ -633,10 +710,12 @@ export function observeJourney(
       },
     });
   watch();
+  safely(resume);
   safely(() => run === undefined && lookForStart());
 
   return () => {
     clearTimeout(timer);
+    clearRun(journey.id);
     remove();
     unwatch?.();
     unwatchResponses?.();

@@ -302,6 +302,9 @@
               "type": "string",
               "pattern": "^[a-z0-9-]{1,64}$"
             },
+            "url": {
+              "type": "string"
+            },
             "value": {
               "type": "string",
               "minLength": 1,
@@ -339,7 +342,6 @@
           },
           "required": [
             "kind",
-            "marker",
             "on",
             "type",
             "timeout",

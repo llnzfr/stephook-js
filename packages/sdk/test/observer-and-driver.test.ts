@@ -19,7 +19,12 @@ describe('whoever acts', () => {
     const { context: driven, ...tagged } = finish(journey, performedBy('webmcp', events));
     expect(untagged.value).toBe(value);
     expect(tagged.value).toBe(value);
-    expect({ ...driven, actor: undefined }).toEqual({ ...person, actor: undefined });
+    // Only who did each step differs.
+    expect({ ...driven, actor: undefined, performed: undefined }).toEqual({
+      ...person,
+      actor: undefined,
+      performed: undefined,
+    });
   });
 
   it('records the actor of the latest step event, and none for an untagged one', () => {

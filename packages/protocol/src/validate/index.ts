@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { toStepData } from '../data';
-import { stepKinds, type JourneyData, type Step, type StepData } from '../journey';
+import { stepKinds, type JourneyData, type Step, type StepData, type StepKind } from '../journey';
 import { kindsOf } from '../walk';
 import { metaSchema } from './meta';
 import { checkRules, type LocatedStep, type ValidationError } from './rules';
-import { doneByMarker, doneByResponse, journeyShape, KEY, stepSchemas } from './schema';
+import { doneByMarker, doneByResponse, journeyShape, KEY, PAGE, stepSchemas } from './schema';
 
 export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
 export { buildJsonSchema, intentSchema, journeySchema, SCHEMA_ID } from './schema';
@@ -115,10 +115,16 @@ const NO_OTHER_LOCATOR =
   "An element is found only by its marker: put `data-stephook-key` on the element and use that key here, such as `book-date`. Where a key repeats, use `{ key, value }` with the element's `data-stephook-value`.";
 
 /** What is wrong with the way a step names its element, or nothing. */
-function locatorProblem(locator: unknown): ValidationError[] {
+function locatorProblem(locator: unknown, kind: StepKind): ValidationError[] {
   const bad = (path: string, message: string) => [{ path, message }];
   if (typeof locator === 'string') return KEY.test(locator) ? [] : bad('', BAD_KEY);
   if (!isObject(locator)) return bad('', NO_OTHER_LOCATOR);
+  if (kind === 'waitFor' && Object.keys(locator).join() === 'url') {
+    const { url } = locator;
+    return typeof url === 'string' && PAGE.test(url) && url.length <= 2048
+      ? []
+      : bad('.url', "Use the page's path, such as `/book/details`, with no query or fragment.");
+  }
   const unknown = Object.keys(locator).filter((field) => field !== 'key' && field !== 'value');
   if (unknown.length > 0) {
     return bad(
@@ -191,7 +197,7 @@ function walk(list: unknown[], base: string, out: Walk): unknown[] {
     const named =
       kind === 'branch'
         ? []
-        : locatorProblem(step[kind]).map((each) => ({
+        : locatorProblem(step[kind], kind).map((each) => ({
             path: `${path}.${kind}${each.path}`,
             message: each.message,
           }));

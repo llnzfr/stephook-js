@@ -37,6 +37,14 @@ const locator = (description: string) =>
     description,
   );
 const words = z.string().min(1);
+/** A page's path: no query, no fragment, `*` for one segment. */
+export const PAGE = /^\/[^?#\s]*$/;
+const pageRef = z.strictObject({
+  url: described(
+    z.string().regex(PAGE).max(2048),
+    "The page's path, such as /book/details. A * stands for one segment.",
+  ),
+});
 
 export const intentSchema = z.enum(intents as [Intent, ...Intent[]]);
 registry.add(intentSchema, { id: 'intent' });
@@ -96,7 +104,10 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
     fill: z.strictObject({ fill: locator('Type into the marked field.'), ...argumentStep }),
     choose: z.strictObject({ choose: locator('Pick from the marked list.'), ...argumentStep }),
     click: z.strictObject({ click: locator('Click the marked element.'), ...base }),
-    waitFor: z.strictObject({ waitFor: locator('Wait for the marked element.'), ...base }),
+    waitFor: z.strictObject({
+      waitFor: z.union([locator('Wait for the marked element.'), pageRef]),
+      ...base,
+    }),
     confirm: z.strictObject({
       confirm: locator("The user approves on the site's own control with this marker."),
       required: z.boolean().optional(),

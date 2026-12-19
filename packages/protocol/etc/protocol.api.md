@@ -424,6 +424,11 @@ export interface ObjectSchema {
     type: 'object';
 }
 
+// @public
+export interface PageRef {
+    url: string;
+}
+
 // @public (undocumented)
 export function parseIntent(intent: Intent): IntentParts;
 
@@ -646,6 +651,7 @@ export interface StepState {
     timeout: number;
     // (undocumented)
     type: 'step';
+    url?: string;
     value?: string;
 }
 
@@ -670,7 +676,7 @@ export const toolNamePattern: RegExp;
 
 // @public (undocumented)
 export type WaitForStep = StepBase & Only<'waitFor'> & {
-    waitFor: Locator;
+    waitFor: Locator | PageRef;
 };
 
 // @public

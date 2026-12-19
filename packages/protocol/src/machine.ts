@@ -12,7 +12,7 @@ import type {
   StepData,
   StepKind,
 } from './journey';
-import { kindsOf, locatorOf, stepId, walkSteps } from './walk';
+import { kindsOf, locatorOf, pageOf, stepId, walkSteps } from './walk';
 
 /** The name and version of the machine format. A change that breaks readers bumps the version. */
 export const MACHINE_FORMAT = 'stephook.machine/v0';
@@ -171,6 +171,8 @@ export interface StepState {
   kind: StepKind;
   /** The key of the element the step acts on, waits for or reads. A `branch` has none. */
   marker?: string;
+  /** At a `waitFor` with no marker: the path of the page it waits for. */
+  url?: string;
   /** Narrows a key that repeats to the element with this `data-stephook-value`. */
   value?: string;
   /** A `fill`, `choose` or `read` the run may skip. */
@@ -257,8 +259,9 @@ export function compileJourney(journey: Journey, options: CompileOptions = {}): 
         to: addList(steps, next),
       }));
     } else {
-      const { key, value } = locatorOf(step)!;
-      own.marker = key;
+      const { key, value } = locatorOf(step) ?? {};
+      if (key !== undefined) own.marker = key;
+      else own.url = pageOf(step)!;
       if (value !== undefined) own.value = value;
       if (step.optional) own.optional = true;
       if (step.confirm !== undefined) {

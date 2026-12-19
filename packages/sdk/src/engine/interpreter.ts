@@ -48,6 +48,8 @@ export interface RunContext {
   reason?: 'stale';
   /** How many events came for a step the run was not at. They move nothing. */
   offPath?: number;
+  /** The steps a call performed, so a call on a later page knows they were answered. */
+  performed?: string[];
   error?: RunError;
 }
 
@@ -297,6 +299,9 @@ export function createMachine(definition: MachineDefinition, options: EngineOpti
     if (isGoal) {
       added.actor = context.actor;
       added.rejected = context.rejected;
+    }
+    if (added.actor && state.type === 'step') {
+      added.performed = [...(context.performed ?? []), value];
     }
     if (event.type === 'done' && state.type === 'step') {
       // Without a value the element only had to show: nobody is waiting for what it says.

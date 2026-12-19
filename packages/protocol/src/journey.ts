@@ -36,6 +36,15 @@ export interface MarkerRef {
 /** How a step names its element: by key, or by key and value where the key repeats. */
 export type Locator = Marker | MarkerRef;
 
+/** A page of the site, by its address. */
+export interface PageRef {
+  /**
+   * The page's path, starting with `/`, without query or fragment: `/book/details`. A `*` stands
+   * for one segment: `/orders/*`. A slash at the end makes no difference.
+   */
+  url: string;
+}
+
 /** JSON Schema (2020-12) for one argument. */
 export interface JsonSchema {
   type?: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'null';
@@ -142,8 +151,11 @@ export type ClickStep = StepBase &
 
 export type WaitForStep = StepBase &
   Only<'waitFor'> & {
-    /** Wait until the marked element is present and visible. */
-    waitFor: Locator;
+    /**
+     * Wait until the marked element is present and visible, or, with `{ url }`, until the visitor
+     * is on that page. A step that waits for a page needs an `id`.
+     */
+    waitFor: Locator | PageRef;
   };
 
 export type ConfirmStep = StepBase &

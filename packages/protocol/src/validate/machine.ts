@@ -40,7 +40,14 @@ const stepStates = {
   fill: z.strictObject({ kind: z.literal('fill'), marker, value, optional, on: done, ...base }),
   choose: z.strictObject({ kind: z.literal('choose'), marker, value, optional, on: done, ...base }),
   click: z.strictObject({ kind: z.literal('click'), marker, value, on: done, ...base }),
-  waitFor: z.strictObject({ kind: z.literal('waitFor'), marker, value, on: done, ...base }),
+  waitFor: z.strictObject({
+    kind: z.literal('waitFor'),
+    marker: marker.optional(),
+    url: z.string().optional(),
+    value,
+    on: done,
+    ...base,
+  }),
   confirm: z.strictObject({
     kind: z.literal('confirm'),
     marker,

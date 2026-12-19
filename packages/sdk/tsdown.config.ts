@@ -15,6 +15,8 @@ export default defineConfig([
     format: 'esm',
     platform: 'browser',
     fixedExtension: false,
+    // What a page loads is what is shipped: small, like the script tag.
+    minify: true,
     dts: true,
     // The build script empties `dist` once, so neither build removes the other's files.
     clean: false,

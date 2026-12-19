@@ -11,16 +11,36 @@ import type { SettingsClient, SettingsOptions } from './settings';
 
 /** What the observer and the drivers both get for one journey. */
 export interface JourneyContext {
-  /** Whether the person must confirm at a `confirm` step: settings, then the journey's own. */
+  /**
+   * Whether the person must confirm at a `confirm` step: settings, then the journey's own. During
+   * a run, as it was when the run started.
+   */
   confirmRequired(stepId: string): Resolved<boolean>;
   emit(event: EventInput): void;
   /** Called when settings change or a run starts, until the journey is detached. */
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * What a run keeps from its start to its end, on every page it crosses: what drives it, and the
+ * settings it started on, so a change of settings never reaches a run half-way.
+ */
+export interface RunKeep {
+  channel: RunChannel;
+  /** The version of the settings the run started on. `null` with none. */
+  settings: number | null;
+  /** Whether each step's confirmation was required when the run started, by step id. */
+  confirm: Record<string, Resolved<boolean>>;
+}
+
 export interface ObserverContext extends JourneyContext {
-  /** Starts a run, and stops the journey's previous one. `undefined` if it could not start. */
-  startRun(snapshot?: RunSnapshot): Run | undefined;
+  /**
+   * Starts a run, and stops the journey's previous one. `undefined` if it could not start. With a
+   * snapshot and what the run kept, it goes on with a run from the page before.
+   */
+  startRun(snapshot?: RunSnapshot, keep?: RunKeep): Run | undefined;
+  /** What the journey's run keeps. Save it with the run. */
+  keep(): RunKeep;
   /**
    * The channel whose action the page is handling right now, on any journey. Only right inside a
    * DOM event listener: read it there, and put it on the step event.

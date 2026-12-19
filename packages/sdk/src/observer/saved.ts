@@ -1,0 +1,70 @@
+/**
+ * A run in progress, kept in `sessionStorage` so it goes on after a page load. One per journey and
+ * per tab. It holds the run's state and no value anyone typed. Nothing here ever throws into the
+ * page: storage that is full, blocked or holds something else is treated as empty.
+ */
+import type { PerformChannel } from '@stephook/protocol';
+import type { RunSnapshot } from '../engine';
+import type { RunKeep } from '../seams';
+
+const PREFIX = 'stephook.run.';
+/** A saved run is dropped after a day, or after the journey's longest gap if that is longer. */
+const KEEP = 86_400_000;
+
+/** A click that may have taken the visitor to the next page before the page could show it. */
+export interface SavedClick {
+  step: string;
+  url: string;
+  at: number;
+  trusted: boolean;
+  actor?: PerformChannel | undefined;
+}
+
+export interface SavedRun {
+  runId: string;
+  snapshot: RunSnapshot;
+  keep: RunKeep;
+  click?: SavedClick | undefined;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+export function saveRun(journeyId: string, run: SavedRun): void {
+  try {
+    sessionStorage.setItem(PREFIX + journeyId, JSON.stringify(run));
+  } catch {
+    // No storage: the run ends with the page, as it did before.
+  }
+}
+
+export function clearRun(journeyId: string): void {
+  try {
+    sessionStorage.removeItem(PREFIX + journeyId);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+/** The journey's saved run, if it is one this code wrote and it has not expired. */
+export function loadRun(journeyId: string, longestGap: number): SavedRun | undefined {
+  try {
+    const text = sessionStorage.getItem(PREFIX + journeyId);
+    if (text === null) return undefined;
+    const saved = JSON.parse(text) as SavedRun;
+    const { runId, snapshot, keep } = saved;
+    const isWhole =
+      typeof runId === 'string' &&
+      isRecord(snapshot) &&
+      isRecord(snapshot.context) &&
+      isRecord(keep) &&
+      isRecord(keep.confirm) &&
+      typeof snapshot.activeAt === 'number' &&
+      snapshot.status === 'active';
+    if (isWhole && Date.now() - snapshot.activeAt < Math.max(KEEP, longestGap)) return saved;
+  } catch {
+    // Not ours, or cut short.
+  }
+  clearRun(journeyId);
+  return undefined;
+}

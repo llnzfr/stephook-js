@@ -32,7 +32,8 @@ describe('the browser entry', () => {
       output: { format: 'esm' },
     });
     const code = output.map((file) => ('code' in file ? file.code : '')).join('\n');
-    expect(code).toContain('createStephook');
+    // A phrase only the browser runtime has: the build is minified, so no name survives.
+    expect(code).toContain('is already registered');
     expect(code).not.toMatch(SERVER);
   });
 

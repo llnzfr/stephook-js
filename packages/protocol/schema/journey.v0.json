@@ -481,29 +481,48 @@
             "waitFor": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "pattern": "^[a-z0-9-]{1,64}$"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9-]{1,64}$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "Wait for the marked element."
                 },
                 {
                   "type": "object",
                   "properties": {
-                    "key": {
+                    "url": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,64}$"
-                    },
-                    "value": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 256
+                      "maxLength": 2048,
+                      "pattern": "^\\/[^?#\\s]*$",
+                      "description": "The page's path, such as /book/details. A * stands for one segment."
                     }
                   },
                   "required": [
-                    "key"
+                    "url"
                   ],
                   "additionalProperties": false
                 }
-              ],
-              "description": "Wait for the marked element."
+              ]
             },
             "id": {
               "type": "string",
