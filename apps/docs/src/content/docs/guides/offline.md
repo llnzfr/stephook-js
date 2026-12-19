@@ -14,8 +14,8 @@ free developer tier.
 
 ## Without a key
 
-With no site key, the SDK makes no network request. Journeys, catalogs and briefs come from your
-own files, served by `stephook dev`. These all work:
+With no site key, the SDK makes no network request. Journeys, catalogs and briefs come from local
+test data, served by `stephook dev`. These all work:
 
 - The observer, which follows a journey on the page whoever acts.
 - `perform`, which runs a journey from code.
