@@ -24,6 +24,16 @@ describe('the server entry', () => {
   });
 });
 
+describe('the testing entry', () => {
+  it('is built for Node, and no page entry holds any of it', async () => {
+    const testing = readFileSync(dist('testing.js'), 'utf8');
+    expect(testing).toContain('is for Playwright tests');
+    for (const file of ['browser.js', 'browser.global.js', 'server.js']) {
+      expect(readFileSync(dist(file), 'utf8')).not.toContain('is for Playwright tests');
+    }
+  });
+});
+
 describe('the browser entry', () => {
   it('pulls in no server code, as bundled on its own', async () => {
     const { output } = await rolldown({

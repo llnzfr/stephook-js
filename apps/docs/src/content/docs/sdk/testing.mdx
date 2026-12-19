@@ -1,0 +1,68 @@
+---
+title: Test a journey with Playwright
+description: Run a journey by its id in a Playwright test, answer its confirmations the way a person does, and assert the path and the goal.
+sidebar:
+  order: 6
+---
+
+import { Code } from '@astrojs/starlight/components';
+import testAJourney from '../../../samples/test-a-journey.ts?raw';
+
+The `@stephook/sdk/testing` entry point runs a journey in a Playwright test. You learn on every pull request that
+the journey still works, in seconds, with no model and no network call to StepHook. Real agents are
+a different test, and they use the harness you already have.
+
+Install `@playwright/test` next to the SDK. The helpers run in Node, so a page bundle never holds
+them: loading the entry point in a page throws.
+
+<Code code={testAJourney} lang="ts" title="test-a-journey.ts" />
+
+## What the page needs
+
+The helper acts through the SDK on your page, so the page has to give it a way in. The script tag
+sets `window.stephook`. In an app built from npm, assign the SDK object you import from
+`@stephook/sdk/browser` to `window.stephook` in your test build. Application code never performs a journey, and nothing in the
+production build needs this.
+
+Register the journeys on the page with the file the pull command wrote, as the SDK reads its local
+data. The journeys have to be on the page already: the helper never registers one.
+
+## `runJourney`
+
+`runJourney(page, id, args, options)` performs the journey on the `test` channel, so the run is
+recorded as a test's. It resolves with how the run went:
+
+- `path`: how it ended: `completed`, `declined`, `abandoned`, `failed`, `rejected` or `not_run`.
+- `goal`: `met` or `not_met`, once the run is over.
+- `stoppedAt`: the step it stopped at, when it did not complete.
+- `marker`: the `data-stephook-key` a step could not use, with what was wrong: `missing`,
+  `wrong_kind` or `repeated`, and what was there instead.
+- `results` and `report`: what the `read` steps returned and the goal's reported fields.
+
+At each `confirm` the helper presses the site's own control, with a real click, or declines with
+`confirm: 'decline'`. A confirm that is a dialog holds two controls whose keys add `-approve` and
+`-decline` to its own, such as `book-approve`; a confirm that is a button is pressed itself. The helper does nothing else to the page.
+
+To know which step is a `confirm`, it reads the journeys you give it with `journeys`: an array, a
+site bundle, a signed bundle as the pull command leaves it, or the path of a file. A journey with
+no confirmation does not need them. A signature is not checked: this is test data.
+
+## `expectJourney`
+
+`expectJourney(run)` has `toComplete()`, `toMeetGoal()` and `toBeDeclined()`. A failure names the
+journey, the step, and the key that was missing or of the wrong kind:
+
+```text
+Journey "get-quote" was expected to complete, but ended failed at step "cover", which looks for
+data-stephook-key="cover": no element on the page has it.
+```
+
+## `openJourneyLink`
+
+`openJourneyLink(page, url, options)` opens a journey link and checks that the page was filled and
+that the run stopped at the first `confirm`. It never presses the confirm: a link never submits.
+Pass `fields` to check what the link put in each field, by marker. The page has to set
+`window.stephook` before its own code starts the SDK, which the script tag does.
+
+The helper only listens to the page's events and calls `perform` as a test. It never changes what
+the visitor sees.
