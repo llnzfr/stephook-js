@@ -1,8 +1,9 @@
-/** The whole SDK in real Chromium: an agent calls the tool, the driver acts, the observer follows. */
-import { chromium, type Browser } from 'playwright';
+/** The whole SDK in a real browser: an agent calls the tool, the driver acts, the observer follows. */
+import type { Browser } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CallResult } from '../src/drivers/tool';
+import { browserType } from './engine.browser';
 
 const journey = {
   id: 'get-quote',
@@ -65,7 +66,7 @@ beforeAll(async () => {
     output: { format: 'iife', codeSplitting: false },
   });
   script = output[0].code;
-  browser = await chromium.launch();
+  browser = await browserType.launch();
 }, 60_000);
 afterAll(() => browser?.close());
 

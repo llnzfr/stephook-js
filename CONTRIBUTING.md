@@ -43,3 +43,12 @@ maintainer for the `no-docs-needed` label.
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities as described
 in the [security policy](SECURITY.md), not in a public issue.
+
+## Running the browser tests in another engine
+
+The SDK's browser tests run in Chromium. To run them in Firefox or WebKit:
+
+```sh
+pnpm --filter @stephook/sdk exec playwright install firefox
+STEPHOOK_BROWSER=firefox pnpm --filter @stephook/sdk test
+```
