@@ -16,8 +16,10 @@ const kindOf = (error: unknown) =>
   (error instanceof Error ? error.name : typeof error).slice(0, 64);
 
 /** An event as it is sent: nothing raw that was thrown. */
-function toWire({ error, ...event }: StephookEvent): Record<string, unknown> {
-  return event.type === 'sdk_error' ? { ...event, errorKind: kindOf(error) } : event;
+function toWire(event: StephookEvent): Record<string, unknown> {
+  if (!('error' in event)) return event;
+  const { error, ...rest } = event;
+  return { ...rest, thrown: kindOf(error) };
 }
 
 const size = (text: string) => new TextEncoder().encode(text).length;

@@ -130,7 +130,7 @@ describe('the tool', () => {
         },
       },
     });
-    expect(events).toMatchObject([{ type: 'tool_registered', toolName: 'get_quote' }]);
+    expect(events).toMatchObject([{ type: 'connection', ok: true, toolName: 'get_quote' }]);
   });
 
   it('is offered again, with no second tool, when settings change its description', async () => {
@@ -141,7 +141,7 @@ describe('the tool', () => {
     expect(tools.get('get_quote')!.tool.description).toBe('Price your car');
     publish(file({ 'get-quote': { tool: { description: 'Price your car' } } }));
     await settle();
-    expect(events.filter(({ type }) => type === 'tool_registered')).toHaveLength(2);
+    expect(events.filter(({ type }) => type === 'connection')).toHaveLength(2);
   });
 
   it('goes when the journey is turned off or removed', async () => {
@@ -171,7 +171,7 @@ describe('the tool', () => {
       perform: async () => ({ status: 'not_run' }),
     });
     await settle();
-    expect(events).toMatchObject([{ type: 'tool_unavailable', reason: 'insecure_context' }]);
+    expect(events).toMatchObject([{ type: 'connection', ok: false, reason: 'insecure_context' }]);
   });
 });
 

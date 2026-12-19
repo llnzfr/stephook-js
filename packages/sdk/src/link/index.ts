@@ -5,6 +5,7 @@
  */
 import { walkSteps, type JourneyData } from '@stephook/protocol';
 import { isPath } from '../path';
+import type { LinkLeft } from '../perform/args';
 import type { AgentDriver, DriverContext } from '../seams';
 
 /** The intents that change nothing. A journey with one may run to its end from a link. */
@@ -12,6 +13,15 @@ export const READ_ONLY = /^(search|view|check)\./;
 
 /** The longest name an agent can give itself in a link. */
 const NAME_LENGTH = 64;
+
+/** What a link left for the user, by argument name. Never a value, and never the link. */
+const fill = ({ missing, invalid, sensitive, unknown }: LinkLeft) => ({
+  type: 'partial_fill',
+  missing,
+  invalid,
+  ignored: sensitive,
+  unknown,
+});
 
 export function createLinkDriver(): AgentDriver {
   const attached = new Map<
@@ -47,20 +57,20 @@ export function createLinkDriver(): AgentDriver {
       }
 
       const from = Date.now();
+      const declared = via?.slice(0, NAME_LENGTH);
       let isFirst = !resumed;
       void context
         .perform(args, detached.signal, {
           left(report) {
             if (isFirst) {
-              context.emit({
-                type: 'link_opened',
-                ...report,
-                ...(via !== undefined && { declaredAgent: via.slice(0, NAME_LENGTH) }),
-              });
-            } else {
-              for (const argument of report.sensitive) {
-                context.emit({ type: 'link_value_ignored', argument, reason: 'sensitive' });
-              }
+              // Told for every link, also one that left nothing out: it is what the others are
+              // counted against.
+              context.emit({ ...fill(report), ...(declared !== undefined && { via: declared }) });
+            } else if (report.sensitive.length > 0) {
+              // A later page of the journey had a field no link may fill.
+              context.emit(
+                fill({ missing: [], invalid: [], sensitive: report.sensitive, unknown: 0 }),
+              );
             }
             isFirst = false;
           },
@@ -74,7 +84,7 @@ export function createLinkDriver(): AgentDriver {
             ...(result.goal !== undefined && { goal: result.goal }),
             ms: Date.now() - from,
             ...(kind !== undefined && { errorKind: kind }),
-            ...(step !== undefined && { step }),
+            ...(step !== undefined && { stepId: step }),
           });
         });
     },

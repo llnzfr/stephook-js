@@ -22,6 +22,8 @@ export interface SavedClick {
 
 export interface SavedRun {
   runId: string;
+  /** When the run started, in ms since the epoch. */
+  startedAt?: number;
   snapshot: RunSnapshot;
   keep: RunKeep;
   click?: SavedClick | undefined;

@@ -139,7 +139,9 @@ describe('a journey over two pages', { timeout: 20_000 }, () => {
     expect(all.filter(({ type }) => type === 'run_started')).toHaveLength(1);
     expect(new Set(all.filter(({ runId }) => runId).map(({ runId }) => runId)).size).toBe(1);
     expect(
-      all.filter(({ type }) => type === 'step').map(({ step, status }) => `${step} ${status}`),
+      all
+        .filter(({ type }) => type === 'transition')
+        .map(({ stepId, cause }) => `${stepId} ${cause}`),
     ).toEqual(['zip done', 'next done', 'details-page done', 'plan done', 'buy approved']);
     // What was kept for the next page holds nothing the visitor typed, and is gone at the end.
     expect(await saved()).toBeNull();
@@ -167,7 +169,7 @@ describe('a journey over two pages', { timeout: 20_000 }, () => {
     await page.waitForURL('**/help?*');
     expect(await ended()).toMatchObject({
       path: 'failed',
-      step: 'details-page',
+      stepId: 'details-page',
       errorKind: 'timeout',
     });
     expect(await saved()).toBeNull();
@@ -202,7 +204,7 @@ describe('a journey over two pages', { timeout: 20_000 }, () => {
     expect((await events('run_ended'))[0]).toMatchObject({
       path: 'abandoned',
       reason: 'stale',
-      step: 'zip',
+      stepId: 'zip',
       goal: 'unknown',
     });
     expect(await saved()).toBeNull();
@@ -225,7 +227,7 @@ describe('a journey over two pages', { timeout: 20_000 }, () => {
       journeyVersion,
       path: 'abandoned',
       reason: 'journey_changed',
-      step: expect.any(String),
+      stepId: expect.any(String),
     });
     expect(await saved()).toBeNull();
   });

@@ -193,15 +193,15 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(`${ORIGIN}/book#${LINK}&sh.via=Example%20Agent`);
     await page.getByText('Book it').waitFor();
     expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_person' }]);
-    expect(await heard('link_opened')).toEqual([
+    expect(await heard('partial_fill')).toEqual([
       {
-        type: 'link_opened',
+        type: 'partial_fill',
         journeyId: 'book-table',
         missing: [],
         invalid: [],
-        sensitive: [],
+        ignored: [],
         unknown: 0,
-        declaredAgent: 'Example Agent',
+        via: 'Example Agent',
       },
     ]);
     expect(await heard('run_started')).toMatchObject([{ channel: 'url' }]);
@@ -215,7 +215,11 @@ describe('a link', { timeout: 30_000 }, () => {
     expect(await heard('run_ended')).toMatchObject([
       { channel: 'url', path: 'completed', goal: 'met' },
     ]);
-    const steps = (await events('step')).map(({ step, status, actor }) => [step, status, actor]);
+    const steps = (await events('transition')).map(({ stepId, cause, actor }) => [
+      stepId,
+      cause,
+      actor,
+    ]);
     expect(steps).toEqual([
       ['date', 'done', 'url'],
       ['guests', 'done', 'url'],
@@ -241,7 +245,7 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.reload();
     await page.waitForTimeout(700);
     expect(await value('date')).toBe('');
-    expect(await heard('link_opened')).toHaveLength(1);
+    expect(await heard('partial_fill')).toHaveLength(1);
     expect(await events('link_performed')).toHaveLength(1);
   });
 
@@ -290,8 +294,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(
       `${ORIGIN}/book#sh.journey=book-table&sh.date=2027-03-01&sh.guests=zz9&sh.colour=crimson`,
     );
-    expect(await heard('link_opened')).toMatchObject([
-      { missing: ['email'], invalid: ['guests'], sensitive: [], unknown: 1 },
+    expect(await heard('partial_fill')).toMatchObject([
+      { missing: ['email'], invalid: ['guests'], ignored: [], unknown: 1 },
     ]);
     await expect.poll(() => value('date')).toBe('2027-03-01');
     expect(await value('guests')).toBe('');
@@ -303,7 +307,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.getByLabel('Email').fill('ana@mail.example');
     await page.getByLabel('Email').blur();
     await page.getByText('Book it').waitFor();
-    const steps = async () => (await events('step')).map(({ step, actor }) => [step, actor]);
+    const steps = async () =>
+      (await events('transition')).map(({ stepId, actor }) => [stepId, actor]);
     await expect.poll(steps).toEqual([
       ['date', 'url'],
       ['guests', 'page'],
@@ -334,8 +339,8 @@ describe('a link', { timeout: 30_000 }, () => {
     await page.goto(
       `${ORIGIN}/secrets#sh.journey=book-table&sh.date=2027-03-01&sh.password=hunter2&sh.card=card-number-x&sh.code=one-time-x`,
     );
-    expect(await heard('link_opened')).toMatchObject([
-      { missing: [], invalid: [], sensitive: ['password', 'card', 'code'], unknown: 0 },
+    expect(await heard('partial_fill')).toMatchObject([
+      { missing: [], invalid: [], ignored: ['password', 'card', 'code'], unknown: 0 },
     ]);
     await expect.poll(() => value('date')).toBe('2027-03-01');
     await page.waitForTimeout(300);
@@ -392,7 +397,7 @@ describe('a link', { timeout: 30_000 }, () => {
     const crossed = (await saved()) ?? kept;
     expect(crossed).not.toContain('s3cret');
     expect(await value('member')).toBe('');
-    expect(await heard('link_opened')).toMatchObject([{ sensitive: ['member'] }]);
+    expect(await heard('partial_fill')).toMatchObject([{ ignored: ['member'] }]);
 
     // The user types the one the link left, and the link goes on to the confirmation.
     await page.getByLabel('Member code').fill('s3cret');
@@ -410,8 +415,8 @@ describe('a link is left alone', { timeout: 30_000 }, () => {
     const { page, heard, events } = await visit({ clock: true });
     await page.goto(`${ORIGIN}/book#sh.journey=book-room&sh.date=2027-03-01`);
     await page.clock.fastForward(11_000);
-    expect(await heard('link_ignored')).toEqual([
-      { type: 'link_ignored', reason: 'unknown_journey' },
+    expect(await heard('unknown_journey')).toEqual([
+      { type: 'unknown_journey', name: 'book-room' },
     ]);
     expect(await events('run_started')).toEqual([]);
     // Its names are gone from the address bar all the same.
@@ -424,7 +429,7 @@ describe('a link is left alone', { timeout: 30_000 }, () => {
     expect(await heard('link_ignored')).toEqual([
       { type: 'link_ignored', journeyId: 'book-table', reason: 'wrong_page' },
     ]);
-    expect(await events('link_opened')).toEqual([]);
+    expect(await events('partial_fill')).toEqual([]);
   });
 
   it('when the journey is turned off, or no longer offered by link', async () => {

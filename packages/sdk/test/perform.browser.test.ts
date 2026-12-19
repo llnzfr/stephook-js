@@ -153,8 +153,8 @@ describe('perform, on a page with no WebMCP', { timeout: 20_000 }, () => {
     expect(await events('run_ended')).toMatchObject([
       { channel: 'bot', path: 'completed', goal: 'met' },
     ]);
-    const steps = await events('step');
-    expect(steps.map(({ step, status, actor }) => `${step} ${status} ${actor}`)).toEqual([
+    const steps = await events('transition');
+    expect(steps.map(({ stepId, cause, actor }) => `${stepId} ${cause} ${actor}`)).toEqual([
       'day done bot',
       'service done bot',
       'next done bot',

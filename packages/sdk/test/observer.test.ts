@@ -71,13 +71,16 @@ describe('a person', () => {
     await page.getByText('Send').click();
     await until('run_ended');
     expect(await story()).toEqual(all);
-    const steps = (await events()).filter(({ type }) => type === 'step');
+    const steps = (await events()).filter(({ type }) => type === 'transition');
     expect(steps[0]).toEqual({
-      type: 'step',
+      type: 'transition',
       channel: 'page',
-      step: 'zip',
-      status: 'done',
-      trusted: true,
+      stepId: 'zip',
+      stepKind: 'fill',
+      from: 'zip',
+      to: 'make',
+      cause: 'done',
+      isTrusted: true,
       actor: 'page',
     });
     expect(steps.every(({ actor = 'page' }) => actor === 'page')).toBe(true);
@@ -120,7 +123,7 @@ describe('a person', () => {
     expect((await run())?.value).toBe('make');
     await page.clock.runFor(30_000);
     expect(await story()).toEqual(['zip done', '= abandoned unknown']);
-    expect((await events()).at(-1)).toMatchObject({ reason: 'stale', step: 'make' });
+    expect((await events()).at(-1)).toMatchObject({ reason: 'stale', stepId: 'make' });
   });
 
   it('ends nothing by leaving: the run is kept for the next page', async () => {
@@ -153,16 +156,22 @@ describe('a driver', () => {
     await expect.poll(async () => (await run())?.value).toBe('send');
     await act(`document.querySelector('[data-stephook-key=send]').click()`);
     const ended = await until('run_ended');
-    expect(ended.filter(({ type }) => type !== 'step')).toMatchObject([
+    expect(ended.filter(({ type }) => type !== 'transition')).toMatchObject([
       { type: 'run_started', channel: 'webmcp' },
       { type: 'run_ended', channel: 'webmcp', path: 'completed', goal: 'met' },
     ]);
-    expect(ended.filter(({ type }) => type === 'step')).toEqual(
+    expect(ended.filter(({ type }) => type === 'transition')).toEqual(
       [
-        { type: 'step', step: 'zip', status: 'done', trusted: false, actor: 'webmcp' },
-        { type: 'step', step: 'send', status: 'done', trusted: false, actor: 'webmcp' },
-        { type: 'step', step: 'price', status: 'done' },
-      ].map((event) => ({ ...event, channel: 'webmcp' })),
+        { stepId: 'zip', stepKind: 'fill', to: 'send', isTrusted: false, actor: 'webmcp' },
+        { stepId: 'send', stepKind: 'click', to: 'price', isTrusted: false, actor: 'webmcp' },
+        { stepId: 'price', stepKind: 'read', to: 'goal' },
+      ].map((event) => ({
+        ...event,
+        type: 'transition',
+        from: event.stepId,
+        cause: 'done',
+        channel: 'webmcp',
+      })),
     );
     // The value is for the agent, and is in no event.
     expect((await run())?.context.results).toEqual({ price: '$82' });
@@ -214,13 +223,14 @@ describe('an input the site refuses', () => {
     await until('run_ended');
     expect(await story()).toEqual([...all.slice(0, 3), 'send rejected', ...all.slice(3)]);
     expect(await events()).toContainEqual({
-      type: 'step',
+      type: 'step_error',
       channel: 'page',
       actor: 'page',
-      step: 'send',
-      status: 'rejected',
+      stepId: 'send',
+      stepKind: 'click',
+      marker: 'send',
       errorKind: 'rejected',
-      trusted: true,
+      isTrusted: true,
     });
     expect(JSON.stringify(await events())).not.toContain('5-digit');
   });
@@ -284,9 +294,10 @@ describe('a step that can not go on', () => {
     channel: 'page',
     path: 'failed',
     goal: 'unknown',
-    step: 'second',
+    stepId: 'second',
     marker: 'second',
     errorKind,
+    ms: expect.any(Number) as number,
   });
 
   it.each([
@@ -338,7 +349,7 @@ describe('a step that can not go on', () => {
       path: 'failed',
       goal: 'unknown',
       errorKind: 'timeout',
-      step: 'ready',
+      stepId: 'ready',
     });
   });
 });
@@ -457,7 +468,10 @@ describe('a response goal', () => {
     const { story, run, recorded } = await ended(how, 201, body);
     expect(await story()).toEqual(['send done', 'price done', '= completed met']);
     expect((await run())?.context.report).toEqual({ plan: 'full' });
-    expect(JSON.stringify(recorded)).not.toMatch(/secret-7|full/);
+    // Only the fields the goal names leave the page, on the event that ends the run.
+    expect(recorded.at(-1)).toMatchObject({ type: 'run_ended', report: { plan: 'full' } });
+    expect(JSON.stringify(recorded)).not.toContain('secret-7');
+    expect(JSON.stringify(recorded.slice(0, -1))).not.toContain('full');
   });
 
   it.each([
@@ -470,6 +484,7 @@ describe('a response goal', () => {
       channel: 'page',
       path: 'completed',
       goal: 'not_met',
+      ms: expect.any(Number) as number,
     });
     expect(await story()).toEqual(['send done', 'price done', '= completed not_met']);
   });
@@ -624,7 +639,7 @@ describe('the path and the goal', () => {
     expect(await story()).toEqual(['send done']);
     await page.clock.runFor(2000);
     expect(await story()).toEqual(['send done', 'note skipped']);
-    expect((await events()).map(({ type }) => type)).not.toContain('marker_error');
+    expect((await events()).map(({ type }) => type)).not.toContain('step_error');
   });
 
   it('still fails a read the journey needs', async () => {

@@ -7,6 +7,7 @@ import {
   type StepState,
 } from '@stephook/protocol';
 import type { Run, RunSnapshot } from '../engine';
+import type { EventInput } from '../events';
 import { describeMark, markedAround, type Mark } from '../markers';
 import type { ObserverContext } from '../seams';
 import {
@@ -116,6 +117,8 @@ export function observeJourney(
 
   let run: Run | undefined;
   let runId = '';
+  /** When the run in progress started, on this page or an earlier one. */
+  let startedAt = 0;
   let visit: Visit | undefined;
   let click: Click | undefined;
   /** The fields and confirmations answered in this run, by mark, in whatever order. */
@@ -165,30 +168,71 @@ export function observeJourney(
     }
   }
 
-  const emit = (type: string, fields: Record<string, unknown>) =>
-    context.emit({
+  /** While a step event is being sent: what it sets off waits here, so the step is told first. */
+  let later: EventInput[] | undefined;
+
+  const emit = (type: string, fields: Record<string, unknown>) => {
+    const event: EventInput = {
       type,
       journeyVersion: machine.hash,
       runId,
       channel: context.channel(),
       ...fields,
-    });
+    };
+    if (later) later.push(event);
+    else context.emit(event);
+  };
+
+  /** A fatal error of the run in progress that `step_error` has already told. */
+  let told = false;
 
   const send = (event: StepEvent, status?: Status, act?: Act) => {
-    if (status !== undefined) {
-      const { step } = event as { step: string };
-      emit('step', {
-        step,
-        status,
-        // The kind only: the site's message can quote what the person typed.
-        ...(status === 'rejected' && { errorKind: 'rejected' }),
-        // Who did it: the channel that performed it, or `page` for input on the page itself.
-        ...(act && { trusted: act.trusted, actor: act.actor ?? 'page' }),
+    const current = run!;
+    const sent =
+      act?.actor && 'step' in event ? ({ ...event, actor: act.actor } as StepEvent) : event;
+    if (status === undefined) return current.send(sent);
+
+    const { step } = event as { step: string };
+    const state = steps.get(step);
+    const before = current.snapshot();
+    const queue: EventInput[] = (later = []);
+    try {
+      current.send(sent);
+    } finally {
+      later = undefined;
+    }
+    const after = current.snapshot();
+    const about = {
+      stepId: step,
+      ...(state && { stepKind: state.kind }),
+      // Who did it: the channel that performed it, or `page` for input on the page itself.
+      ...(act && { isTrusted: act.trusted, actor: act.actor ?? 'page' }),
+    };
+    if (status === 'rejected') {
+      // The kind only: the site's message can quote what the person typed.
+      emit('step_error', {
+        ...about,
+        errorKind: 'rejected',
+        ...(state?.marker !== undefined && { marker: state.marker }),
+      });
+    } else {
+      if (status === 'approved' || status === 'declined') {
+        emit('confirm', {
+          ...about,
+          level: state?.level ?? 'ask',
+          answer: status === 'approved' ? 'confirmed' : 'declined',
+        });
+      }
+      emit('transition', {
+        ...about,
+        from: before.value,
+        to: after.value,
+        cause: status,
+        // The run was not at this step: nothing moved.
+        ...((after.context.offPath ?? 0) > (before.context.offPath ?? 0) && { offPath: true }),
       });
     }
-    run!.send(
-      act?.actor && 'step' in event ? ({ ...event, actor: act.actor } as StepEvent) : event,
-    );
+    for (const each of queue) context.emit(each);
   };
 
   /**
@@ -203,7 +247,13 @@ export function observeJourney(
   /** Keeps the run for the next page: its state, and a click that may be what leads there. */
   const save = () => {
     if (run?.snapshot().status !== 'active') return;
-    saveRun(journey.id, { runId, snapshot: run.snapshot(), keep: context.keep(), click });
+    saveRun(journey.id, {
+      runId,
+      startedAt,
+      snapshot: run.snapshot(),
+      keep: context.keep(),
+      click,
+    });
   };
 
   /** Follows a run until it ends. */
@@ -230,6 +280,8 @@ export function observeJourney(
     if (saved === undefined) return;
     const { snapshot, keep } = saved;
     runId = saved.runId;
+    startedAt = saved.startedAt ?? snapshot.activeAt;
+    told = false;
     if (snapshot.hash !== machine.hash) {
       // The journey changed between two pages. A run never goes on on another version.
       clearRun(journey.id);
@@ -240,8 +292,9 @@ export function observeJourney(
         channel: keep.channel,
         path: 'abandoned',
         goal: snapshot.context.goal,
-        step: snapshot.value,
+        stepId: snapshot.value,
         reason: 'journey_changed',
+        ms: Date.now() - (saved.startedAt ?? snapshot.activeAt),
       });
       return;
     }
@@ -255,20 +308,40 @@ export function observeJourney(
     follow(restored);
   };
 
-  const ended = ({ value, context: { goal: met, step, error, reason } }: RunSnapshot) => {
+  const ended = ({ value, context: { goal: met, step, error, reason, report } }: RunSnapshot) => {
     clearTimeout(timer);
     clearRun(journey.id);
     run = visit = click = held = undefined;
+    const state = step === undefined ? undefined : steps.get(step);
+    const at = {
+      ...(step !== undefined && { stepId: step }),
+      ...(state && { stepKind: state.kind }),
+    };
+    if (error && !told) {
+      // An error the run met by itself, such as a step that waited too long.
+      emit('step_error', {
+        ...at,
+        errorKind: error.kind,
+        ...(error.marker !== undefined && { marker: error.marker }),
+      });
+    }
+    // Nobody answered: the question went stale with the run.
+    if (reason === 'stale' && state?.kind === 'confirm') {
+      emit('confirm', { ...at, level: state.level ?? 'ask', answer: 'stale' });
+    }
     emit('run_ended', {
       // Two facts: how the journey went, and whether its goal was met.
       path: value,
       goal: met,
-      ...(step !== undefined && { step }),
+      ...(step !== undefined && { stepId: step }),
       ...(reason && { reason }),
       ...(error && {
         errorKind: error.kind,
         ...(error.marker !== undefined && { marker: error.marker }),
       }),
+      ms: Date.now() - startedAt,
+      // Only the fields the journey's goal names.
+      ...(report !== undefined && { report }),
     });
     startWasVisible = isMarkerVisible(goal.start);
     watch();
@@ -279,6 +352,8 @@ export function observeJourney(
     if (started === undefined) return;
     run = started;
     runId = uuid();
+    startedAt = Date.now();
+    told = false;
     visit = click = held = undefined;
     answers = new Map();
     typing = undefined;
@@ -385,10 +460,12 @@ export function observeJourney(
     const problem = kind === 'unexpected' ? undefined : problemWith(state.kind, mark);
     if (problem) {
       // For whoever fixes the page: what the step looked for, and what was there.
-      emit('marker_error', {
-        step: id,
+      told = true;
+      emit('step_error', {
+        stepId: id,
         stepKind: state.kind,
-        key: mark.marker,
+        errorKind: kind,
+        marker: mark.marker,
         ...(mark.value !== undefined && { value: mark.value }),
         ...problem,
       });

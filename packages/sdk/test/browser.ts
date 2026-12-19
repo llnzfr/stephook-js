@@ -93,10 +93,12 @@ export async function open(
     page,
     events,
     until,
-    /** Each step event as `step status`, then the run's path and goal. */
+    /** Each step as `step cause`, then the run's path and goal. */
     async story() {
       return (await events()).flatMap((event) => {
-        if (event.type === 'step') return [`${event.step} ${event.status}`];
+        if (event.type === 'transition') return [`${event.stepId} ${event.cause}`];
+        if (event.type === 'step_error' && event.errorKind === 'rejected')
+          return [`${event.stepId} rejected`];
         if (event.type === 'run_ended') return [`= ${event.path} ${event.goal}`];
         return event.type === 'sdk_error' ? [`! ${event.error}`] : [];
       });

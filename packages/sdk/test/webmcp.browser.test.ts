@@ -85,7 +85,7 @@ async function open() {
         const { stephook } = window as unknown as {
           stephook: { on(type: string, handler: () => void): void; init(options: object): void };
         };
-        stephook.on('tool_registered', resolve);
+        stephook.on('connection', resolve);
         stephook.init({ journeys: [the] });
       }),
     journey,

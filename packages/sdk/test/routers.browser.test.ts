@@ -64,12 +64,12 @@ describe('a link on a site that routes with #', { timeout: 60_000 }, () => {
       const events = () =>
         page.evaluate(() =>
           (window as unknown as { events: { type: string; status?: string }[] }).events
-            .filter(({ type }) => type.startsWith('link_'))
+            .filter(({ type }) => type === 'partial_fill' || type === 'link_performed')
             .map(({ type, status }) => `${type} ${status ?? ''}`.trim()),
         );
       await expect
         .poll(events, { timeout: 8000 })
-        .toEqual(['link_opened', 'link_performed waiting_for_person']);
+        .toEqual(['partial_fill', 'link_performed waiting_for_person']);
       // Only the link's names are gone. The route is the router's, as it was.
       expect(await page.evaluate(() => location.href)).toBe(`${ORIGIN}/#/book`);
 

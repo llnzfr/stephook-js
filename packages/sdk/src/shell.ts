@@ -1,6 +1,7 @@
 import {
   compileJourney,
   EVENT_SCHEMA_VERSION,
+  isJourneyId,
   toJourneyData,
   type Adapter,
   type Journey,
@@ -391,8 +392,13 @@ export function createStephook(parts: Parts): Stephook {
     openLink();
     setTimeout(() => {
       if (link !== taken) return;
-      const known = registry.has(taken.journey);
-      ignoreLink(known ? 'not_ready' : 'unknown_journey', known ? taken.journey : undefined);
+      if (registry.has(taken.journey)) return ignoreLink('not_ready', taken.journey);
+      link = undefined;
+      // The name goes on only if it could be a journey's: a link can say anything.
+      bus.emit({
+        type: 'unknown_journey',
+        name: isJourneyId(taken.journey) ? taken.journey : 'invalid',
+      });
     }, LINK_WAIT);
   };
 
