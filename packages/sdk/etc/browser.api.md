@@ -14,12 +14,9 @@ export type EventHandler = (event: StephookEvent) => void;
 
 // @public (undocumented)
 export interface InitOptions {
+    bundleUrl?: string;
     debug?: boolean;
-    environment?: string;
-    // (undocumented)
     journeys?: readonly Journey[];
-    publicKeys?: readonly SettingsPublicKey[];
-    settingsUrl?: string;
     siteKey?: string;
 }
 
@@ -75,7 +72,7 @@ export type RejectReason = 'bad_shape' |
 'missing_alg' | 'unknown_key' | 'bad_signature' |
 /** The browser could not check the signatures, for example on a page without HTTPS. */
 'unverifiable' |
-/** The file is for another site or environment. */
+/** The bundle is for another site. */
 'wrong_site' |
 /** Its version is lower than one already applied. */
 'rollback';
@@ -86,14 +83,6 @@ export interface SdkErrorEvent extends StephookEvent {
     error: unknown;
     // (undocumented)
     type: 'sdk_error';
-}
-
-// @public (undocumented)
-export interface SettingsPublicKey {
-    alg: string;
-    key: string;
-    // (undocumented)
-    kid: string;
 }
 
 // @public

@@ -63,6 +63,8 @@ A journey has no step that goes to a page. Your site does that, by its own links
   `reason: 'journey_changed'`. Doing the first step starts a run on the new version.
 - **Settings.** A run finishes on the settings it started on. A change your product team publishes
   in the middle of a run reaches the next run.
+- **A journey that changes while the page is open.** When a new bundle arrives with other steps
+  for a journey, the run in progress stops there and ends `abandoned` with `journey_changed`.
 
 ## Calls and pages
 

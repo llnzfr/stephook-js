@@ -7,6 +7,7 @@ import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StephookEvent } from '../src/events';
 import { browserType } from './engine.browser';
+import { bundleUrl, createSigner, served, settingsFor } from './signed';
 
 const ORIGIN = 'https://shop.example';
 const SAVED = 'stephook.run.book-table';
@@ -82,11 +83,15 @@ type Recorded = StephookEvent & Record<string, unknown>;
 
 let browser: Browser;
 let script: string;
+let sign: (bundle: unknown) => Promise<string>;
 
 beforeAll(async () => {
+  const signer = await createSigner();
+  sign = signer.sign;
   const { output } = await build({
     input: 'page',
     plugins: [
+      signer.keys,
       {
         name: 'page',
         resolveId: (id) => (id === 'page' ? id : null),
@@ -115,7 +120,7 @@ afterAll(() => browser?.close());
 
 interface Visit {
   journey?: Record<string, unknown>;
-  /** A settings file the site hosts itself: the journey's part of it. */
+  /** What the site's bundle sets for the journey. Without it the page has no site key. */
   settings?: Record<string, unknown>;
   clock?: boolean;
 }
@@ -126,22 +131,13 @@ async function visit({ journey: given = journey(), settings, clock = false }: Vi
   if (clock) await page.clock.install();
   const requests: string[] = [];
   page.on('request', (request) => requests.push(`${request.url()} ${request.postData() ?? ''}`));
-  const current = { settings };
+  if (settings) {
+    const body = await sign(settingsFor('shop', 'book-table', settings));
+    await page.route(bundleUrl('shop'), (route) => route.fulfill(served(body)));
+  }
   await page.route(`${ORIGIN}/**`, (route) => {
     const { pathname } = new URL(route.request().url());
-    if (pathname === '/settings.json') {
-      return route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          site: 'shop',
-          environment: 'production',
-          version: 1,
-          publishedAt: '2027-01-01T00:00:00Z',
-          journeys: { 'book-table': current.settings },
-        }),
-      });
-    }
-    const options = current.settings ? { settingsUrl: '/settings.json' } : {};
+    const options = settings ? { siteKey: 'shop' } : {};
     return route.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><body>${pages[pathname] ?? '<h1>Not found</h1>'}
@@ -170,7 +166,7 @@ async function visit({ journey: given = journey(), settings, clock = false }: Vi
       return (field as HTMLInputElement).value;
     }, marker);
   const saved = () => page.evaluate((key) => sessionStorage.getItem(key), SAVED);
-  return { page, requests, current, events, heard, value, saved };
+  return { page, requests, events, heard, value, saved };
 }
 
 const LINK = 'sh.journey=book-table&sh.date=2027-03-01&sh.guests=4&sh.email=ana%40mail.example';
@@ -237,7 +233,7 @@ describe('a link', { timeout: 30_000 }, () => {
     const { page, events, heard } = await visit({
       settings: { confirm: { book: { required: false } } },
     });
-    // The page before saves the settings, so the page with the link starts on them.
+    // The page before saves the bundle, so the page with the link starts on it.
     await page.goto(`${ORIGIN}/other`);
     await expect
       .poll(() => page.evaluate(() => Object.keys(localStorage).length), { timeout: 5000 })

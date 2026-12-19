@@ -60,7 +60,7 @@ async function open(tagIntegrity = integrity, link = '') {
     if (url === 'https://shop.example/') {
       return route.fulfill({ body: page(tagIntegrity), contentType: 'text/html' });
     }
-    // The settings file: data, from StepHook. None exists yet for this key.
+    // The site's bundle: data, from StepHook. None exists yet for this key.
     return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } });
   });
   await tab.goto(`https://shop.example/${link}`);
@@ -80,10 +80,10 @@ describe('the script tag', () => {
       ]);
     const code = requests.filter(({ type }) => type === 'script');
     expect(code.map(({ url }) => url)).toEqual([CDN]);
-    // Its site key came from its own tag: it asked StepHook for that site's settings.
+    // Its site key came from its own tag: it asked StepHook for that site's bundle.
     const stephook = requests.filter(({ url }) => new URL(url).hostname.endsWith('stephook.com'));
     expect(stephook.map(({ url }) => url)).toEqual([
-      'https://cdn.stephook.com/settings/sk_test/production.json',
+      'https://cdn.stephook.com/v1/sk_test/bundle.json',
     ]);
     expect(stephook.every(({ type }) => type === 'fetch')).toBe(true);
   });

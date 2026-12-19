@@ -26,18 +26,21 @@ import type {
   Performer,
   PerformRequest,
 } from './seams';
-import type { SettingsClient, SettingsPublicKey } from './settings';
+import type { BundleClient } from './bundle';
 
 export interface InitOptions {
-  /** Without one, and without `settingsUrl`, the SDK makes no network request. */
+  /**
+   * The site's key. The SDK loads the site's bundle from StepHook with it: the journeys, and their
+   * settings. Without one the SDK makes no network request.
+   */
   siteKey?: string;
-  /** Defaults to `production`. */
-  environment?: string;
+  /** Journeys for tests and local work. A site's own journeys come from StepHook, by its key. */
   journeys?: readonly Journey[];
-  /** Where to fetch settings you host yourself. */
-  settingsUrl?: string;
-  /** The keys that sign the file at `settingsUrl`. Without them it need not be signed. */
-  publicKeys?: readonly SettingsPublicKey[];
+  /**
+   * For development: where `stephook dev` serves a bundle from this machine. It is used, unsigned,
+   * only with `debug` on and on a page that is on localhost; anywhere else it is ignored.
+   */
+  bundleUrl?: string;
   /** For development: checks each journey before it runs, and logs errors and warnings to the console. */
   debug?: boolean;
 }
@@ -126,7 +129,9 @@ export function createStephook(parts: Parts): Stephook {
   const registry = new Map<string, Registered>();
   const loading = new Map<Adapter, Promise<AgentDriver | undefined>>();
   let options: InitOptions | undefined;
-  let settings: SettingsClient | undefined;
+  let bundle: BundleClient | undefined;
+  /** The journeys of the bundle in use: each one's text, and what removes it. */
+  const published = new Map<string, { text: string; remove: () => void }>();
   /** The tool problems already reported: name clashes, and missing names or descriptions. */
   const clashes = new Set<string>();
   /** The channel acting on the page at this moment. */
@@ -139,7 +144,7 @@ export function createStephook(parts: Parts): Stephook {
 
   const layers = {
     variant: (key: string) => guard('variant', () => parts.variant?.(key)),
-    settings: () => guard('settings.get', () => settings?.get()),
+    bundle: () => guard('bundle.get', () => bundle?.get()),
   };
 
   /** Loads a driver once, however many journeys need it. */
@@ -202,7 +207,7 @@ export function createStephook(parts: Parts): Stephook {
           }
           attachment.keep = kept ?? {
             channel: [...attachment.calls][0]?.channel ?? 'page',
-            settings: settings?.version ?? null,
+            settings: bundle?.version ?? null,
             confirm,
             ...(attachment.link && { link: attachment.link }),
           };
@@ -561,6 +566,34 @@ export function createStephook(parts: Parts): Stephook {
     };
   };
 
+  /** Registers the journeys of the bundle in use, and removes those it no longer has. */
+  const publish = () => {
+    const journeys = guard('bundle.get', () => bundle?.get()?.journeys) ?? [];
+    const texts = new Map(journeys.map((journey) => [journey.id, JSON.stringify(journey)]));
+    for (const [id, { text, remove }] of [...published]) {
+      // A journey that changed is a new one: a run never goes on on another version.
+      if (texts.get(id) === text) continue;
+      published.delete(id);
+      remove();
+    }
+    for (const journey of journeys) {
+      if (published.has(journey.id)) continue;
+      const text = texts.get(journey.id)!;
+      // A journey the page's own code registered first keeps its id, and this one is reported.
+      if (registry.has(journey.id)) {
+        report(
+          'register',
+          new Error(
+            `The page's code registered a journey with the id "${journey.id}", so the one StepHook published is not used. Remove it from the page's code.`,
+          ),
+          journey.id,
+        );
+        continue;
+      }
+      published.set(journey.id, { text, remove: add(journey) });
+    }
+  };
+
   return {
     init(input = {}) {
       guard('init', () => {
@@ -571,21 +604,21 @@ export function createStephook(parts: Parts): Stephook {
           return;
         }
         options = { ...input };
-        const { siteKey, settingsUrl, journeys = [], debug } = options;
+        const { siteKey, bundleUrl, journeys = [], debug } = options;
         if (debug) {
           bus.on('sdk_error', ({ during, error }) => console.error(`[stephook] ${during}:`, error));
         }
-        if (siteKey !== undefined || settingsUrl !== undefined) {
-          guard('settings', () => {
-            settings = parts.createSettings({
+        const localUrl = debug ? bundleUrl : undefined;
+        if (siteKey !== undefined || localUrl !== undefined) {
+          guard('bundle', () => {
+            bundle = parts.createBundle({
               siteKey,
-              settingsUrl,
-              environment: input.environment,
-              publicKeys: input.publicKeys,
+              localUrl,
               onRejected: (reason) => bus.emit({ type: 'settings_rejected', reason }),
-              report: (error) => report('settings', error),
+              report: (error) => report('bundle', error),
             });
-            settings.subscribe(() => {
+            bundle.subscribe(() => {
+              publish();
               apply();
               for (const entry of [...registry.values()]) notify(entry);
             });
@@ -593,9 +626,10 @@ export function createStephook(parts: Parts): Stephook {
         }
         for (const entry of [...registry.values()]) start(entry);
         for (const journey of journeys) add(journey);
+        publish();
         parts.links?.(takeLink);
-        // Last, so the page starts on the saved copy and a fetched file changes it.
-        if (settings) void settings.refresh();
+        // Last, so the page starts on the saved copy and a fetched bundle changes it.
+        if (bundle) void bundle.refresh();
       });
     },
     register: add,

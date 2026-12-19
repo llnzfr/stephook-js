@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateBundle as checkBundle, type BundleValidation } from './bundle';
 import { toStepData } from '../data';
 import { stepKinds, type JourneyData, type Step, type StepData, type StepKind } from '../journey';
 import { kindsOf } from '../walk';
@@ -9,12 +10,12 @@ import { doneByMarker, doneByResponse, journeyShape, KEY, PAGE, stepSchemas } fr
 export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
 export { buildJsonSchema, intentSchema, journeySchema, SCHEMA_ID } from './schema';
 export {
-  buildSettingsJsonSchema,
-  SETTINGS_SCHEMA_ID,
+  buildBundleJsonSchema,
+  BUNDLE_SCHEMA_ID,
+  bundleSchema,
   settingsSchema,
-  validateSettings,
-  type SettingsValidation,
-} from './settings';
+  type BundleValidation,
+} from './bundle';
 export type { ValidationError } from './rules';
 
 export type ValidationResult =
@@ -275,4 +276,12 @@ export function validateJourney(value: unknown): ValidationResult {
 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, journey: journey as unknown as JourneyData, warnings: [] };
+}
+
+/**
+ * Checks a whole site bundle: its shape, each of its journeys, and that what names a journey names
+ * one the bundle has. For tools and tests: a page uses a smaller check.
+ */
+export function validateBundle(value: unknown): BundleValidation {
+  return checkBundle(value, validateJourney);
 }

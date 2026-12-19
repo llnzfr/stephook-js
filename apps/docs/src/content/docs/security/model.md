@@ -16,11 +16,11 @@ StepHook serves data, never code that runs on your page.
 - **The runtime is code you choose.** You bundle `@stephook/sdk` into your own build. A site
   without a build can load the same file from a public npm CDN. Pin the version and add a
   Subresource Integrity hash, so the page runs exactly that file.
-- **What StepHook serves is a settings file.** It is JSON. It says which journeys are on, the text
-  agents see, and which steps need the person to confirm. It holds no script, and the SDK never
-  runs anything from it.
-- **The settings file is signed.** The SDK applies it only if the signatures check out. See
-  [Settings signing](/security/settings-signing/).
+- **What StepHook serves is your site bundle.** It is JSON. It holds your journeys as lists of
+  steps on marked elements, which of them are on, the text agents see, and which steps need the
+  person to confirm. It holds no script, and the SDK never runs anything from it.
+- **The bundle is signed.** The SDK uses it only if the signatures check out. See
+  [Bundle signing](/security/settings-signing/).
 
 ## What StepHook never does to your page
 
@@ -39,12 +39,12 @@ own button. The SDK doesn't press it.
 
 ## Trust boundaries
 
-| Who or what              | Trusted to                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| Your page and your build | Run the SDK, and add the markers journeys point at                           |
-| StepHook's settings file | Turn journeys on or off, change text, and require confirmation. Nothing else |
-| The person               | Approve what a journey asks them to                                          |
-| The agent                | Nothing beyond what the page already allows a visitor                        |
+| Who or what              | Trusted to                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| Your page and your build | Run the SDK, and add the markers journeys point at                              |
+| StepHook's site bundle   | Say which steps a journey has, on your marked elements, and switch it on or off |
+| The person               | Approve what a journey asks them to                                             |
+| The agent                | Nothing beyond what the page already allows a visitor                           |
 
 ## What this page doesn't cover
 

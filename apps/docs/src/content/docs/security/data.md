@@ -8,8 +8,8 @@ sidebar:
 
 ## What the SDK sends today
 
-Nothing leaves the page except one request for the settings file, and only when you give the SDK a
-site key or a settings address. See [Content Security Policy](/security/csp/).
+Nothing leaves the page except one request for your site bundle, and only when you give the SDK a
+site key. See [Content Security Policy](/security/csp/).
 
 The SDK doesn't send events anywhere. A journey raises events on the page, and they go nowhere
 unless your own code subscribes to them.

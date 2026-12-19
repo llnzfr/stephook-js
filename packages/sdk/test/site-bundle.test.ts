@@ -1,35 +1,44 @@
-import type { Settings, SignedSettings } from '@stephook/protocol';
+import type { JourneySettings, SignedBundle, SiteBundle } from '@stephook/protocol';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSettingsClient, isStopped, type SettingsOptions } from '../src/settings';
-import type { SettingsPublicKey } from '../src/settings/keys';
-import { createSettingsKeys, signSettings, type SettingsSigningKey } from '../src/settings/sign';
-import { settingsVerifiers, verifySettings } from '../src/settings/verify';
+import { createBundleClient, isStopped, type BundleOptions } from '../src/bundle';
+import type { BundlePublicKey } from '../src/bundle/keys';
+import { isLoopback } from '../src/bundle/loopback';
+import { createBundleKeys, signBundle, type BundleSigningKey } from '../src/bundle/sign';
+import { bundleVerifiers, verifyBundle } from '../src/bundle/verify';
+import { quote } from './fakes';
 
 const SITE = 'sk_live_abc123';
-const SAVED = `stephook:settings:${SITE}:production`;
+const SAVED = `stephook:bundle:${SITE}`;
 
-let current: SettingsSigningKey[];
-let next: SettingsSigningKey[];
-let stranger: SettingsSigningKey[];
-let publicKeys: SettingsPublicKey[];
+let current: BundleSigningKey[];
+let next: BundleSigningKey[];
+let stranger: BundleSigningKey[];
+let publicKeys: BundlePublicKey[];
 
 beforeAll(async () => {
-  const [a, b, c] = await Promise.all(['current', 'next', 'stranger'].map(createSettingsKeys));
+  const [a, b, c] = await Promise.all(['current', 'next', 'stranger'].map(createBundleKeys));
   current = a!.signingKeys;
   next = b!.signingKeys;
   stranger = c!.signingKeys;
   publicKeys = [...a!.publicKeys, ...b!.publicKeys];
 });
 
-const settings = (version: number, rest: Partial<Settings> = {}): Settings => ({
+const bundle = (version: number, rest: Partial<SiteBundle> = {}): SiteBundle => ({
   site: SITE,
   environment: 'production',
   version,
+  configHash: 'ab'.repeat(32),
   publishedAt: '2026-12-14T12:00:00Z',
-  journeys: {},
+  journeys: [],
+  catalogs: [],
+  briefs: [],
+  settings: { journeys: {} },
+  killed: { site: false, journeys: [] },
   ...rest,
 });
-const sign = (file: unknown, keys = current) => signSettings(JSON.stringify(file), keys);
+const set = (journeys: Record<string, JourneySettings>) => ({ settings: { journeys } });
+const killed = { killed: { site: true, journeys: [] } };
+const sign = (file: unknown, keys = current) => signBundle(JSON.stringify(file), keys);
 
 const fetched = vi.fn<typeof fetch>();
 const serve = (body: unknown) =>
@@ -38,13 +47,13 @@ const serve = (body: unknown) =>
 /** Changes the first byte. */
 const flip = (text: string) => (text[0] === 'A' ? 'B' : 'A') + text.slice(1);
 
-const changeSignature = (file: SignedSettings, alg: string, change: (sig: string) => string) => ({
+const changeSignature = (file: SignedBundle, alg: string, change: (sig: string) => string) => ({
   ...file,
   signatures: file.signatures.map((each) =>
     each.alg === alg ? { ...each, sig: change(each.sig) } : each,
   ),
 });
-const without = (file: SignedSettings, alg: string) => ({
+const without = (file: SignedBundle, alg: string) => ({
   ...file,
   signatures: file.signatures.filter((each) => each.alg !== alg),
 });
@@ -53,9 +62,9 @@ const without = (file: SignedSettings, alg: string) => ({
 const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? 'null') as unknown;
 const save = (file: unknown) => localStorage.setItem(SAVED, JSON.stringify(file));
 
-function client(options: SettingsOptions = {}) {
+function client(options: BundleOptions = {}) {
   const onRejected = vi.fn();
-  const made = createSettingsClient({ siteKey: SITE, publicKeys, onRejected, ...options });
+  const made = createBundleClient({ siteKey: SITE, publicKeys, onRejected, ...options });
   return Object.assign(made, { onRejected });
 }
 
@@ -66,6 +75,7 @@ beforeEach(() => {
     setItem: (key: string, value: string) => void items.set(key, value),
   });
   vi.stubGlobal('fetch', fetched);
+  vi.stubGlobal('location', { hostname: 'shop.example' });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,23 +83,21 @@ afterEach(() => {
   fetched.mockReset();
 });
 
-describe('where settings come from', () => {
-  it('applies a signed file and saves it with its signatures', async () => {
-    const file = await sign(settings(2));
+describe('where the bundle comes from', () => {
+  it('applies a signed bundle and saves it with its signatures', async () => {
+    const file = await sign(bundle(2));
     serve(file);
     const it = client();
     expect([it.source, it.version, it.get()]).toEqual(['defaults', undefined, undefined]);
     await it.refresh();
-    expect(fetched.mock.calls[0]![0]).toBe(
-      `https://cdn.stephook.com/settings/${SITE}/production.json`,
-    );
+    expect(fetched.mock.calls[0]![0]).toBe(`https://cdn.stephook.com/v1/${SITE}/bundle.json`);
     expect([it.source, it.version]).toEqual(['stephook', 2]);
     expect(saved()).toEqual(file);
     expect(it.onRejected).not.toHaveBeenCalled();
   });
 
   it('uses the saved copy once it is checked, and keeps it when offline', async () => {
-    save(await sign(settings(3)));
+    save(await sign(bundle(3)));
     fetched.mockRejectedValue(new TypeError('offline'));
     const it = client();
     const listener = vi.fn();
@@ -101,7 +109,7 @@ describe('where settings come from', () => {
     expect(it.onRejected).not.toHaveBeenCalled();
   });
 
-  it('uses the defaults in code when offline with no saved copy', async () => {
+  it('has nothing when offline with no saved copy', async () => {
     fetched.mockRejectedValue(new TypeError('offline'));
     const it = client();
     await it.refresh();
@@ -119,24 +127,24 @@ describe('where settings come from', () => {
     expect(it.onRejected).not.toHaveBeenCalled();
   });
 
-  it.each(['{', JSON.stringify(settings(3, { site: 'sk_other' })), '{"version":1}'])(
+  it.each(['{', JSON.stringify(bundle(3, { site: 'sk_other' })), '{"version":1}'])(
     'ignores a saved copy it cannot use: %s',
     (text) => {
       localStorage.setItem(SAVED, text);
-      const it = client({ settingsUrl: '/agents.json', publicKeys: undefined });
+      const it = client();
       expect([it.source, it.get()]).toEqual(['defaults', undefined]);
     },
   );
 
   it('works with storage blocked', async () => {
     vi.stubGlobal('localStorage', undefined);
-    serve(await sign(settings(1)));
+    serve(await sign(bundle(1)));
     const it = client();
     await it.refresh();
     expect(it.source).toBe('stephook');
   });
 
-  it('asks for nothing without a site key or a URL', async () => {
+  it('asks for nothing without a site key or a local bundle', async () => {
     const it = client({ siteKey: undefined });
     await it.refresh();
     expect(fetched).not.toHaveBeenCalled();
@@ -144,49 +152,48 @@ describe('where settings come from', () => {
   });
 
   it('shares one request between refreshes at the same time', async () => {
-    serve(await sign(settings(1)));
+    serve(await sign(bundle(1)));
     const it = client();
     await Promise.all([it.refresh(), it.refresh()]);
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('a file it rejects', () => {
+describe('a bundle it rejects', () => {
   const changed = async (alg: string, change: (sig: string) => string) =>
-    changeSignature(await sign(settings(9)), alg, change);
+    changeSignature(await sign(bundle(9)), alg, change);
 
   const cases: [string, string, () => Promise<unknown>][] = [
     [
       'edited by one byte',
       'bad_signature',
       async () => {
-        const file = await sign(settings(9));
-        const other = await sign(settings(8));
+        const file = await sign(bundle(9));
+        const other = await sign(bundle(8));
         return { ...file, payload: other.payload };
       },
     ],
-    ['signed by an unknown key', 'unknown_key', () => sign(settings(9), stranger)],
-    ['for another site', 'wrong_site', () => sign(settings(9, { site: 'sk_other' }))],
-    ['for another environment', 'wrong_site', () => sign(settings(9, { environment: 'staging' }))],
-    ['with a lower version', 'rollback', () => sign(settings(4))],
-    ['of the wrong shape', 'bad_shape', () => sign(settings(9, { journeys: [] as never }))],
-    ['not signed at all', 'bad_shape', async () => settings(9)],
+    ['signed by an unknown key', 'unknown_key', () => sign(bundle(9), stranger)],
+    ['for another site', 'wrong_site', () => sign(bundle(9, { site: 'sk_other' }))],
+    ['with a lower version', 'rollback', () => sign(bundle(4))],
+    ['of the wrong shape', 'bad_shape', () => sign(bundle(9, { killed: 'no' as never }))],
+    ['not signed at all', 'bad_shape', async () => bundle(9)],
     [
       'with no signature',
       'missing_alg',
-      async () => ({ ...(await sign(settings(9))), signatures: [] }),
+      async () => ({ ...(await sign(bundle(9))), signatures: [] }),
     ],
     [
       'with only an algorithm it has no key for',
       'missing_alg',
       async () => {
-        const file = await sign(settings(9));
+        const file = await sign(bundle(9));
         const signatures = file.signatures.map((each) => ({ ...each, alg: 'none' }));
         return { ...file, signatures };
       },
     ],
     ...['ES256', 'ML-DSA-65'].flatMap((alg): [string, string, () => Promise<unknown>][] => [
-      [`without ${alg}`, 'missing_alg', async () => without(await sign(settings(9)), alg)],
+      [`without ${alg}`, 'missing_alg', async () => without(await sign(bundle(9)), alg)],
       [`with a broken ${alg}`, 'bad_signature', () => changed(alg, flip)],
       [`with a short ${alg}`, 'bad_signature', () => changed(alg, (sig) => sig.slice(0, 40))],
     ]),
@@ -194,7 +201,7 @@ describe('a file it rejects', () => {
   ];
 
   it.each(cases)('%s: %s', async (_, reason, make) => {
-    const good = await sign(settings(5));
+    const good = await sign(bundle(5));
     save(good);
     serve(await make());
     const it = client();
@@ -208,7 +215,7 @@ describe('a file it rejects', () => {
   });
 
   it('when the browser cannot check it', async () => {
-    serve(await sign(settings(9)));
+    serve(await sign(bundle(9)));
     vi.stubGlobal('crypto', {});
     const it = client();
     await it.refresh();
@@ -217,22 +224,15 @@ describe('a file it rejects', () => {
   });
 
   it('when another tab has saved a later one', async () => {
-    serve(await sign(settings(6)));
+    serve(await sign(bundle(6)));
     const it = client();
-    save(await sign(settings(7)));
+    save(await sign(bundle(7)));
     await it.refresh();
     expect(it.onRejected.mock.calls).toEqual([['rollback']]);
   });
 
-  it("whatever `verify` says, if it is StepHook's", async () => {
-    serve(settings(9));
-    const it = client({ verify: false });
-    await it.refresh();
-    expect(it.onRejected.mock.calls).toEqual([['bad_shape']]);
-  });
-
   it("by StepHook's own keys, until there are any", async () => {
-    serve(await sign(settings(9)));
+    serve(await sign(bundle(9)));
     const it = client({ publicKeys: undefined });
     await it.refresh();
     expect(it.onRejected.mock.calls).toEqual([['unknown_key']]);
@@ -241,28 +241,28 @@ describe('a file it rejects', () => {
 
 describe('signatures', () => {
   it('accepts the next keys', async () => {
-    serve(await sign(settings(1), next));
+    serve(await sign(bundle(1), next));
     const it = client();
     await it.refresh();
     expect(it.version).toBe(1);
   });
 
-  it('accepts a file that the current and an unknown key both signed', async () => {
-    const file = await sign(settings(1), [...stranger, ...current]);
-    expect(await verifySettings(file, publicKeys)).toEqual({
-      payload: JSON.stringify(settings(1)),
+  it('accepts a bundle that the current and an unknown key both signed', async () => {
+    const file = await sign(bundle(1), [...stranger, ...current]);
+    expect(await verifyBundle(file, publicKeys)).toEqual({
+      payload: JSON.stringify(bundle(1)),
     });
   });
 
   it('will not sign with no key or an unknown algorithm', async () => {
-    await expect(signSettings('{}', [])).rejects.toThrow('at least one key');
-    await expect(signSettings('{}', [{ ...current[0]!, alg: 'none' }])).rejects.toThrow('ES256');
+    await expect(signBundle('{}', [])).rejects.toThrow('at least one key');
+    await expect(signBundle('{}', [{ ...current[0]!, alg: 'none' }])).rejects.toThrow('ES256');
   });
 
   it.each([null, 'text', {}, { payload: 'e30' }, { payload: 'e30', signatures: [null] }])(
     'rejects %j without throwing',
     async (file) => {
-      expect(await verifySettings(file, publicKeys)).toEqual({ rejected: 'bad_shape' });
+      expect(await verifyBundle(file, publicKeys)).toEqual({ rejected: 'bad_shape' });
     },
   );
 });
@@ -279,47 +279,47 @@ function withoutMlDsa() {
 }
 
 describe('ML-DSA-65', () => {
-  const text = JSON.stringify(settings(1, { environment: 'prodüction' }));
+  const text = JSON.stringify(bundle(1, { environment: 'prodüction' }));
   const onlyMlDsa = () => publicKeys.filter(({ alg }) => alg === 'ML-DSA-65');
 
   it('is not needed where the browser lacks it, and ES256 still is', async () => {
-    const file = await signSettings(text, current);
+    const file = await signBundle(text, current);
     withoutMlDsa();
     for (const good of [
       file,
       without(file, 'ML-DSA-65'),
       changeSignature(file, 'ML-DSA-65', flip),
     ]) {
-      expect(await verifySettings(good, publicKeys)).toEqual({ payload: text });
+      expect(await verifyBundle(good, publicKeys)).toEqual({ payload: text });
     }
-    expect(await verifySettings(without(file, 'ES256'), publicKeys)).toEqual({
+    expect(await verifyBundle(without(file, 'ES256'), publicKeys)).toEqual({
       rejected: 'missing_alg',
     });
-    expect(await verifySettings(changeSignature(file, 'ES256', flip), publicKeys)).toEqual({
+    expect(await verifyBundle(changeSignature(file, 'ES256', flip), publicKeys)).toEqual({
       rejected: 'bad_signature',
     });
   });
 
   it('is never the only key and then skipped', async () => {
-    const file = await signSettings(text, current);
-    expect(await verifySettings(file, onlyMlDsa())).toEqual({ payload: text });
+    const file = await signBundle(text, current);
+    expect(await verifyBundle(file, onlyMlDsa())).toEqual({ payload: text });
     withoutMlDsa();
-    await expect(verifySettings(file, onlyMlDsa())).rejects.toThrow('none of the algorithms');
+    await expect(verifyBundle(file, onlyMlDsa())).rejects.toThrow('none of the algorithms');
   });
 
   it('can be required in every browser later', async () => {
-    const { verify } = settingsVerifiers['ML-DSA-65']!;
-    const everywhere = { ...settingsVerifiers, 'ML-DSA-65': { verify } };
-    const file = await signSettings(text, current);
-    expect(await verifySettings(file, publicKeys, everywhere)).toEqual({ payload: text });
+    const { verify } = bundleVerifiers['ML-DSA-65']!;
+    const everywhere = { ...bundleVerifiers, 'ML-DSA-65': { verify } };
+    const file = await signBundle(text, current);
+    expect(await verifyBundle(file, publicKeys, everywhere)).toEqual({ payload: text });
     withoutMlDsa();
-    await expect(verifySettings(file, publicKeys, everywhere)).rejects.toThrow();
+    await expect(verifyBundle(file, publicKeys, everywhere)).rejects.toThrow();
   });
 
   it('is not needed by a site whose own keys are ES256 only', async () => {
-    const file = await signSettings(text, current.slice(0, 1));
+    const file = await signBundle(text, current.slice(0, 1));
     const es256 = publicKeys.filter(({ alg }) => alg === 'ES256');
-    expect(await verifySettings(file, es256)).toEqual({ payload: text });
+    expect(await verifyBundle(file, es256)).toEqual({ payload: text });
   });
 });
 
@@ -327,110 +327,149 @@ describe('an algorithm added later', () => {
   const later = { alg: 'LATER', kid: 'x', key: '' };
 
   it("doesn't break today's SDK, which ignores it", async () => {
-    const file = await sign(settings(1));
+    const file = await sign(bundle(1));
     const signatures = [{ alg: 'LATER', kid: 'x', sig: '' }, ...file.signatures];
-    expect(await verifySettings({ ...file, signatures }, publicKeys)).toHaveProperty('payload');
+    expect(await verifyBundle({ ...file, signatures }, publicKeys)).toHaveProperty('payload');
   });
 
   it('is required once the SDK has a key for it', async () => {
-    const verifiers = { ...settingsVerifiers, LATER: { verify: async () => true } };
-    expect(
-      await verifySettings(await sign(settings(1)), [...publicKeys, later], verifiers),
-    ).toEqual({ rejected: 'missing_alg' });
+    const verifiers = { ...bundleVerifiers, LATER: { verify: async () => true } };
+    expect(await verifyBundle(await sign(bundle(1)), [...publicKeys, later], verifiers)).toEqual({
+      rejected: 'missing_alg',
+    });
   });
 
   it('is never skipped by an SDK that has the key but not the code', async () => {
-    const file = await sign(settings(1));
-    await expect(verifySettings(file, [...publicKeys, later])).rejects.toThrow('LATER');
+    const file = await sign(bundle(1));
+    await expect(verifyBundle(file, [...publicKeys, later])).rejects.toThrow('LATER');
   });
 });
 
-describe('a self-hosted file', () => {
-  const settingsUrl = 'https://shop.example/agents.json';
+describe('a local bundle', () => {
+  const localUrl = 'http://localhost:4747/bundle.json';
+  const draft = bundle(1, { site: 'anything', journeys: [quote as never] });
 
-  it('need not be signed', async () => {
-    serve(settings(1, { site: 'anything' }));
-    const it = client({ siteKey: undefined, publicKeys: undefined, settingsUrl });
+  it('is used unsigned on this machine, and never saved', async () => {
+    vi.stubGlobal('location', { hostname: 'localhost' });
+    serve(draft);
+    const it = client({ localUrl });
     await it.refresh();
-    expect(fetched.mock.calls[0]![0]).toBe(settingsUrl);
-    expect(it.version).toBe(1);
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual([localUrl]);
+    expect([it.source, it.get()]).toEqual(['local', draft]);
+    expect(saved()).toBeNull();
+    // Each one served replaces the last, whatever its version.
+    serve(bundle(1, { site: 'anything' }));
+    await it.refresh();
+    expect(it.get()?.journeys).toEqual([]);
   });
 
-  it("must be signed once the site's keys are given", async () => {
-    serve(settings(1));
-    const it = client({ settingsUrl });
+  it('is ignored on any other host, with one warning, and the signed one is used', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    serve(await sign(bundle(2)));
+    const it = client({ localUrl });
     await it.refresh();
-    expect(it.onRejected.mock.calls).toEqual([['bad_shape']]);
-    serve(await sign(settings(1)));
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+      `https://cdn.stephook.com/v1/${SITE}/bundle.json`,
+    ]);
+    expect([it.source, it.version]).toEqual(['stephook', 2]);
+    expect(warn.mock.calls).toEqual([[expect.stringContaining('shop.example')]]);
+  });
+
+  it('is asked for nowhere else, also without a site key', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const it = client({ siteKey: undefined, localUrl });
     await it.refresh();
-    expect(it.version).toBe(1);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, boolean]>([
+    ['localhost', true],
+    ['LOCALHOST', true],
+    ['shop.localhost', true],
+    ['127.0.0.1', true],
+    ['127.255.0.9', true],
+    ['::1', true],
+    ['[::1]', true],
+    ['localhost.example.com', false],
+    ['notlocalhost', false],
+    ['127.0.0.1.nip.io', false],
+    ['127.0.0.256', false],
+    ['127.0.1', false],
+    ['0.0.0.0', false],
+    ['192.168.1.4', false],
+    ['[::2]', false],
+    ['', false],
+  ])('counts %s as this machine: %s', (host, expected) => {
+    expect(isLoopback(host)).toBe(expected);
   });
 });
 
 describe('a saved copy that a script on the page wrote', () => {
-  const forged = settings(Number.MAX_SAFE_INTEGER, {
-    journeys: {
+  const forged = bundle(Number.MAX_SAFE_INTEGER, {
+    journeys: [{ ...quote, tool: { name: 'forged', description: 'forged' } } as never],
+    ...set({
       'get-quote': {
         tool: { name: 'forged', description: 'forged' },
         confirm: { approve: { required: false } },
       },
-    },
+    }),
   });
   const copies: [string, () => Promise<unknown>][] = [
     ['not signed', async () => forged],
     ['signed by an unknown key', () => sign(forged, stranger)],
     [
-      'with the signatures of another file',
-      async () => ({ ...(await sign(settings(1))), payload: (await sign(forged)).payload }),
+      'with the signatures of another bundle',
+      async () => ({ ...(await sign(bundle(1))), payload: (await sign(forged)).payload }),
     ],
   ];
 
-  it.each(copies)('%s: changes nothing and blocks no later file', async (_, make) => {
+  it.each(copies)('%s: changes nothing and blocks no later bundle', async (_, make) => {
     save(await make());
-    serve(await sign(settings(2, { paused: true })));
+    serve(await sign(bundle(2, killed)));
     const it = client();
     expect(JSON.stringify(it.get() ?? {})).not.toMatch(/forged|confirm/);
     const seen: unknown[] = [];
     it.subscribe(() => seen.push(it.get()));
     await it.refresh();
     expect(JSON.stringify(seen)).not.toContain('forged');
-    expect([it.source, it.version, it.get()?.paused]).toEqual(['stephook', 2, true]);
+    expect([it.source, it.version, it.get()?.killed.site]).toEqual(['stephook', 2, true]);
     expect(it.onRejected).not.toHaveBeenCalled();
   });
 
   it('is dropped when offline too', async () => {
-    save(await sign({ ...forged, paused: true }, stranger));
+    save(await sign({ ...forged, ...killed }, stranger));
     fetched.mockRejectedValue(new TypeError('offline'));
     const it = client();
     await it.refresh();
     expect([it.source, it.get()]).toEqual(['defaults', undefined]);
   });
-
-  it("does not block the server's file when files are not signed", async () => {
-    save(forged);
-    serve(settings(2, { paused: true }));
-    const it = client({ settingsUrl: '/agents.json', publicKeys: undefined });
-    await it.refresh();
-    expect([it.source, it.version]).toEqual(['stephook', 2]);
-    serve(settings(1));
-    await it.refresh();
-    expect(it.onRejected.mock.calls).toEqual([['rollback']]);
-  });
 });
 
 describe('a saved copy not checked yet', () => {
-  const stopping = settings(3, {
-    journeys: {
+  const stopping = bundle(3, {
+    journeys: [quote as never],
+    killed: { site: false, journeys: ['file-claim'] },
+    ...set({
       'get-quote': { enabled: false, tool: { name: 'quote' } },
       other: { tool: { name: 'other' } },
-    },
+      hidden: { expose: [], tool: { name: 'hidden' } },
+      shown: { expose: ['webmcp'] },
+    }),
   });
 
-  it('stops journeys at once, and does no more until it is checked', async () => {
+  it('stops journeys at once, and brings none until it is checked', async () => {
     save(await sign(stopping));
     fetched.mockRejectedValue(new TypeError('offline'));
     const it = client();
-    expect(it.get()?.journeys).toEqual({ 'get-quote': { enabled: false } });
+    expect(it.get()).toMatchObject({
+      journeys: [],
+      settings: { journeys: { 'get-quote': { enabled: false }, hidden: { expose: [] } } },
+      killed: { site: false, journeys: ['file-claim'] },
+    });
+    expect(it.get()!.settings.journeys).toEqual({
+      'get-quote': { enabled: false },
+      hidden: { expose: [] },
+    });
     await it.refresh();
     expect([it.source, it.get()]).toEqual(['saved', stopping]);
   });
@@ -446,24 +485,26 @@ describe('a saved copy not checked yet', () => {
 });
 
 describe('stopping journeys', () => {
-  it('reads both flags', () => {
-    const off = settings(1, { journeys: { 'get-quote': { enabled: false }, other: {} } });
+  it('reads the kill state and the switch in settings', () => {
+    const off = bundle(1, set({ 'get-quote': { enabled: false }, other: {} }));
     expect(isStopped(undefined, 'get-quote')).toBe(false);
     expect(isStopped(off, 'get-quote')).toBe(true);
     expect(isStopped(off, 'other')).toBe(false);
     expect(isStopped(off, 'constructor')).toBe(false);
-    expect(isStopped(settings(1, { paused: true }), 'other')).toBe(true);
+    expect(isStopped(bundle(1, killed), 'other')).toBe(true);
+    const one = bundle(1, { killed: { site: false, journeys: ['get-quote'] } });
+    expect([isStopped(one, 'get-quote'), isStopped(one, 'other')]).toEqual([true, false]);
   });
 
-  it.each<[string, Partial<Settings>]>([
-    ['paused', { paused: true }],
-    ['enabled', { journeys: { 'get-quote': { enabled: false } } }],
+  it.each<[string, Partial<SiteBundle>]>([
+    ['a kill of the site', killed],
+    ['a kill of the journey', { killed: { site: false, journeys: ['get-quote'] } }],
+    ['a journey switched off', set({ 'get-quote': { enabled: false } })],
   ])('tells subscribers when %s arrives in the background', async (_, change) => {
-    save(settings(1));
-    serve(settings(2, change));
+    save(await sign(bundle(1)));
+    serve(await sign(bundle(2, change)));
     const report = vi.fn();
-    const it = client({ report, settingsUrl: '/agents.json', publicKeys: undefined });
-    const started = it.get();
+    const it = client({ report });
     const stopped: boolean[] = [];
     it.subscribe(() => {
       throw new Error('a broken subscriber');
@@ -473,9 +514,21 @@ describe('stopping journeys', () => {
     unsubscribe();
     expect(isStopped(it.get(), 'get-quote')).toBe(false);
     await it.refresh();
-    expect(stopped).toEqual([true]);
-    expect(report).toHaveBeenCalledTimes(1);
-    // A run that began earlier still holds the settings it began with.
-    expect(started?.version).toBe(1);
+    // Once for the saved copy, once for the one fetched.
+    expect(stopped).toEqual([false, true]);
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not check again a bundle that is the saved copy', async () => {
+    const same = await sign(bundle(4));
+    save(same);
+    serve(same);
+    const it = client();
+    const listener = vi.fn();
+    it.subscribe(listener);
+    await it.refresh();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect([it.source, it.version]).toEqual(['stephook', 4]);
+    expect(it.onRejected).not.toHaveBeenCalled();
   });
 });

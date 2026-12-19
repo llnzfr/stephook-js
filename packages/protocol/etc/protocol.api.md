@@ -31,6 +31,32 @@ export type BranchStep<S = SchemaInput> = StepBase & Only<'branch'> & {
     branch: readonly BranchCase<S>[];
 };
 
+// @public
+export interface Brief {
+    journeys: string[];
+    // (undocumented)
+    slug: string;
+    // (undocumented)
+    summary: string;
+    // (undocumented)
+    title: string;
+}
+
+// @public (undocumented)
+export interface BundleSignature {
+    alg: string;
+    kid: string;
+    sig: string;
+}
+
+// @public
+export interface Catalog {
+    // (undocumented)
+    id: string;
+    key: string;
+    url: string;
+}
+
 // @public (undocumented)
 export type ChooseStep<S = SchemaInput> = StepBase & Only<'choose' | 'schema' | 'optional'> & {
     choose: Locator;
@@ -382,6 +408,12 @@ export interface JsonSchema {
     type?: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'null';
 }
 
+// @public
+export interface Killed {
+    journeys: string[];
+    site: boolean;
+}
+
 // @public (undocumented)
 export type LinkShape = (typeof linkShapes)[number];
 
@@ -519,32 +551,40 @@ export type SchemaInput = JsonSchema | StandardSchema;
 
 // @public
 export interface Settings {
-    // (undocumented)
-    $schema?: string;
-    // (undocumented)
-    environment: string;
     journeys: Record<string, JourneySettings>;
     links?: LinkShape;
-    paused?: boolean;
-    // (undocumented)
-    publishedAt: string;
-    // (undocumented)
-    site: string;
-    version: number;
-}
-
-// @public (undocumented)
-export interface SettingsSignature {
-    alg: string;
-    kid: string;
-    sig: string;
 }
 
 // @public
-export interface SignedSettings {
+export interface SignedBundle {
     payload: string;
     // (undocumented)
-    signatures: SettingsSignature[];
+    signatures: BundleSignature[];
+}
+
+// @public
+export interface SiteBundle {
+    // (undocumented)
+    $schema?: string;
+    allowedHosts?: string[];
+    // (undocumented)
+    briefs: Brief[];
+    // (undocumented)
+    catalogs: Catalog[];
+    configHash: string;
+    // (undocumented)
+    environment: string;
+    ingest?: string;
+    // (undocumented)
+    journeys: JourneyData[];
+    // (undocumented)
+    killed: Killed;
+    // (undocumented)
+    publishedAt: string;
+    // (undocumented)
+    settings: Settings;
+    site: string;
+    version: number;
 }
 
 // @public

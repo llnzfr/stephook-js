@@ -203,51 +203,83 @@ records a hash of the journey, so a saved run is never continued on another vers
 can't be `goal` or a path's name. `coerceRead(text, schema)` turns a `read` step's text into
 its value.
 
-## Settings
+## Site bundle
 
-A settings file changes a journey without a release: whether it runs, which adapters offer it, its
-tool's name and description, and whether a step needs confirmation. It is data only, for one site and environment, and the format is
-open, so a site can host its own. `Settings` is its type and `settings.v0.json` its JSON Schema.
+The site bundle is everything StepHook publishes for one site and environment, in one file: its
+journeys, catalogs and briefs, their settings, and what is stopped. It is data only. A page loads it
+by its site key. `SiteBundle` is its type and `bundle.v0.json` its JSON Schema.
 
 ```json
 {
-  "$schema": "https://stephook.com/schemas/settings/v0.json",
-  "site": "sk_live_abc123",
+  "$schema": "https://stephook.com/schemas/bundle/v0.json",
+  "site": "use1_abc123",
   "environment": "production",
   "version": 42,
+  "configHash": "9f2c…",
   "publishedAt": "2026-12-14T12:00:00Z",
-  "paused": false,
-  "journeys": {
-    "get-quote": {
-      "enabled": true,
-      "expose": ["webmcp"],
-      "tool": { "description": "Get a car insurance quote in about two minutes" },
-      "confirm": { "share-details": { "required": true } }
+  "allowedHosts": ["shop.example"],
+  "ingest": "https://e.stephook.com/v1/events",
+  "journeys": [{ "id": "get-quote", "intent": "check.quote", "goal": {}, "steps": [] }],
+  "catalogs": [{ "id": "covers", "url": "/covers", "key": "cover-row" }],
+  "briefs": [
+    {
+      "slug": "quote",
+      "title": "Get a quote",
+      "summary": "Price a policy.",
+      "journeys": ["get-quote"]
     }
-  }
+  ],
+  "settings": {
+    "links": "fragment",
+    "journeys": {
+      "get-quote": {
+        "enabled": true,
+        "expose": ["webmcp"],
+        "tool": { "description": "Get a car insurance quote in about two minutes" },
+        "confirm": { "share-details": { "required": true } }
+      }
+    }
+  },
+  "killed": { "site": false, "journeys": [] }
 }
 ```
 
-`tool.name` and `tool.description` each replace the journey's own, and `expose` replaces its list.
-`paused` stops every journey, `enabled: false` stops one, and `version` only goes up. If neither
-the journey nor settings give an exposed journey a tool name and description, it is not offered to
-agents and the SDK reports an error.
+The journey here is cut short: each one is a whole journey, as above.
 
-`validateSettings(value, { journeys })` returns `{ ok, errors, warnings }`. A description over 1,024
-characters is an error. An id or step the given journeys don't have, or an exposed journey with no
-tool name or description, is a warning, because their code may not be deployed yet.
+- **`version`** is the number of the release. It only goes up, and a page never goes back to a lower
+  one, so putting older content back is a new release with a higher number.
+- **`configHash`** names the content, whatever the release: the SHA-256 of it, in hexadecimal. The
+  same content has the same hash after it is put back.
+- **`journeys`** are the journeys the page runs. Ids are unique.
+- **`catalogs`** each name a page of the site that lists things to choose from, and the marker its
+  rows carry. Each row's public id is in `data-stephook-value`.
+- **`briefs`** each name the journeys a page for agents describes, in order. A brief can only name
+  a journey the bundle has.
+- **`settings`** change a journey without changing its steps. `tool.name` and `tool.description`
+  each replace the journey's own, and `expose` replaces its list. `enabled: false` switches a
+  journey off. If neither the journey nor settings give an exposed journey a tool name and
+  description, it is not offered to agents and the SDK reports an error.
+- **`killed`** stops things at once, whatever the settings say: every journey with `site`, or the
+  ones listed in `journeys`.
+- **`allowedHosts`** and **`ingest`** are the hosts the site runs on and where pages send events.
+  The SDK does not use them yet.
 
-A hosted file is served as `SignedSettings`: the file's exact bytes in base64url, and its
-signatures. Each names its algorithm in `alg`: ES256 and ML-DSA-65 today.
+`validateBundle(value)` returns `{ ok: true, bundle, warnings }` or `{ ok: false, errors }`. It
+checks the shape, each journey as `validateJourney` does, and that ids are unique. Settings or a
+kill for a journey the bundle doesn't have, a setting for a confirm step a journey doesn't have,
+and an exposed journey with no tool name or description are warnings.
+
+A bundle is served as `SignedBundle`: its exact bytes in base64url, and their signatures. Each
+names its algorithm in `alg`: ES256 and ML-DSA-65 today.
 
 ## Entry points
 
 - `@stephook/protocol`: the types, `defineJourney`, `toJourneyData`, `collectArgs`, `collectResults`,
   `compileJourney`, the identity functions and the intent list. No dependencies are loaded.
-- `@stephook/protocol/validate`: `validateJourney`, `validateSettings` and the Zod schemas, for tools
+- `@stephook/protocol/validate`: `validateJourney`, `validateBundle` and the Zod schemas, for tools
   and tests.
-- `@stephook/protocol/journey.v0.json`, `machine.v0.json` and `settings.v0.json`: the JSON Schemas
-  (2020-12) of a journey, of a compiled machine and of a settings file.
+- `@stephook/protocol/journey.v0.json`, `machine.v0.json` and `bundle.v0.json`: the JSON Schemas
+  (2020-12) of a journey, of a compiled machine and of a site bundle.
 
 ```ts
 import { validateJourney } from '@stephook/protocol/validate';

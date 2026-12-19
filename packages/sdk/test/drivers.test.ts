@@ -8,7 +8,7 @@ import { createPerformer } from '../src/perform';
 import type { Parts } from '../src/seams';
 import { createStephook } from '../src/shell';
 import { fakeConnection, pageObserver } from './drivers.fakes';
-import { fakeSettings, file, settle } from './fakes';
+import { fakeBundle, file, killed, settle } from './fakes';
 
 const journey = defineJourney({
   id: 'get-quote',
@@ -78,7 +78,7 @@ async function setup(
 ) {
   const { connection, tools, call } = fakeConnection();
   const { observer, log, meetGoal } = pageObserver();
-  const { client, publish } = fakeSettings(saved);
+  const { client, publish } = fakeBundle(saved);
   const runs: Run[] = [];
   const engine: JourneyEngine = {
     createMachine(...given) {
@@ -94,7 +94,7 @@ async function setup(
     ...(observed && { observer }),
     drivers: { webmcp: () => Promise.resolve(driver) },
     performer: () => Promise.resolve(performer),
-    createSettings: () => client,
+    createBundle: () => client,
   };
   openSite(meetGoal);
   const stephook = createStephook(parts);
@@ -301,7 +301,7 @@ describe('a call', () => {
     agent.abort();
     expect(await first).toMatchObject({ status: 'not_run', error: { kind: 'cancelled' } });
     const second = call('get_quote', args);
-    publish(file({}, { paused: true }));
+    publish(file({}, killed));
     expect(await second).toMatchObject({ error: { kind: 'turned_off' } });
   });
 
@@ -406,7 +406,7 @@ describe('perform, by id', () => {
 
   it('says why when the journey is turned off, was removed, or init was never called', async () => {
     const { stephook, publish, remove } = await setup();
-    publish(file({}, { paused: true }));
+    publish(file({}, killed));
     expect(await stephook.journey('get-quote').perform(args)).toMatchObject({
       status: 'not_run',
       error: { kind: 'turned_off' },
@@ -421,7 +421,7 @@ describe('perform, by id', () => {
     const idle = createStephook({
       engine: { createMachine },
       drivers: {},
-      createSettings: vi.fn(),
+      createBundle: vi.fn(),
     });
     idle.register(journey);
     expect(await idle.journey('get-quote').perform(args)).toMatchObject({
@@ -434,7 +434,7 @@ describe('perform, by id', () => {
     const bare = createStephook({
       engine: { createMachine },
       drivers: {},
-      createSettings: vi.fn(),
+      createBundle: vi.fn(),
     });
     bare.on('sdk_error', (event) => events.push(event));
     bare.init({ journeys: [journey] });

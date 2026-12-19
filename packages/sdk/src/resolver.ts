@@ -3,9 +3,9 @@ import {
   walkSteps,
   type Adapter,
   type JourneyData,
-  type Settings,
+  type SiteBundle,
 } from '@stephook/protocol';
-import { isStopped } from './settings';
+import { isStopped } from './bundle';
 
 /** A value, and the layer it came from, for events. */
 export interface Resolved<T> {
@@ -22,14 +22,15 @@ export interface Resolver {
   /** The drivers that offer the journey: settings, then the journey's own, else none. */
   expose(): Resolved<readonly Adapter[]>;
   confirmRequired(stepId: string): Resolved<boolean>;
-  /** Whether settings stop the journey, or the whole site. */
+  /** Whether the bundle stops the journey, or the whole site. */
   stopped(): boolean;
 }
 
 export interface Layers {
   /** This visit's experiment variant, by key: `<journey id>.tool.name` or `.tool.description`. */
   variant: (key: string) => string | undefined;
-  settings: () => Settings | undefined;
+  /** The site bundle in use: its settings, and what it stops. */
+  bundle: () => SiteBundle | undefined;
 }
 
 /** Reads an own property: a journey may be called `constructor`. */
@@ -42,7 +43,7 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
   for (const step of walkSteps(journey.steps)) {
     if (step.confirm !== undefined) confirms.set(stepId(step), step.required ?? true);
   }
-  const settings = () => own(layers.settings()?.journeys, journey.id);
+  const settings = () => own(layers.bundle()?.settings.journeys, journey.id);
 
   return {
     tool(field) {
@@ -63,6 +64,6 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
       // A step the journey doesn't have: asking is the safe answer.
       return { value: confirms.get(step) ?? true, source: 'default' };
     },
-    stopped: () => isStopped(layers.settings(), journey.id),
+    stopped: () => isStopped(layers.bundle(), journey.id),
   };
 }

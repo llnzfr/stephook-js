@@ -9,20 +9,20 @@
  *
  * `window.stephook` is the same object `@stephook/sdk/browser` exports.
  */
+import { createBundleClient } from '../bundle';
 import { driver } from '../drivers/webmcp';
 import { engine } from '../engine';
 import { driver as link } from '../link';
 import { links } from '../link/read';
 import { createObserver } from '../observer';
 import { performer } from '../perform';
-import { createSettingsClient } from '../settings';
 import { createStephook } from '../shell';
 
 // The same parts as `../browser`, imported outright: one file has nothing to load later.
 const stephook = createStephook({
   engine,
   observer: createObserver(),
-  createSettings: createSettingsClient,
+  createBundle: createBundleClient,
   drivers: { webmcp: () => Promise.resolve(driver), url: () => Promise.resolve(link) },
   links,
   performer: () => Promise.resolve(performer),

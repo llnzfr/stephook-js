@@ -1,12 +1,12 @@
-/** Loaded only when a signed file arrives, so it and its keys stay out of the core. */
-import type { SignedSettings } from '@stephook/protocol';
+/** Loaded only when a signed bundle arrives, so it and its keys stay out of the core. */
+import type { SignedBundle } from '@stephook/protocol';
 import { fromBase64Url } from './base64url';
-import { stephookKeys, type SettingsPublicKey } from './keys';
+import { stephookKeys, type BundlePublicKey } from './keys';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
-export interface SettingsVerifier {
-  /** Checks a signature over the exact bytes of a file. */
+export interface BundleVerifier {
+  /** Checks a signature over the exact bytes of a bundle. */
   verify(key: Bytes, signature: Bytes, message: Bytes): Promise<boolean>;
   /**
    * Whether this browser can check the algorithm. Where it can't, the signature is not required.
@@ -27,7 +27,7 @@ const importMlDsa = (key: Bytes) =>
  * browser's own code. To require ML-DSA-65 everywhere, once every browser has it, remove its
  * `isSupported`.
  */
-export const settingsVerifiers: Readonly<Record<string, SettingsVerifier>> = {
+export const bundleVerifiers: Readonly<Record<string, BundleVerifier>> = {
   ES256: {
     async verify(key, signature, message) {
       const publicKey = await crypto.subtle.importKey('raw', key, ECDSA, false, ['verify']);
@@ -50,8 +50,8 @@ export const settingsVerifiers: Readonly<Record<string, SettingsVerifier>> = {
 export type Verified =
   { payload: string } | { rejected: 'bad_shape' | 'missing_alg' | 'unknown_key' | 'bad_signature' };
 
-function isSigned(value: unknown): value is SignedSettings {
-  const file = value as SignedSettings | null | undefined;
+function isSigned(value: unknown): value is SignedBundle {
+  const file = value as SignedBundle | null | undefined;
   return (
     typeof file?.payload === 'string' &&
     Array.isArray(file.signatures) &&
@@ -71,10 +71,10 @@ function isSigned(value: unknown): value is SignedSettings {
  * without a key is ignored: files can gain one before every page knows it. Throws if this browser
  * can't check the file.
  */
-export async function verifySettings(
+export async function verifyBundle(
   file: unknown,
-  keys: readonly SettingsPublicKey[] = stephookKeys,
-  verifiers = settingsVerifiers,
+  keys: readonly BundlePublicKey[] = stephookKeys,
+  verifiers = bundleVerifiers,
 ): Promise<Verified> {
   if (!isSigned(file)) return { rejected: 'bad_shape' };
   if (keys.length === 0) return { rejected: 'unknown_key' };

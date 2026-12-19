@@ -4,16 +4,10 @@
 
 ```ts
 
-import { SignedSettings } from '@stephook/protocol';
-
-// @public
-export function createSettingsKeys(kid: string): Promise<{
-    publicKeys: SettingsPublicKey[];
-    signingKeys: SettingsSigningKey[];
-}>;
+import { SignedBundle } from '@stephook/protocol';
 
 // @public (undocumented)
-export interface SettingsPublicKey {
+export interface BundlePublicKey {
     alg: string;
     key: string;
     // (undocumented)
@@ -21,7 +15,7 @@ export interface SettingsPublicKey {
 }
 
 // @public (undocumented)
-export interface SettingsSigningKey {
+export interface BundleSigningKey {
     // (undocumented)
     alg: string;
     // (undocumented)
@@ -31,7 +25,13 @@ export interface SettingsSigningKey {
 }
 
 // @public
-export function signSettings(text: string, keys: readonly SettingsSigningKey[]): Promise<SignedSettings>;
+export function createBundleKeys(kid: string): Promise<{
+    publicKeys: BundlePublicKey[];
+    signingKeys: BundleSigningKey[];
+}>;
+
+// @public
+export function signBundle(text: string, keys: readonly BundleSigningKey[]): Promise<SignedBundle>;
 
 // (No @packageDocumentation comment for this package)
 

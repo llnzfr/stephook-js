@@ -1,4 +1,4 @@
-import type { RejectReason } from './settings';
+import type { RejectReason } from './bundle';
 
 /** An event as a module emits it. The bus adds the time. */
 export interface EventInput {
@@ -22,7 +22,7 @@ export interface SdkErrorEvent extends StephookEvent {
   error: unknown;
 }
 
-/** A settings file failed a check. The settings in use stay. Once per reason. */
+/** A site bundle failed a check. The bundle in use stays. Once per reason. */
 export interface SettingsRejectedEvent extends StephookEvent {
   type: 'settings_rejected';
   reason: RejectReason;

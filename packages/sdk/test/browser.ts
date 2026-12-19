@@ -30,7 +30,7 @@ const entry = `
       observer: createObserver(),
       drivers: { webmcp: async () => driver },
       performer: async () => performer,
-      createSettings() {},
+      createBundle() {},
     });
     stephook.on('event', ({ at, journeyId, journeyVersion, runId, ...event }) =>
       window.events.push({ ...event, ...(event.error && { error: String(event.error) }) }));

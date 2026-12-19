@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StephookEvent } from '../src/events';
-import { createSettingsClient } from '../src/settings';
-import { createSettingsKeys, signSettings } from '../src/settings/sign';
+import { createBundleClient } from '../src/bundle';
+import { createBundleKeys, signBundle } from '../src/bundle/sign';
 import { createStephook } from '../src/shell';
 import type { Parts } from '../src/seams';
-import { fakes, file, omit, quote, settle } from './fakes';
+import { fakes, file, killed, omit, quote, settle } from './fakes';
 
 const claim = {
   ...quote,
@@ -140,7 +140,7 @@ describe('settings', () => {
     publish(stopped);
     expect([...observed.keys()]).toEqual(['file-claim']);
     expect([...driven.keys()]).toEqual(['file-claim']);
-    publish(file({}, { paused: true }));
+    publish(file({}, killed));
     expect(observed.size + driven.size).toBe(0);
     publish(file());
     await settle();
@@ -203,52 +203,141 @@ describe('settings', () => {
     expect(events).toHaveLength(1);
   });
 
-  it('gives the client its options, and none without a site key or a settings URL', () => {
+  it('gives the client its options, and none without a site key or a local bundle', () => {
     const { parts } = fakes();
-    const createSettings = vi.fn(parts.createSettings);
-    createStephook({ ...parts, createSettings }).init({ journeys: [quote] });
-    expect(createSettings).not.toHaveBeenCalled();
-    createStephook({ ...parts, createSettings }).init({ settingsUrl: '/settings.json' });
-    createStephook({ ...parts, createSettings }).init({ siteKey, environment: 'staging' });
-    expect(createSettings.mock.calls).toMatchObject([
-      [{ settingsUrl: '/settings.json' }],
-      [{ environment: 'staging', siteKey }],
+    const createBundle = vi.fn(parts.createBundle);
+    const bundleUrl = 'http://localhost:4747/bundle.json';
+    createStephook({ ...parts, createBundle }).init({ journeys: [quote] });
+    // A local bundle is for development: without `debug` it is as if it were not given.
+    createStephook({ ...parts, createBundle }).init({ bundleUrl });
+    expect(createBundle).not.toHaveBeenCalled();
+    createStephook({ ...parts, createBundle }).init({ bundleUrl, debug: true });
+    createStephook({ ...parts, createBundle }).init({ siteKey, bundleUrl });
+    expect(createBundle.mock.calls).toMatchObject([
+      [{ siteKey: undefined, localUrl: bundleUrl }],
+      [{ siteKey, localUrl: undefined }],
     ]);
   });
 });
 
-describe('the real settings client', () => {
+describe('the journeys of the bundle', () => {
+  const data = (journey: object) => JSON.parse(JSON.stringify(journey)) as never;
+  const published = (journeys: object[], rest: Parameters<typeof file>[1] = {}) =>
+    file({}, { journeys: journeys.map(data), ...rest });
+
+  it('are registered when the bundle arrives, with no journey in the page', async () => {
+    const { stephook, observed, driven, publish, log } = setup();
+    stephook.init({ siteKey });
+    expect(observed.size).toBe(0);
+    publish(published([quote, claim]));
+    await settle();
+    expect([...observed.keys()]).toEqual(['get-quote', 'file-claim']);
+    expect([...driven.keys()]).toEqual(['get-quote', 'file-claim']);
+    // The same bundle again changes nothing.
+    log.length = 0;
+    publish(published([quote, claim]));
+    await settle();
+    expect(log).toEqual([]);
+  });
+
+  it('are there at once from a copy that is already checked', () => {
+    const { stephook, observed } = setup(published([quote]));
+    stephook.init({ siteKey });
+    expect([...observed.keys()]).toEqual(['get-quote']);
+  });
+
+  it('go when a later bundle no longer has them, and change when it changes them', async () => {
+    const { stephook, observed, publish, log, names } = setup();
+    stephook.init({ siteKey });
+    publish(published([quote, claim]));
+    await settle();
+    log.length = 0;
+    const renamed = { ...quote, tool: { name: 'price', description: 'Get a price' } };
+    publish(published([renamed]));
+    await settle();
+    expect([...observed.keys()]).toEqual(['get-quote']);
+    expect(log).toEqual([
+      'webmcp-get-quote',
+      'observer-get-quote',
+      'webmcp-file-claim',
+      'observer-file-claim',
+      'observer+get-quote',
+      'webmcp+get-quote',
+    ]);
+    expect(names.at(-1)).toBe('price');
+    publish(undefined);
+    expect(observed.size).toBe(0);
+  });
+
+  it('are not registered while the bundle stops them', async () => {
+    const { stephook, observed, publish } = setup();
+    stephook.init({ siteKey });
+    publish(published([quote, claim], { killed: { site: false, journeys: ['get-quote'] } }));
+    await settle();
+    expect([...observed.keys()]).toEqual(['file-claim']);
+    expect(await stephook.journey('get-quote').perform()).toMatchObject({
+      status: 'not_run',
+      error: { kind: 'turned_off' },
+    });
+    publish(published([quote, claim], killed));
+    expect(observed.size).toBe(0);
+  });
+
+  it('take the settings that came with them', async () => {
+    const { stephook, driven, publish } = setup();
+    stephook.init({ siteKey });
+    const bundle = published([quote]);
+    bundle.settings.journeys['get-quote'] = { tool: { description: 'Price your car' } };
+    publish(bundle);
+    await settle();
+    expect(driven.get('get-quote')!.toolDescription()).toBe('Price your car');
+  });
+
+  it("give way to a journey the page's own code registered, and say so", async () => {
+    const { stephook, observed, publish, events } = setup();
+    stephook.init({ siteKey, journeys: [quote] });
+    publish(published([{ ...quote, title: 'Published' }, claim]));
+    await settle();
+    expect([...observed.keys()]).toEqual(['get-quote', 'file-claim']);
+    expect(events).toMatchObject([
+      { type: 'sdk_error', during: 'register', journeyId: 'get-quote' },
+    ]);
+    expect(String((events[0] as unknown as { error: Error }).error)).toContain('Remove it');
+  });
+});
+
+describe('the real bundle client', () => {
   afterEach(() => void vi.unstubAllGlobals());
 
   /** Starts a shell on a file that `fetch` returns, signed by the keys of `signer`. */
   async function start(signer: 'ours' | 'other') {
-    const keys = { ours: await createSettingsKeys('a'), other: await createSettingsKeys('a') };
+    const keys = { ours: await createBundleKeys('a'), other: await createBundleKeys('a') };
     const text = JSON.stringify(file({ 'get-quote': { enabled: false } }));
-    const signed = JSON.stringify(await signSettings(text, keys[signer].signingKeys));
+    const signed = JSON.stringify(await signBundle(text, keys[signer].signingKeys));
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(signed)),
     );
     const { parts, observed } = fakes();
-    const stephook = createStephook({ ...parts, createSettings: createSettingsClient });
+    const stephook = createStephook({
+      ...parts,
+      createBundle: (options) =>
+        createBundleClient({ ...options, publicKeys: keys.ours.publicKeys }),
+    });
     const events: StephookEvent[] = [];
     stephook.on('event', (event) => events.push(event));
-    stephook.init({
-      settingsUrl: 'https://shop.example/settings.json',
-      publicKeys: keys.ours.publicKeys,
-      journeys: [quote],
-    });
+    stephook.init({ siteKey, journeys: [quote] });
     expect(observed.has('get-quote')).toBe(true);
     return { observed, events };
   }
 
-  it('stops a journey when a fetched file says so', async () => {
+  it('stops a journey when a fetched bundle says so', async () => {
     const { observed, events } = await start('ours');
     await vi.waitFor(() => expect(observed.has('get-quote')).toBe(false));
     expect(events).toEqual([]);
   });
 
-  it('reports a file it rejects, and changes nothing', async () => {
+  it('reports a bundle it rejects, and changes nothing', async () => {
     const { observed, events } = await start('other');
     await vi.waitFor(() =>
       expect(events).toMatchObject([{ type: 'settings_rejected', reason: 'bad_signature' }]),
@@ -406,7 +495,7 @@ describe('an error never reaches the page', () => {
     stephook.init({ siteKey, journeys: [quote] });
     await settle();
     if (startRun) observed.get('get-quote')!.startRun();
-    publish(file({}, { paused: true }));
+    publish(file({}, killed));
     return errors;
   }
 
@@ -437,8 +526,8 @@ describe('an error never reaches the page', () => {
     ).toEqual(['engine.createMachine']);
   });
 
-  it('from the settings client', async () => {
-    expect(await during(() => ({ createSettings: boom }))).toEqual(['settings']);
+  it('from the bundle client', async () => {
+    expect(await during(() => ({ createBundle: boom }))).toEqual(['bundle']);
   });
 
   it('from a handler, which is reported once and keeps its events', () => {
