@@ -1,0 +1,10 @@
+# Labels for stephook/stephook-js. Apply with: node scripts/sync-labels.mjs
+- name: good first issue
+  color: 7057ff
+  description: Good for newcomers
+- name: help wanted
+  color: 008672
+  description: Extra attention is welcome
+- name: needs repro
+  color: fbca04
+  description: Needs a minimal reproduction before it can be worked on
