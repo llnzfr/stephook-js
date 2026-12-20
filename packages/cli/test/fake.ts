@@ -10,6 +10,8 @@ export interface Recorded {
   path: string;
   authorization: string | null;
   body: string | undefined;
+  /** The `StepHook-Origin` header, which says a coding agent is writing. */
+  origin: string | null;
 }
 
 export interface FakeSite {
@@ -29,6 +31,16 @@ export class FakeStepHook {
   pending: string[] = ['authorization_pending'];
   deviceName: string | undefined;
   elements = new Map<string, { key: string; inLastReport: boolean }[]>();
+  /** Draft documents by `<siteId>/<kind>/<id>`, with their revision. */
+  drafts = new Map<string, { body: unknown; revision: number; origin: string }>();
+  /** Documents in a published version, by `<siteId>/<kind>/<id>`. */
+  published = new Set<string>();
+  /** A 400 answer the next draft save gets, as when the API's own check refuses it. */
+  refuseSave: unknown;
+  /** What `GET …/inventory` answers, by site id. */
+  inventory = new Map<string, unknown>();
+  /** Extra fields `GET …/elements` adds to each element, by key. */
+  elementDetails = new Map<string, Record<string, unknown>>();
 
   fetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -40,8 +52,9 @@ export class FakeStepHook {
       path: url.pathname + url.search,
       authorization: headers.get('authorization'),
       body,
+      origin: headers.get('stephook-origin'),
     });
-    return this.handle(method, url, headers.get('authorization'), body);
+    return this.handle(method, url, headers.get('authorization'), body, headers);
   };
 
   private json(status: number, value: unknown) {
@@ -51,7 +64,13 @@ export class FakeStepHook {
     });
   }
 
-  private handle(method: string, url: URL, authorization: string | null, body?: string) {
+  private handle(
+    method: string,
+    url: URL,
+    authorization: string | null,
+    body?: string,
+    headers = new Headers(),
+  ) {
     const path = url.pathname;
     if (path === '/auth/device/code' && method === 'POST') {
       this.deviceName = new URLSearchParams(body).get('device_name') ?? undefined;
@@ -145,6 +164,68 @@ export class FakeStepHook {
         });
       }
       return this.json(200, content);
+    }
+    const draft = /^\/draft\/(journey|catalog|brief|settings)\/([^/]+)$/.exec(rest);
+    if (draft) {
+      const key = `${site.id}/${draft[1]}/${decodeURIComponent(draft[2]!)}`;
+      const stored = this.drafts.get(key);
+      if (method === 'GET') {
+        if (!stored) return this.json(404, { code: 'not_found', message: 'No such document' });
+        return this.json(200, { kind: draft[1], id: draft[2], ...stored });
+      }
+      if (method === 'PUT') {
+        if (this.refuseSave) {
+          const refusal = this.refuseSave;
+          this.refuseSave = undefined;
+          return this.json(400, refusal);
+        }
+        const saved = JSON.parse(body ?? '{}') as { body: unknown; revision: number };
+        const agent = headers.get('stephook-origin') === 'agent' || token === 'shu_user';
+        if (agent && this.published.has(key)) {
+          return this.json(409, {
+            code: 'draft_published',
+            message: 'A coding agent may not change a published document.',
+          });
+        }
+        if ((stored?.revision ?? 0) !== saved.revision) {
+          return this.json(409, { code: 'conflict', message: 'Stale', current: stored ?? null });
+        }
+        const next = {
+          body: saved.body,
+          revision: saved.revision + 1,
+          origin: agent ? 'agent' : 'dashboard',
+        };
+        this.drafts.set(key, next);
+        return this.json(200, { siteId: site.id, kind: draft[1], id: draft[2], ...next });
+      }
+    }
+    const inventory = /^\/environments\/([^/]+)\/inventory$/.exec(rest);
+    if (inventory && method === 'GET') {
+      return this.json(
+        200,
+        this.inventory.get(site.id) ?? {
+          environment: inventory[1],
+          siteKilled: false,
+          paused: false,
+          journeys: [],
+          catalogs: [],
+        },
+      );
+    }
+    if (rest === '/elements' && method === 'GET') {
+      return this.json(200, {
+        elements: (this.elements.get(site.id) ?? []).map((element) => ({
+          siteId: site.id,
+          key: element.key,
+          repeats: false,
+          sources: [],
+          addedBy: 'report',
+          inLastReport: element.inLastReport,
+          usedBy: { draft: [], live: [] },
+          warnings: [],
+          ...this.elementDetails.get(element.key),
+        })),
+      });
     }
     if (rest === '/elements' && method === 'PUT') {
       const report = JSON.parse(body ?? '{}') as { elements: { key: string }[] };

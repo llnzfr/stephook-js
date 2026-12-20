@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import { toJourneyData, type JourneyData, type JourneySettings, type SiteBundle } from '../src';
-import { buildBundleJsonSchema, BUNDLE_SCHEMA_ID, validateBundle } from '../src/validate';
+import {
+  buildBundleJsonSchema,
+  BUNDLE_SCHEMA_ID,
+  validateBundle,
+  validateCatalog,
+} from '../src/validate';
 import { buyPolicy, demos, omit } from './fixtures';
 
 /** The journey the brief below names is offered by link, with what a brief shows of it. */
@@ -320,5 +325,18 @@ describe('bundle.v0.json', () => {
         },
       ]);
     }
+  });
+});
+
+describe('validateCatalog', () => {
+  it('takes one catalog on its own', () => {
+    const catalog = { id: 'services', url: '/services?q={q}', key: 'service' };
+    expect(validateCatalog(catalog)).toEqual({ ok: true, catalog });
+  });
+
+  it('says where a catalog is wrong', () => {
+    const result = validateCatalog({ id: 'Services', url: 'https://x.example/', key: 'service' });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors.map(({ path }) => path)).toEqual(['$.id', '$.url']);
   });
 });
