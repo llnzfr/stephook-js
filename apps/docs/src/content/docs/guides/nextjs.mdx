@@ -1,0 +1,65 @@
+---
+title: Next.js and other server-rendered frameworks
+description: Start StepHook in a Next.js App Router app, and what to watch for with server rendering and client routes.
+draft: true
+sidebar:
+  order: 2
+---
+
+import { Code } from '@astrojs/starlight/components';
+import nextStart from '../../../samples/next-start.tsx?raw';
+
+StepHook runs in the browser, so on a server-rendered site the work is to start it in the right
+place and to let your markers render like any other attribute. The code below is the Next.js App
+Router example that StepHook's tests run, so it works as shown.
+
+## Start it once, in the browser
+
+Put a small client component in your root layout. It calls `init` in an effect, so it never runs on
+the server, and it renders nothing:
+
+<Code code={nextStart} lang="tsx" title="StepHook.tsx" />
+
+This is the example's component without the lines its own tests add. Mount the component in `app/layout.tsx` once. The layout stays mounted when a visitor moves
+between routes, so one `init` covers every page. `init` ignores a second call, so a remount in
+development does no harm.
+
+## Markers render on the server
+
+Markers are attributes like any other, so write `data-stephook-key` in your server components. StepHook
+adds no elements to your page, so there is nothing to mismatch when React hydrates.
+
+```text
+<button data-stephook-key="review">Review</button>
+```
+
+Write each key as a plain string, not one built at run time, so a text search can find it. See
+[Markers](/sdk/markers/).
+
+## Links work without a route
+
+A link such as `/book#sh.journey=book-visit&sh.day=2027-03-01` needs no route of its own and no
+router code. The SDK reads the part after the `#` as it loads, before a router can drop it, and fills
+your real page. A page load ends the promise a call returned, but not the run. The run carries on
+when the visitor reaches the next page, in a full navigation or a client one.
+
+## Response goals run in the browser only
+
+A goal can be a response to one of your page's own requests. The SDK wraps `fetch` and
+`XMLHttpRequest` in the browser, and only while a journey with such a goal is attached. It reads
+nothing on the server, and the body of the response stays on the page. A request your server makes
+for a server component is never seen.
+
+## Pitfalls
+
+- **Don't start it in a server component.** `init` does nothing on a server, but the import should
+  stay in a file marked `'use client'`.
+- **Don't compute marker values.** A key built from a variable can't be found by the CLI's register command
+  or by a text search. A repeated row uses a fixed key and a `data-stephook-value` for the item.
+- **Don't let a build step strip `data-` attributes.** Some plugins remove them from production
+  builds. `data-stephook-key` has to reach the page.
+- **Don't put markers in HTML your users write.** A sanitizer keeps or removes `data-*` attributes,
+  and a visitor could add a key that a journey uses.
+
+The same applies to Remix, SvelteKit and Astro: start the SDK in code that runs in the browser, and
+mark your elements in the templates.
