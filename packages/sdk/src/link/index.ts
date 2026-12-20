@@ -15,8 +15,9 @@ export const READ_ONLY = /^(search|view|check)\./;
 const NAME_LENGTH = 64;
 
 /** What a link left for the user, by argument name. Never a value, and never the link. */
-const fill = ({ missing, invalid, sensitive, unknown }: LinkLeft) => ({
+const fill = ({ missing, invalid, sensitive, unknown }: LinkLeft, runId?: string) => ({
   type: 'partial_fill',
+  ...(runId !== undefined && { runId }),
   missing,
   invalid,
   ignored: sensitive,
@@ -61,14 +62,17 @@ export function createLinkAdapter(): AgentAdapter {
       let isFirst = !resumed;
       void context
         .perform(args, detached.signal, {
-          left(report) {
+          left(report, runId) {
             if (isFirst) {
               // Told for every link, also one that left nothing out: it is what the others are
               // counted against.
-              context.emit({ ...fill(report), ...(declared !== undefined && { via: declared }) });
+              context.emit({
+                ...fill(report, runId),
+                ...(declared !== undefined && { via: declared }),
+              });
             } else if (report.sensitive.length + report.invalid.length > 0) {
               // Found out at the field: it takes a secret, or the page lists no item with the id.
-              context.emit(fill({ ...report, missing: [], unknown: 0 }));
+              context.emit(fill({ ...report, missing: [], unknown: 0 }, runId));
             }
             isFirst = false;
           },
@@ -76,8 +80,10 @@ export function createLinkAdapter(): AgentAdapter {
         .then((result) => {
           // Never the message: it can be the site's own, with what the user typed in it.
           const { kind, step } = result.error ?? {};
+          const { runId } = result;
           context.emit({
             type: 'link_performed',
+            ...(runId !== undefined && { runId }),
             status: result.status,
             ...(result.goal !== undefined && { goal: result.goal }),
             ms: Date.now() - from,

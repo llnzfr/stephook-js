@@ -241,7 +241,15 @@ describe.each(bindings)('an agent calling the tool, answered by the $binding', (
     const code = await start();
     const returned = await code.perform(args);
 
-    expect(answered).toEqual(returned);
+    // The run's id is for whoever reads the events. An agent is not sent it.
+    const { runId, ...same } = returned as { runId?: string };
+    expect(answered).toEqual(same);
+    const runOf = async (heard: () => Promise<{ type: string; runId?: string }[]>) =>
+      (await heard()).find(({ type }) => type === 'run_started')?.runId;
+    expect(runId).toBe(await runOf(code.heard));
+    expect((await tool.heard()).find(({ type }) => type === 'tool_call')).toMatchObject({
+      runId: await runOf(tool.heard),
+    });
     expect(story(await tool.heard())).toEqual(story(await code.heard()));
     expect(story(await tool.heard())).toEqual([
       'zip done',

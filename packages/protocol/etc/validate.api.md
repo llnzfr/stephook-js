@@ -2827,6 +2827,7 @@ export const eventBatchSchema: z.ZodObject<{
         invalid: z.ZodArray<z.ZodString>;
         journeyId: z.ZodString;
         missing: z.ZodArray<z.ZodString>;
+        runId: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"partial_fill">;
         unknown: z.ZodInt;
         variant: z.ZodOptional<z.ZodString>;
@@ -3935,6 +3936,7 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
         journeyId: z.ZodString;
+        runId: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"link_performed">;
         variant: z.ZodOptional<z.ZodString>;
         status: z.ZodEnum<{
@@ -4340,6 +4342,7 @@ export const eventBatchSchema: z.ZodObject<{
             webmcp: "webmcp";
         }>;
         journeyId: z.ZodString;
+        runId: z.ZodOptional<z.ZodString>;
         status: z.ZodEnum<{
             abandoned: "abandoned";
             completed: "completed";
@@ -7834,6 +7837,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
     invalid: z.ZodArray<z.ZodString>;
     journeyId: z.ZodString;
     missing: z.ZodArray<z.ZodString>;
+    runId: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"partial_fill">;
     unknown: z.ZodInt;
     variant: z.ZodOptional<z.ZodString>;
@@ -8942,6 +8946,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
     journeyId: z.ZodString;
+    runId: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"link_performed">;
     variant: z.ZodOptional<z.ZodString>;
     status: z.ZodEnum<{
@@ -9347,6 +9352,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         webmcp: "webmcp";
     }>;
     journeyId: z.ZodString;
+    runId: z.ZodOptional<z.ZodString>;
     status: z.ZodEnum<{
         abandoned: "abandoned";
         completed: "completed";
@@ -11467,9 +11473,9 @@ export type ValidationResult = {
 // Warnings were encountered during analysis:
 //
 // dist/validate.d.ts:475:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11392:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11399:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11410:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11398:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11405:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11416:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

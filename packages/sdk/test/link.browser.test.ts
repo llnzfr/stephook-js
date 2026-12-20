@@ -218,6 +218,10 @@ describe('a link', { timeout: 30_000 }, () => {
       },
     ]);
     expect(await heard('run_started')).toMatchObject([{ channel: 'url' }]);
+    // The link's own event names the run it started, so the two can be joined.
+    const [{ runId }] = (await heard('run_started')) as [{ runId: string }];
+    expect(runId).toBeTruthy();
+    expect(await heard('link_performed')).toMatchObject([{ runId }]);
 
     // The link has not touched the button, and nothing presses it but the user.
     await page.waitForTimeout(500);

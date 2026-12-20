@@ -973,6 +973,12 @@
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
           "description": "The journey's id."
         },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
         "missing": {
           "maxItems": 64,
           "type": "array",
@@ -1353,6 +1359,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
+        },
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
@@ -1510,6 +1522,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The run. One for the whole journey, over every page it crosses."
         },
         "journeyId": {
           "type": "string",

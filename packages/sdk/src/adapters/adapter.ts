@@ -17,11 +17,16 @@ export function createAdapter(name: Adapter, connection: AgentConnection): Agent
       const handle = async (input: unknown, cancelled: AbortSignal) => {
         const from = Date.now();
         // The steps are done by the same code whoever asks: the adapter only passes the call on.
-        const result = await context.perform(input, AbortSignal.any([cancelled, detached.signal]));
+        // The run's id is for the event. The agent has no use for it.
+        const { runId, ...result } = await context.perform(
+          input,
+          AbortSignal.any([cancelled, detached.signal]),
+        );
         // Never the message: it can be the site's own, with what the user typed in it.
         const { kind, step } = result.error ?? {};
         context.emit({
           type: 'tool_call',
+          ...(runId !== undefined && { runId }),
           toolName,
           channel: name,
           status: result.status,
