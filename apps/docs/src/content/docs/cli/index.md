@@ -1,9 +1,29 @@
 ---
 title: CLI
-description: Check journeys against your real pages, and build the file your site hosts.
+description: Sign in, link your site and pull its published journeys for local work and CI.
 sidebar:
   label: Overview
   order: 0
 ---
 
-This section is being written.
+The StepHook CLI is the `stephook` package on npm. Run it with `npx`, or add it to your project's dev
+dependencies:
+
+```sh
+npm i -D stephook
+```
+
+Journeys, catalogs and briefs are written in the StepHook dashboard, never in your repository. The
+CLI uploads no journey. What it does with your project:
+
+| Command                               | What it does                                                  |
+| ------------------------------------- | ------------------------------------------------------------- |
+| [`login`](/cli/sign-in/#sign-in)      | Signs you in or up in your browser, and adds your first site. |
+| [`link`](/cli/sign-in/#link-a-site)   | Writes your site's key into `stephook.config.ts`.             |
+| [`pull`](/cli/sign-in/#pull-journeys) | Writes the site's published journeys to `.stephook/`.         |
+| [`whoami`](/cli/sign-in/#who-am-i)    | Shows the organization and the credential the CLI acts with.  |
+| [`logout`](/cli/sign-in/#sign-out)    | Removes the token that `login` saved on this machine.         |
+
+The pull command is the only one that writes data, and pulled files are never committed.
+
+Every command takes `--help`. The CLI needs Node 22.18 or later.

@@ -1,0 +1,262 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { FakeStepHook, harness, ORIGIN } from './fake';
+
+const BUNDLE = {
+  site: 'us1_abc',
+  environment: 'production',
+  version: 3,
+  configHash: 'h1',
+  killed: { site: false, journeys: [] },
+  draft: false,
+  journeys: [{ id: 'get-quote' }],
+  catalogs: [],
+  briefs: [{ slug: 'quote' }],
+  settings: {},
+};
+
+function withSite(api = new FakeStepHook()) {
+  api.sites.push({
+    id: 'site_1',
+    name: 'Demo',
+    environments: [{ name: 'production', siteKey: 'us1_abc' }],
+    bundle: BUNDLE,
+    draft: { ...BUNDLE, version: 0, draft: true, journeys: [{ id: 'a' }, { id: 'b' }] },
+  });
+  return api;
+}
+
+describe('stephook login', () => {
+  it('signs in with the device flow, saves the token, and adds the first site', async () => {
+    const api = new FakeStepHook();
+    const h = await harness(api, { interactive: true });
+    h.answers.push('My shop', 'shop.example');
+    const result = await h.run('login');
+
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('Your code is BCDF-GHJK');
+    expect(h.opened).toEqual([`${ORIGIN}/auth/device?user_code=BCDF-GHJK`]);
+    expect(api.deviceName).toBe('stephook on test-host');
+    expect(h.credentials.tokens.get(ORIGIN)).toBe('shu_user');
+    expect(result.out).toContain('Signed in to Acme as admin.');
+    expect(result.out).toContain('Its site key is us1_new1');
+    const created = api.requests.find((r) => r.method === 'POST' && r.path === '/api/v1/sites');
+    expect(JSON.parse(created!.body!)).toEqual({ name: 'My shop', allowedHosts: ['shop.example'] });
+    // The token is never printed.
+    expect(result.out + result.err).not.toContain('shu_user');
+    expect(result.out + result.err).not.toContain('device-secret');
+  });
+
+  it('waits longer when told to slow down, and stops when denied', async () => {
+    const api = new FakeStepHook();
+    api.pending = ['slow_down', 'authorization_pending', 'access_denied'];
+    const h = await harness(api);
+    const result = await h.run('login');
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('denied');
+    expect(h.credentials.tokens.size).toBe(0);
+    expect(h.opened).toEqual([]);
+  });
+
+  it('adds no site when the organization has one', async () => {
+    const api = withSite();
+    const h = await harness(api, { interactive: true });
+    const result = await h.run('login');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('Run `stephook link`');
+    expect(api.requests.some((r) => r.method === 'POST' && r.path === '/api/v1/sites')).toBe(false);
+  });
+});
+
+describe('stephook whoami and logout', () => {
+  it('shows the credential with its token masked', async () => {
+    const h = await harness(withSite());
+    h.env.STEPHOOK_TOKEN = 'shs_site_1';
+    const result = await h.run('whoami');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('site token, scope register');
+    expect(result.out).toContain('shs_…te_1 from STEPHOOK_TOKEN');
+    expect(result.out).not.toContain('shs_site_1');
+  });
+
+  it('says how to sign in when there is no token', async () => {
+    const h = await harness(new FakeStepHook());
+    const result = await h.run('whoami');
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('stephook login');
+  });
+
+  it('removes the saved token', async () => {
+    const h = await harness(new FakeStepHook());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    const result = await h.run('logout');
+    expect(result.out).toContain('Signed out');
+    expect(h.credentials.tokens.size).toBe(0);
+  });
+
+  it('keeps tokens for another StepHook address apart', async () => {
+    const h = await harness(new FakeStepHook());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    h.env.STEPHOOK_API_URL = 'https://app.staging.stephook.com';
+    expect((await h.run('logout')).out).toContain('Not signed in here.');
+    expect(h.credentials.tokens.get(ORIGIN)).toBe('shu_user');
+  });
+
+  it('refuses a StepHook address without https', async () => {
+    const h = await harness(new FakeStepHook());
+    h.env.STEPHOOK_API_URL = 'http://example.com';
+    expect((await h.run('whoami')).err).toContain('must use https');
+  });
+});
+
+describe('stephook link', () => {
+  it('creates stephook.config.ts with the only site after asking', async () => {
+    const h = await harness(withSite(), { interactive: true });
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    h.answers.push('y');
+    const result = await h.run('link');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('Create stephook.config.ts to us1_abc?');
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toBe(
+      "export default {\n  siteKey: 'us1_abc',\n};\n",
+    );
+  });
+
+  it('writes nothing when the answer is no', async () => {
+    const h = await harness(withSite(), { interactive: true });
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    h.answers.push('');
+    expect((await h.run('link')).out).toContain('Nothing was written.');
+    await expect(readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).rejects.toThrow();
+  });
+
+  it('needs --yes when nobody can answer, as in CI with a site token', async () => {
+    const h = await harness(withSite());
+    h.env.STEPHOOK_TOKEN = 'shs_site_1';
+    const refused = await h.run('link');
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain('--yes');
+    const linked = await h.run('link', '--yes');
+    expect(linked.code).toBe(0);
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain('us1_abc');
+  });
+
+  it('changes the key in a config file that has one, and keeps the rest', async () => {
+    const api = withSite();
+    api.sites[0]!.environments.push({ name: 'staging', siteKey: 'us1_stg' });
+    const h = await harness(api);
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    const path = join(h.cwd, 'stephook.config.ts');
+    await writeFile(path, "export default {\n  siteKey: 'us1_old',\n  sources: ['src/**'],\n};\n");
+    expect((await h.run('link', 'us1_stg', '--yes')).code).toBe(0);
+    expect(await readFile(path, 'utf8')).toBe(
+      "export default {\n  siteKey: 'us1_stg',\n  sources: ['src/**'],\n};\n",
+    );
+  });
+
+  it('adds the key to a config file without one', async () => {
+    const h = await harness(withSite());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    const path = join(h.cwd, 'stephook.config.ts');
+    await writeFile(path, "export default {\n  sources: ['src/**'],\n};\n");
+    expect((await h.run('link', '--yes')).code).toBe(0);
+    expect(await readFile(path, 'utf8')).toBe(
+      "export default {\n  siteKey: 'us1_abc',\n  sources: ['src/**'],\n};\n",
+    );
+  });
+
+  it('asks which site when there are several, and refuses an unknown key', async () => {
+    const api = withSite();
+    api.sites.push({
+      id: 'site_2',
+      name: 'Other',
+      environments: [{ name: 'production', siteKey: 'us1_xyz' }],
+    });
+    const h = await harness(api, { interactive: true });
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    h.answers.push('2', 'y');
+    const result = await h.run('link');
+    expect(result.out).toContain('2. Other (production)  us1_xyz');
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain('us1_xyz');
+    expect((await h.run('link', 'us1_nope', '--yes')).err).toContain('None of your sites');
+  });
+});
+
+describe('stephook pull', () => {
+  it('writes the live bundle and ignores .stephook/ in git', async () => {
+    const h = await harness(withSite());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    await writeFile(join(h.cwd, 'stephook.config.ts'), "export default { siteKey: 'us1_abc' };\n");
+    await writeFile(join(h.cwd, '.gitignore'), 'node_modules');
+    const result = await h.run('pull');
+
+    expect(result.code).toBe(0);
+    expect(result.out).toContain(
+      'Pulled version 3 of Demo (production): 1 journey, 0 catalogs, 1 brief.',
+    );
+    expect(JSON.parse(await readFile(join(h.cwd, '.stephook/bundle.json'), 'utf8'))).toEqual(
+      BUNDLE,
+    );
+    expect(await readFile(join(h.cwd, '.gitignore'), 'utf8')).toBe(
+      'node_modules\n# Pulled by `stephook pull`. Never commit it.\n.stephook/\n',
+    );
+    // A second pull leaves .gitignore alone.
+    expect((await h.run('pull')).out).not.toContain('.gitignore');
+  });
+
+  it('pulls the draft with --drafts', async () => {
+    const fake = withSite();
+    const h = await harness(fake);
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    await writeFile(join(h.cwd, 'stephook.config.ts'), "export default { siteKey: 'us1_abc' };\n");
+    const result = await h.run('pull', '--drafts');
+    expect(result.out).toContain('Pulled the draft of Demo (production): 2 journeys');
+    expect(fake.requests.at(-1)?.path).toBe(
+      '/api/v1/sites/site_1/environments/production/bundle?draft=1',
+    );
+  });
+
+  it('pulls with a site token and no config, as in CI', async () => {
+    const h = await harness(withSite());
+    h.env.STEPHOOK_TOKEN = 'shs_site_1';
+    expect((await h.run('pull')).code).toBe(0);
+    expect(JSON.parse(await readFile(join(h.cwd, '.stephook/bundle.json'), 'utf8')).version).toBe(
+      3,
+    );
+  });
+
+  it('says when nothing is published', async () => {
+    const fake = withSite();
+    delete fake.sites[0]!.bundle;
+    const h = await harness(fake);
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    await writeFile(join(h.cwd, 'stephook.config.ts'), "export default { siteKey: 'us1_abc' };\n");
+    const result = await h.run('pull');
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('--drafts');
+  });
+
+  it('needs a linked site with a user token', async () => {
+    const h = await harness(withSite());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    expect((await h.run('pull')).err).toContain('stephook link');
+  });
+});
+
+describe('the command line', () => {
+  it('lists commands, and has no command that uploads a journey', async () => {
+    const h = await harness(new FakeStepHook());
+    const result = await h.run('--help');
+    expect(result.out).toContain('pull');
+    expect(result.out).not.toMatch(/^\s+push\b/m);
+    expect((await h.run('push')).code).toBe(2);
+  });
+
+  it('rejects unknown options', async () => {
+    const h = await harness(new FakeStepHook());
+    const result = await h.run('pull', '--force');
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('Usage: stephook pull');
+  });
+});
