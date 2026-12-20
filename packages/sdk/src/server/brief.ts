@@ -101,7 +101,8 @@ export async function brief(request: Request, options: BriefOptions): Promise<Re
   if (slug === undefined) return plain(404, 'Not found.\n');
 
   const ttl = options.ttlSeconds ?? 60;
-  const endpoint = (options.endpoint ?? CDN).replace(/\/+$/, '');
+  let endpoint = options.endpoint ?? CDN;
+  while (endpoint.endsWith('/')) endpoint = endpoint.slice(0, -1);
   const url = `${endpoint}/${encodeURIComponent(options.siteKey)}/briefs/${slug}`;
   let entry = kept.get(url);
   if (entry === undefined || Date.now() - entry.at >= ttl * 1000) {

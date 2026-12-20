@@ -164,6 +164,11 @@ export const cases = {
     equal(stephook.calls.length, 2, 'calls');
   },
 
+  async 'takes an endpoint written with a slash at its end'({ get, stephook }) {
+    await get('/steps/book', {}, { endpoint: `${ENDPOINT}//` });
+    equal(stephook.calls[0].url, `${ENDPOINT}/use1_abc/briefs/book`, 'asked');
+  },
+
   async 'works as the fetch handler of a worker'({ brief, stephook }) {
     const worker = {
       fetch: (request) => brief(request, { siteKey: 'use1_abc', endpoint: ENDPOINT }),
