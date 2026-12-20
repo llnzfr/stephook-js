@@ -44,6 +44,18 @@ describe('the marker search', () => {
     });
   });
 
+  it('finds the same keys in the plain HTML, Vite and React, and Next.js examples', async () => {
+    const examples = new URL('../../../examples/', import.meta.url).pathname;
+    const keysOf = async (name: string) =>
+      (await scanMarkers(join(examples, name))).keys.map(({ key }) => key);
+    const html = await keysOf('html');
+    expect(html).toContain('visit-form');
+    expect(await keysOf('vite')).toEqual(html);
+    // The plain examples make the decline button with a helper that takes the key as a value, so
+    // only the React one writes that key out in full.
+    expect(await keysOf('next')).toEqual([...html, 'visit-confirm-decline'].sort());
+  });
+
   it('marks a key whose element carries a value as a row', () => {
     expect(keysInText('<li data-stephook-key="plan" data-stephook-value={p.slug}>')).toEqual([
       { key: 'plan', repeats: true },

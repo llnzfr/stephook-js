@@ -22,3 +22,7 @@ apps/docs/src/content/docs/api/protocol/
 
 # Marker search fixtures, kept as each framework writes them.
 packages/cli/test/fixtures/
+
+# Built by the examples.
+.next/
+next-env.d.ts

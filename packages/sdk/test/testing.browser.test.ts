@@ -10,6 +10,7 @@ import {
   expectJourney,
   JourneyExpectationError,
   openJourneyLink,
+  provideJourneys,
   runJourney,
 } from '../src/testing';
 import { browserType } from './engine.browser';
@@ -143,9 +144,11 @@ interface Site {
   quote?: { status: number; json: object };
   /** Changes to a page's markup, to take a marker away or change it. */
   edit?: (html: string, path: string) => string;
+  /** The page holds no journeys of its own: the test provides them. */
+  bare?: boolean;
 }
 
-async function open(path = '/', { quote, edit }: Site = {}) {
+async function open(path = '/', { quote, edit, bare }: Site = {}) {
   const page: Page = await browser.newPage({ viewport: { width: 800, height: 600 } });
   await page.route(`${ORIGIN}/api/quotes`, (route) =>
     route.fulfill(quote ?? { status: 201, json: { quote: { id: 'q-1', price: '$12.40' } } }),
@@ -157,7 +160,7 @@ async function open(path = '/', { quote, edit }: Site = {}) {
     return route.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><body>${edit ? edit(html, pathname) : html}
-        <script>window.journeys = ${JSON.stringify(journeys)};</script>
+        <script>window.journeys = ${JSON.stringify(bare ? [] : journeys)};</script>
         <script>${script}</script></body>`,
     });
   });
@@ -319,6 +322,33 @@ describe('openJourneyLink', { timeout: 30_000 }, () => {
     await expect(openJourneyLink(page, link)).rejects.toThrow(
       /did not stop at a confirmation \(step "day" looks for data-stephook-key="day": missing\)/,
     );
+  });
+});
+
+describe('provideJourneys', { timeout: 30_000 }, () => {
+  it('registers fixture journeys on a page that holds none, open now or loaded later', async () => {
+    const page = await open('/other', { bare: true });
+    await provideJourneys(page, journeys);
+    const opened = await openJourneyLink(
+      page,
+      `${ORIGIN}/book#sh.journey=book-visit&sh.day=2027-03-01`,
+      {
+        fields: { day: '2027-03-01' },
+      },
+    );
+    expect(opened).toMatchObject({ journey: 'book-visit', stoppedAt: 'visit-confirm' });
+    // A page opened after the call is given them too.
+    const fresh = await browser.newPage();
+    await provideJourneys(fresh, journeys);
+    await fresh.route(`${ORIGIN}/**`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><body>${pages['/book']}<script>window.journeys = [];</script><script>${script}</script></body>`,
+      }),
+    );
+    await fresh.goto(`${ORIGIN}/book`);
+    const later = await runJourney(fresh, 'book-visit', { day: '2027-03-02' }, { journeys });
+    expect(later).toMatchObject({ path: 'completed', goal: 'met' });
   });
 });
 

@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { JourneyData, SignedBundle, SiteBundle } from '@stephook/protocol';
+import type { Page } from '@playwright/test';
+import { listen } from './page';
 
 /**
  * Where the helper learns what a journey's steps are, so that it knows which step is a `confirm`:
@@ -34,4 +36,16 @@ export function journeysFrom(source: JourneysSource): JourneyData[] {
   throw new Error(
     'Journeys must be an array of journeys, a site bundle or a signed bundle, or the path of a file with one of them.',
   );
+}
+
+/**
+ * Gives the page's SDK these journeys, as fixture data for a test. Journeys are written in the
+ * dashboard and served in the site bundle, so an example app holds none: its test supplies them
+ * here instead. They are registered as soon as the page sets `window.stephook`, on every page
+ * load of this page, and on the page that is already open.
+ */
+export async function provideJourneys(page: Page, source: JourneysSource): Promise<void> {
+  const journeys = journeysFrom(source);
+  await page.addInitScript(listen, journeys);
+  await page.evaluate(listen, journeys).catch(() => undefined);
 }

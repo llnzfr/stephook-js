@@ -147,6 +147,9 @@ export interface PerformError {
 export type PerformStatus = RunPath | 'rejected' | 'not_run';
 
 // @public
+export function provideJourneys(page: Page, source: JourneysSource): Promise<void>;
+
+// @public
 export function runJourney(page: Page, journey: string | JourneyData, args?: Record<string, unknown>, options?: RunOptions): Promise<JourneyRun>;
 
 // @public (undocumented)
