@@ -338,8 +338,8 @@ describe('the real bundle client', () => {
       'fetch',
       vi.fn(async () => new Response(signed)),
     );
-    // The developer's own machine, which the host allow-list always lets through.
-    vi.stubGlobal('location', { hostname: 'localhost' });
+    // One of the hosts the bundle lists.
+    vi.stubGlobal('location', { hostname: 'shop.example' });
     const { parts, observed } = fakes();
     const stephook = createStephook({
       ...parts,

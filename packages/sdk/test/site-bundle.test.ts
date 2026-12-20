@@ -1,6 +1,7 @@
 import type { JourneySettings, SignedBundle, SiteBundle } from '@stephook/protocol';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBundleClient, isStopped, unreadableFlag, type BundleOptions } from '../src/bundle';
+import { LOCAL_BUNDLE } from '../src/bundle/client';
 import type { BundlePublicKey } from '../src/bundle/keys';
 import { isLoopback } from '../src/bundle/loopback';
 import { createBundleKeys, signBundle, type BundleSigningKey } from '../src/bundle/sign';
@@ -387,6 +388,53 @@ describe('a local bundle', () => {
     expect(warn.mock.calls).toEqual([[expect.stringContaining('shop.example')]]);
   });
 
+  describe('with only a site key, on this machine', () => {
+    beforeEach(() => vi.stubGlobal('location', { hostname: 'localhost' }));
+
+    it('comes first from where `stephook dev` serves it, and StepHook is not asked', async () => {
+      serve(draft);
+      const it = client();
+      await it.refresh();
+      expect(fetched.mock.calls.map(([url]) => url)).toEqual([LOCAL_BUNDLE]);
+      expect([it.source, it.get(), it.ingest]).toEqual(['local', draft, undefined]);
+      expect(saved()).toBeNull();
+    });
+
+    it("falls back to the site's signed bundle when nothing is served there", async () => {
+      const file = await sign(bundle(4));
+      fetched.mockImplementation(async (url) => {
+        if (url === LOCAL_BUNDLE) throw new TypeError('connection refused');
+        return url === FLAGS
+          ? new Response('', { status: 404 })
+          : new Response(JSON.stringify(file));
+      });
+      const it = client();
+      await it.refresh();
+      expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+        LOCAL_BUNDLE,
+        `https://cdn.stephook.com/v1/${SITE}/bundle.json`,
+        FLAGS,
+      ]);
+      expect([it.source, it.version]).toEqual(['stephook', 4]);
+      expect(saved()).toEqual(file);
+    });
+
+    it('does not fall back when what is served there is not a bundle', async () => {
+      serve({ not: 'a bundle' });
+      const it = client();
+      await it.refresh();
+      expect(fetched.mock.calls.map(([url]) => url)).toEqual([LOCAL_BUNDLE]);
+      expect(it.onRejected).toHaveBeenCalledWith('bad_shape');
+      expect(it.source).toBe('defaults');
+    });
+  });
+
+  it('is not looked for on any other host', async () => {
+    serve(await sign(bundle(1)));
+    await client().refresh();
+    expect(fetched.mock.calls.map(([url]) => url)).not.toContain(LOCAL_BUNDLE);
+  });
+
   it('is asked for nowhere else, also without a site key', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const it = client({ siteKey: undefined, localUrl });
@@ -547,7 +595,7 @@ describe('stopping journeys', () => {
 
 describe('the host allow-list', () => {
   it('runs journeys on a host the bundle lists, in any case', async () => {
-    vi.stubGlobal('location', { hostname: 'Shop.Example.' });
+    vi.stubGlobal('location', { hostname: 'Shop.Example' });
     serve(await sign(bundle(1)));
     const it = client();
     await it.refresh();

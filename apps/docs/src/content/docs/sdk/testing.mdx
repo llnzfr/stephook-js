@@ -62,6 +62,13 @@ level, key and `result`:
   `approved` marker is `no_approved_marker`, because pressing its control passes it.
 - `ask`: a press is the person's answer, so the result is `ok`.
 
+## `serveLocalBundle`
+
+`serveLocalBundle(page, { file })` serves a pulled bundle to the page under test where
+`stephook dev` would, so a page on `localhost` runs it, drafts included, with no dev server and no
+change to your app. `file` defaults to `.stephook/bundle.json`. Call it before the page loads. See
+[Test journeys in CI](/guides/test-in-ci/) for a whole workflow.
+
 ## `expectJourney`
 
 `expectJourney(run)` has `toComplete()`, `toMeetGoal()`, `toBeDeclined()` and

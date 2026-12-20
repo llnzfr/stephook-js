@@ -132,6 +132,11 @@ export interface LinkRun {
     stoppedAt?: string;
 }
 
+// @public (undocumented)
+export interface LocalBundleOptions {
+    file?: string;
+}
+
 // @public
 export interface MarkerFault {
     found?: string;
@@ -171,6 +176,9 @@ export interface RunOptions {
     journeys?: JourneysSource;
     timeout?: number;
 }
+
+// @public
+export function serveLocalBundle(page: Page, options?: LocalBundleOptions): Promise<void>;
 
 // (No @packageDocumentation comment for this package)
 

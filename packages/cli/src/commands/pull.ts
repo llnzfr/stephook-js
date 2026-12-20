@@ -15,6 +15,8 @@ interface PulledBundle {
   journeys: unknown[];
   catalogs: unknown[];
   briefs: unknown[];
+  killed?: { site: boolean; journeys: string[] };
+  settings?: { journeys?: Record<string, Record<string, unknown>> };
 }
 
 /** Adds `.stephook/` to the `.gitignore` beside it, so a pulled file is never committed. */
@@ -33,6 +35,22 @@ async function ignore(root: string): Promise<boolean> {
     `${current}${separator}# Pulled by \`stephook pull\`. Never commit it.\n.stephook/\n`,
   );
   return true;
+}
+
+/** The bundle with nothing killed and no journey switched off. */
+export function everyJourneyOn(bundle: PulledBundle): PulledBundle {
+  const journeys = Object.fromEntries(
+    Object.entries(bundle.settings?.journeys ?? {}).map(([id, settings]) => {
+      const rest = { ...settings };
+      delete rest.enabled;
+      return [id, rest];
+    }),
+  );
+  return {
+    ...bundle,
+    killed: { site: false, journeys: [] },
+    settings: { ...bundle.settings, journeys },
+  };
 }
 
 /** Writes the site's live content, or its draft, to `.stephook/bundle.json`. */
@@ -54,6 +72,9 @@ export async function pull(ctx: Context, options: { drafts?: boolean | undefined
     }
     throw error;
   }
+
+  // A draft is pulled to be tested, so every journey in it is on, whatever the live site says.
+  if (options.drafts) bundle = everyJourneyOn(bundle);
 
   const dir = join(project.root, PULL_DIR);
   await mkdir(dir, { recursive: true });
