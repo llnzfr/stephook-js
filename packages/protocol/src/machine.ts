@@ -175,6 +175,8 @@ export interface StepState {
   value?: string;
   /** A `fill`, `choose` or `read` the run may skip. */
   optional?: true;
+  /** At a `choose` that takes its options' ids from a catalog: the catalog's id. */
+  from?: string;
   /** A `confirm` the product team may turn off. Defaults to required. */
   required?: false;
   /** How the site's control confirms, at a `confirm`. */
@@ -261,6 +263,7 @@ export function compileJourney(data: JourneyData, options: CompileOptions = {}):
       else own.url = pageOf(step)!;
       if (value !== undefined) own.value = value;
       if (step.optional) own.optional = true;
+      if (step.choose !== undefined && step.from !== undefined) own.from = step.from;
       if (step.confirm !== undefined) {
         if (step.required === false) own.required = false;
         own.level = step.level ?? 'ask';

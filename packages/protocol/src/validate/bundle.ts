@@ -265,6 +265,17 @@ export function validateBundle(
   for (const { index, id } of repeats(bundle.briefs, ({ slug }) => slug)) {
     errors.push({ path: `$.briefs[${index}].slug`, message: `Two briefs have the slug "${id}".` });
   }
+  const catalogIds = new Set(bundle.catalogs.map(({ id }) => id));
+  bundle.journeys.forEach((journey, index) => {
+    for (const step of walkSteps(journey.steps)) {
+      if (step.choose === undefined || step.from === undefined) continue;
+      if (catalogIds.has(step.from)) continue;
+      errors.push({
+        path: `$.journeys[${index}]`,
+        message: `The step "${stepId(step)}" takes its ids from the catalog "${step.from}", and no catalog has that id.`,
+      });
+    }
+  });
   // A brief is checked as it will be written, with the site's settings and hosts.
   const [host] = bundle.allowedHosts ?? [];
   bundle.briefs.forEach((brief, index) => {
@@ -272,6 +283,7 @@ export function validateBundle(
       host: host ?? 'site.invalid',
       ...(host !== undefined && { allowedHosts: bundle.allowedHosts! }),
       settings: bundle.settings,
+      catalogs: bundle.catalogs,
     };
     for (const { path, message, rule } of checkBrief(brief, bundle.journeys, site)) {
       // Without the site's hosts there is nothing to hold an address against.

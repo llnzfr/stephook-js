@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import { toJourneyData, type JourneySettings, type SiteBundle } from '../src';
+import { toJourneyData, type JourneyData, type JourneySettings, type SiteBundle } from '../src';
 import { buildBundleJsonSchema, BUNDLE_SCHEMA_ID, validateBundle } from '../src/validate';
 import { buyPolicy, demos, omit } from './fixtures';
 
@@ -291,6 +291,24 @@ describe('bundle.v0.json', () => {
     expect(errorsOf(anywhere)).toEqual([]);
     const untitled = bundle({ journeys: demos.map(toJourneyData) });
     expect(errorsOf(untitled)?.map(({ path }) => path)).toContain('$.briefs[0].journeys[0]');
+  });
+
+  it('rejects a step that takes its ids from a catalog the bundle lacks', () => {
+    const [first, ...rest] = journeys;
+    const steps = [
+      { choose: 'cover', from: 'covers', schema: { type: 'string' } },
+      ...first!.steps,
+    ] as JourneyData['steps'];
+    const picking = (catalogs: object[]) =>
+      bundle({ journeys: [{ ...first!, steps }, ...rest], catalogs, briefs: [] });
+    expect(errorsOf(picking([{ id: 'covers', url: '/covers', key: 'cover-row' }]))).toEqual([]);
+    expect(errorsOf(picking([]))).toEqual([
+      {
+        path: '$.journeys[0]',
+        message:
+          'The step "cover" takes its ids from the catalog "covers", and no catalog has that id.',
+      },
+    ]);
   });
 
   it('only warns when a brief names a journey that is switched off, or not offered by link', () => {

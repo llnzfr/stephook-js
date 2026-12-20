@@ -197,6 +197,9 @@
               "type": "boolean",
               "const": true
             },
+            "from": {
+              "type": "string"
+            },
             "on": {
               "type": "object",
               "properties": {

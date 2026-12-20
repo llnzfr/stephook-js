@@ -21,7 +21,11 @@ const book: JourneyData = {
   start: '/book',
   goal: { start: { marker: 'booking-form' }, done: { marker: 'booking-done' } },
   steps: [
-    { choose: 'service', schema: { type: 'string', description: 'Service id from /services' } },
+    {
+      choose: 'service',
+      from: 'services',
+      schema: { type: 'string', description: 'The service to book' },
+    },
     {
       fill: 'date',
       schema: { type: 'string', format: 'date', description: 'Day of the appointment' },
@@ -62,7 +66,11 @@ const reschedule: JourneyData = {
 const cancel: JourneyData = { ...reschedule, id: 'cancel', title: 'Cancel an appointment' };
 
 const journeys = [book, reschedule, cancel];
-const site: BriefSite = { host: 'salon.example', allowedHosts: ['salon.example'] };
+const site: BriefSite = {
+  host: 'salon.example',
+  allowedHosts: ['salon.example'],
+  catalogs: [{ id: 'services', url: '/services', key: 'service-row' }],
+};
 const one: Brief = {
   slug: 'book',
   title: 'Book an appointment at the salon',
@@ -107,6 +115,21 @@ describe('a brief as Markdown', () => {
     const text = written(one);
     expect(text).not.toContain('reschedule');
     expect(text).not.toContain('Cancel');
+  });
+
+  it('says where the ids of an argument come from', () => {
+    const text = written(one);
+    expect(text).toContain(
+      'The service id comes from the catalog at https://salon.example/services.\n' +
+        'Each item there has data-stephook-key="service-row", and its id is in data-stephook-value.\n',
+    );
+    expect(text).toContain(
+      '| service | The service to book    | yes    | an id from the catalog |',
+    );
+    const search = { ...site, catalogs: [{ id: 'services', url: '/search?q={q}', key: 'hit' }] };
+    expect(written(one, journeys, search)).toContain(
+      'catalog at https://salon.example/search?q={q}.',
+    );
   });
 
   it('writes the link of a site that routes with #', () => {
@@ -223,9 +246,9 @@ describe('what a brief may not be', () => {
         allowedHosts: ['salon.example', 'www.salon.example'],
       }),
     ).toEqual([]);
-    expect(
-      rulesBroken(one, journeys, { host: 'evil.example', allowedHosts: ['salon.example'] }),
-    ).toEqual(['foreign_host $']);
+    expect(rulesBroken(one, journeys, { ...site, host: 'evil.example' })).toEqual([
+      'foreign_host $',
+    ]);
     expect(
       rulesBroken(one, [
         {
@@ -236,6 +259,17 @@ describe('what a brief may not be', () => {
         },
       ]),
     ).toEqual(['foreign_host $.journeys[0]']);
+  });
+
+  it('refuses an argument whose catalog is not there', () => {
+    expect(checkBrief(one, journeys, { ...site, catalogs: [] })).toEqual([
+      {
+        rule: 'unknown_catalog',
+        path: '$.journeys[0]',
+        message:
+          '"service" in the journey "book" takes its id from the catalog "services", which isn\'t there.',
+      },
+    ]);
   });
 
   it('refuses a journey it cannot describe a link to', () => {

@@ -65,6 +65,22 @@ This is different from a call from code or a WebMCP tool, where one wrong argume
 before anything is touched. A link has nobody to answer to: the user is already looking at the
 page.
 
+## Ids from a catalog
+
+A link never finds an item by the words the page shows. When a journey lets an agent pick one of
+your items, such as a service or a product, the link carries the item's public id.
+
+- A catalog names a page of your site that lists the items, and the `data-stephook-key` its rows
+  carry. Each row has its public id in `data-stephook-value`. An agent reads the ids there.
+- The `choose` step names the catalog with `from`. On the page the journey runs on, each option of
+  that control has the same public id in `data-stephook-value`.
+- The link's value is the id: `sh.service=haircut`. The option with that id is picked. Its text
+  and its form value are not looked at.
+- If no option has the id, nothing is picked. The link waits at that step, the user chooses, and
+  the link goes on. A `partial_fill` event lists the argument under `invalid`.
+
+Use an id that is already public, such as the slug in the item's address. Never an internal id.
+
 ## What happens to the address bar
 
 The SDK reads the link as soon as it loads, and takes the `sh.` names out of the address bar with
@@ -111,12 +127,12 @@ So a link is right for what the user would type into the form anyway, and wrong 
 Every event below has the journey's id, except `unknown_journey`. None holds a value or the link
 itself. The [events reference](/reference/events/) lists every field.
 
-| Event             | When                                                                                                                                                                                                                                                                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `partial_fill`    | A link started to fill the page. `missing`, `invalid` and `ignored` each list argument names: required ones the link left out, ones whose value the journey doesn't take, and ones for a secret field. `unknown` is a count of names the journey has no argument for. `via` is the link's `sh.via`. It is raised again, with `ignored` only, when a later page has a secret field. |
-| `link_performed`  | The link is done. `status` is `waiting_for_confirmation` when it stopped at a `confirm`, or how the run ended.                                                                                                                                                                                                                                                                     |
-| `link_ignored`    | A link was left alone. `reason` says why: see below.                                                                                                                                                                                                                                                                                                                               |
-| `unknown_journey` | No journey with the id the link named was registered within 10 seconds. `name` is that id if it could be a journey's, or `invalid`.                                                                                                                                                                                                                                                |
+| Event             | When                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `partial_fill`    | A link started to fill the page. `missing`, `invalid` and `ignored` each list argument names: required ones the link left out, ones whose value the journey doesn't take, and ones for a secret field. `unknown` is a count of names the journey has no argument for. `via` is the link's `sh.via`. It is raised again when a later page has a secret field (`ignored`), or when no option has the id a link gave (`invalid`). |
+| `link_performed`  | The link is done. `status` is `waiting_for_confirmation` when it stopped at a `confirm`, or how the run ended.                                                                                                                                                                                                                                                                                                                 |
+| `link_ignored`    | A link was left alone. `reason` says why: see below.                                                                                                                                                                                                                                                                                                                                                                           |
+| `unknown_journey` | No journey with the id the link named was registered within 10 seconds. `name` is that id if it could be a journey's, or `invalid`.                                                                                                                                                                                                                                                                                            |
 
 The run itself is recorded as any other, with `channel: 'url'`.
 

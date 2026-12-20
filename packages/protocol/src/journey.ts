@@ -117,7 +117,9 @@ export type StepKind = (typeof stepKinds)[number];
 
 /** Rules out every other step's fields, so a step has exactly one kind. */
 type Only<Field extends string> = {
-  [Other in Exclude<StepKind | 'schema' | 'optional' | 'required' | 'level', Field>]?: never;
+  [
+    Other in Exclude<StepKind | 'schema' | 'optional' | 'required' | 'level' | 'from', Field>
+  ]?: never;
 };
 
 interface StepBase {
@@ -141,11 +143,17 @@ export type FillStep<S = SchemaInput> = StepBase &
   };
 
 export type ChooseStep<S = SchemaInput> = StepBase &
-  Only<'choose' | 'schema' | 'optional'> & {
+  Only<'choose' | 'schema' | 'optional' | 'from'> & {
     /** Pick from the marked list, select or radio group. The pick is an argument. */
     choose: Locator;
     schema: S;
     optional?: boolean;
+    /**
+     * The id of a catalog of the site. The argument is then the public id of one of its items, and
+     * the option picked is the one whose `data-stephook-value` is that id. The words an option
+     * shows are never matched.
+     */
+    from?: string;
   };
 
 export type ClickStep = StepBase &

@@ -66,11 +66,9 @@ export function createLinkAdapter(): AgentAdapter {
               // Told for every link, also one that left nothing out: it is what the others are
               // counted against.
               context.emit({ ...fill(report), ...(declared !== undefined && { via: declared }) });
-            } else if (report.sensitive.length > 0) {
-              // A later page of the journey had a field no link may fill.
-              context.emit(
-                fill({ missing: [], invalid: [], sensitive: report.sensitive, unknown: 0 }),
-              );
+            } else if (report.sensitive.length + report.invalid.length > 0) {
+              // Found out at the field: it takes a secret, or the page lists no item with the id.
+              context.emit(fill({ ...report, missing: [], unknown: 0 }));
             }
             isFirst = false;
           },

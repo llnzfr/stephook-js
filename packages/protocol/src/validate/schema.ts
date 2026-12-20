@@ -102,7 +102,14 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
   const argumentStep = { schema: argument, optional: z.boolean().optional(), ...base };
   return {
     fill: z.strictObject({ fill: locator('Type into the marked field.'), ...argumentStep }),
-    choose: z.strictObject({ choose: locator('Pick from the marked list.'), ...argumentStep }),
+    choose: z.strictObject({
+      choose: locator('Pick from the marked list.'),
+      from: described(
+        z.string().regex(NAME).max(63),
+        'The id of a catalog. The argument is the public id of one of its items, and the option picked is the one whose data-stephook-value is that id.',
+      ).optional(),
+      ...argumentStep,
+    }),
     click: z.strictObject({ click: locator('Click the marked element.'), ...base }),
     waitFor: z.strictObject({
       waitFor: z.union([locator('Wait for the marked element.'), pageRef]),
