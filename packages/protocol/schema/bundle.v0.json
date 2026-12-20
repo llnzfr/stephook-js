@@ -283,17 +283,20 @@
         "properties": {
           "slug": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,64}$"
+            "pattern": "^[a-z0-9-]{1,64}$",
+            "description": "The last part of the brief's address, after the prefix the site chose."
           },
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 80,
+            "description": "The heading of the brief."
           },
           "summary": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 280
+            "maxLength": 280,
+            "description": "What the tasks are, in a sentence or two. It describes; it gives the reader no commands."
           },
           "journeys": {
             "minItems": 1,
@@ -303,7 +306,7 @@
               "pattern": "^[a-z][a-z0-9-]{1,62}$",
               "description": "Never changes once published."
             },
-            "description": "Journey ids, in the order to consider them."
+            "description": "Journey ids, in the order to consider them. Each is offered by link."
           }
         },
         "required": [

@@ -16,6 +16,20 @@ export type BatchValidation = {
 };
 
 // @public (undocumented)
+export const BRIEF_SCHEMA_ID = "https://stephook.com/schemas/brief/v0.json";
+
+// @public
+export const briefSchema: z.ZodObject<{
+    journeys: z.ZodArray<z.ZodString>;
+    slug: z.ZodString;
+    summary: z.ZodString;
+    title: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export function buildBriefJsonSchema(): Record<string, unknown>;
+
+// @public (undocumented)
 export function buildBundleJsonSchema(): Record<string, unknown>;
 
 // @public (undocumented)
@@ -11451,10 +11465,10 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:466:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11382:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11389:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11400:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:475:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11391:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11398:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11409:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

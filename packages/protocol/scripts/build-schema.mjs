@@ -3,6 +3,7 @@ import {
   buildJsonSchema,
   buildMachineJsonSchema,
   buildBundleJsonSchema,
+  buildBriefJsonSchema,
   buildEventJsonSchema,
 } from '../dist/validate.js';
 
@@ -15,4 +16,5 @@ const write = (file, schema) =>
 write('journey.v0.json', buildJsonSchema());
 write('machine.v0.json', buildMachineJsonSchema());
 write('bundle.v0.json', buildBundleJsonSchema());
+write('brief.v0.json', buildBriefJsonSchema());
 write('event.v1.json', buildEventJsonSchema());

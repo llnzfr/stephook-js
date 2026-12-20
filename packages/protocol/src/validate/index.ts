@@ -10,6 +10,9 @@ import { doneByMarker, doneByResponse, journeyShape, KEY, PAGE, stepSchemas } fr
 export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
 export { buildJsonSchema, intentSchema, journeySchema, SCHEMA_ID } from './schema';
 export {
+  BRIEF_SCHEMA_ID,
+  briefSchema,
+  buildBriefJsonSchema,
   buildBundleJsonSchema,
   BUNDLE_SCHEMA_ID,
   bundleSchema,

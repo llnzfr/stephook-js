@@ -26,3 +26,6 @@ packages/cli/test/fixtures/
 # Built by the examples.
 .next/
 next-env.d.ts
+
+# Briefs as the generator writes them, byte for byte.
+packages/protocol/test/briefs/
