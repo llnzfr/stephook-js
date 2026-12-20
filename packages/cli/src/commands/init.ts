@@ -26,6 +26,31 @@ const FRAMEWORKS: [dependency: string, name: string, where: string][] = [
   ['vite', 'Vite', 'your entry file, such as src/main.ts'],
 ];
 
+/** Where a framework's brief route goes, and the line it exports, for the frameworks the docs show. */
+const BRIEF_ROUTES: Record<string, [file: string, line: string]> = {
+  'Next.js': [
+    'app/steps/[slug]/route.ts',
+    'export const GET = (request: Request) => brief(request, { siteKey: SITE_KEY });',
+  ],
+  Astro: [
+    'src/pages/steps/[slug].ts',
+    'export const GET = ({ request }: { request: Request }) => brief(request, { siteKey: SITE_KEY });',
+  ],
+  SvelteKit: [
+    'src/routes/steps/[slug]/+server.ts',
+    'export const GET = ({ request }: { request: Request }) => brief(request, { siteKey: SITE_KEY });',
+  ],
+  Remix: [
+    'app/routes/steps.$slug.ts',
+    'export const loader = ({ request }: { request: Request }) => brief(request, { siteKey: SITE_KEY });',
+  ],
+};
+
+export function briefRoute(name: string): { file: string; line: string } | undefined {
+  const route = BRIEF_ROUTES[name];
+  return route ? { file: route[0], line: route[1] } : undefined;
+}
+
 export function framework(
   pkg: Record<string, unknown>,
 ): { name: string; where: string } | undefined {
@@ -87,6 +112,16 @@ export async function init(ctx: Context): Promise<void> {
     ctx.out('');
     ctx.out(`  import { stephook } from '${SDK}/browser';`);
     ctx.out("  stephook.init({ siteKey: 'YOUR_SITE_KEY' });");
+    const route = found && briefRoute(found.name);
+    ctx.out('');
+    if (route) {
+      ctx.out(`Serve your briefs from ${route.file}:`);
+      ctx.out('');
+      ctx.out(`  import { brief } from '${SDK}/server';`);
+      ctx.out(`  ${route.line.replace('SITE_KEY', "'YOUR_SITE_KEY'")}`);
+    } else {
+      ctx.out('Serve your briefs from a server route: https://docs.stephook.com/sdk/serve-briefs/');
+    }
   } else {
     ctx.out('No package.json here, so add the script tag to every page instead:');
     ctx.out('');

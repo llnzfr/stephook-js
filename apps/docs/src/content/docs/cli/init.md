@@ -14,7 +14,9 @@ npx stephook init
 In a project with a `package.json`, it installs `@stephook/sdk` with the package manager your
 lockfile names (pnpm, Yarn, Bun or npm). It writes `stephook.config.ts` if there is none, and keeps
 one that exists. Then it prints the two lines that start the SDK, and where they go in the framework
-it finds: Next.js, Nuxt, SvelteKit, Astro, Remix or Vite.
+it finds: Next.js, Nuxt, SvelteKit, Astro, Remix or Vite. For Next.js, Astro, SvelteKit and Remix it also prints the route
+that serves your briefs, and where the file goes; for others it points to
+[serving briefs](/sdk/serve-briefs/).
 
 Without a `package.json`, it prints the script tag to add to your pages instead.
 
