@@ -146,9 +146,13 @@ const pages: Record<string, string> = {
     <script>
       document.querySelector('[data-stephook-key=pay]').onclick = () => {
         const done = () => document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="paid">Paid</p>');
-        navigator.credentials.get({ publicKey: {
-          challenge: new Uint8Array(32), timeout: 1000, userVerification: 'required',
-        } }).then(done, done);
+        // A browser with no authenticator may never answer, so the page moves on after a second.
+        Promise.race([
+          navigator.credentials.get({ publicKey: {
+            challenge: new Uint8Array(32), timeout: 1000, userVerification: 'required',
+          } }),
+          new Promise((resolve) => setTimeout(resolve, 1000)),
+        ]).then(done, done);
       };
     </script>`,
   // Signing off sends a request to the user's phone; the page says when it was approved.
@@ -354,8 +358,7 @@ describe('confirmation levels', { timeout: 30_000 }, () => {
     ],
     [
       'asks for no passkey',
-      (html: string) =>
-        html.replace(/navigator\.credentials\.get\([^]*?\)\.then\(done, done\)/, 'done()'),
+      (html: string) => html.replace(/Promise\.race\([^]*?\)\.then\(done, done\)/, 'done()'),
     ],
   ])('names the step and the key when its control %s', async (_, edit) => {
     if (!chromium) return;
