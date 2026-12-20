@@ -57,10 +57,12 @@ page.
 
 <Code code={reportResponse} lang="json" title="report-response.journey.json" />
 
-## Call a journey from your code
+## Run a journey from a test
 
-`perform(args)` runs a journey from your own code. It is a function you call, not code you put in a
-journey. It goes through the same observer and the same confirmation as any other run.
+`perform(args)` is a function the SDK calls when a link opens a journey or an agent calls its WebMCP
+tool. Your application code never calls it. A test can call it, through the helper in
+`@stephook/sdk/testing`. It is not code you put in a journey, and it goes through the same observer and
+the same confirmation as any other run.
 
 ## Make a custom widget work
 
