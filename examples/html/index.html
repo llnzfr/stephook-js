@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a visit</title>
+    <!-- Only needed because the journey is exposed over WebMCP, and not every browser has it yet. -->
+    <script src="https://cdn.jsdelivr.net/npm/@w3c/webmcp-polyfill/dist/polyfill.js"></script>
+    <!-- Replace VERSION and HASH with your own: see the README. `node serve.mjs` does it for this demo. -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@stephook/sdk@VERSION/dist/browser.global.js"
+      integrity="sha384-HASH"
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <main>
+      <h1>Book a visit</h1>
+      <form data-stephook-key="visit-form" novalidate>
+        <label>
+          Day
+          <input data-stephook-key="day" placeholder="2027-03-01" />
+        </label>
+        <label>
+          Service
+          <select data-stephook-key="service">
+            <option value="">Choose one</option>
+            <option value="tyres">Tyres</option>
+            <option value="service">Full service</option>
+          </select>
+        </label>
+        <button type="button" data-stephook-key="review">Review</button>
+      </form>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

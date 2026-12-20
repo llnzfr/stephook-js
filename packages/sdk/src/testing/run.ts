@@ -73,7 +73,7 @@ export async function attach(page: Page, timeout: number): Promise<void> {
   } catch (error) {
     throw new Error(MISSING_SDK, { cause: error });
   }
-  await page.evaluate(listen);
+  await page.evaluate(listen, []);
 }
 
 function stepsOf(data: JourneyData | undefined) {
