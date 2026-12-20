@@ -8,14 +8,43 @@ sidebar:
 import { Code } from '@astrojs/starlight/components';
 import getQuote from '../../../samples/get-quote.journey.json?raw';
 
-A journey is data, not code. The product team builds it in StepHook, and developers add the markers
-it points at. This one describes one task on a car insurer's site. Each step names an element by its
-`data-stephook-key` marker, and acts on the same controls a person uses.
+A journey is data, not code. Developers mark the controls on the page. The product team builds the
+journey on those markers in StepHook. Nobody writes the journey in the site's repository, and the
+site's code never calls it.
+
+## 1. The markers your page carries
+
+This is the car insurer's quote page. Each control a step uses has a `data-stephook-key`:
+
+```html
+<form data-stephook-key="quote-form">
+  <label>ZIP code <input data-stephook-key="zip-code" inputmode="numeric" /></label>
+  <button data-stephook-key="share-details">Get my quote</button>
+  <p data-stephook-key="quote-total"></p>
+</form>
+```
+
+## 2. The journey, as the product team builds it
+
+Each step names an element by its marker and acts on the same controls a person uses.
 
 <Code code={getQuote} lang="json" title="get-quote.journey.json" />
 
-The `confirm` step names the site's own button: the run stops there until the user answers it. The
-`read` step returns the price the page shows. `tool` is what agents read when `expose` offers the
-journey over WebMCP.
+The `confirm` step names the site's own button: the run stops there until the user presses it. The
+`read` step returns the price the page shows. `start` is the page the journey opens on, and `expose`
+lists the ways in: a link, and WebMCP for agents that have it. `tool` is what an agent reads when the
+journey is offered over WebMCP.
+
+## 3. The link that starts it
+
+An agent that knows the journey writes a link to the page, with the journey's id and values after
+the `#`:
+
+```text
+https://insurer.example/quote#sh.journey=get-quote&sh.zip-code=90210
+```
+
+The SDK fills the ZIP code on the real page and stops at the confirmation. The user reviews it and
+presses the site's own button. A link never submits: it always stops at the first confirmation.
 
 The journey format is `v0` and will change.

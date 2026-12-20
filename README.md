@@ -13,6 +13,7 @@ The open-source packages for StepHook. Nothing is released yet.
 | ----------------------------------------- | ----------------------------------------------------- |
 | [`@stephook/protocol`](packages/protocol) | The journey format: types, JSON Schema and validator. |
 | [`@stephook/sdk`](packages/sdk)           | The runtime: `init`, the statechart and settings.     |
+| [`@stephook/cli`](packages/cli)           | The command line: sign in, register markers, pull.    |
 
 The docs site is in [`apps/docs`](apps/docs).
 

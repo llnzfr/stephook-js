@@ -29,3 +29,9 @@ A journey has one user. It never says whether a person or an agent walks it, and
   team turns that on.
 
 Next, [install the SDK](/get-started/install/) and [add your first markers](/get-started/first-journey/).
+
+## Names
+
+A journey is the task. A catalog lists the public ids of the items a task can pick from. A brief is a
+page of plain Markdown that tells an agent what the site's journeys do. In MCP terms, a journey is a
+tool, a catalog is a resource, and a brief works like a prompt that agents read by address.
