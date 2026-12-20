@@ -77,6 +77,8 @@ Passwords, card numbers and one-time codes are never part of a link.
 - The link has a place for each value that is needed. Others are listed as optional.
 - On a site that routes with `#`, the link is written the other way round, as
   `https://salon.example/#/book?sh.journey=book`. The site's `links` setting decides.
+- Links use `https`, except on a host on your own machine, such as `localhost:5173`, where they use
+  `http` so a local preview works.
 
 ## Rules a brief must keep
 

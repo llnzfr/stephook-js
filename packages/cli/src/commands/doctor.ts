@@ -4,7 +4,8 @@ import { join, relative } from 'node:path';
 import { validateBundle } from '@stephook/protocol/validate';
 import { credential, DEFAULT_ORIGIN, origin } from '../api';
 import { findConfig, loadProject } from '../config';
-import type { Context } from '../context';
+import { DEFAULT_BRIEF_PREFIX, shadowedStarts } from '../briefs';
+import { CliError, type Context } from '../context';
 import { asLocalBundle } from './dev';
 import { BUNDLE_FILE, PULL_DIR } from './pull';
 
@@ -30,10 +31,48 @@ async function versionOf(root: string, name: string): Promise<string | undefined
 }
 
 /**
- * What is set up and what isn't, for a person or an issue report. Reads only, and makes no network
- * request.
+ * Whether robots.txt keeps every crawler out of `path`: the rules of the `*` group, where the longest
+ * matching rule wins and `Allow` wins a tie, as RFC 9309 has it.
  */
-export async function doctor(ctx: Context, version: string): Promise<number> {
+export function robotsBlocks(robots: string, path: string): boolean {
+  let inStar = false;
+  let lastWasAgent = false;
+  const rules: { allow: boolean; prefix: string }[] = [];
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    const match = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(line);
+    if (!match) continue;
+    const field = match[1]!.toLowerCase();
+    const value = match[2]!.trim();
+    if (field === 'user-agent') {
+      if (!lastWasAgent) inStar = false;
+      if (value === '*') inStar = true;
+      lastWasAgent = true;
+      continue;
+    }
+    lastWasAgent = false;
+    if (!inStar || (field !== 'allow' && field !== 'disallow') || value === '') continue;
+    rules.push({ allow: field === 'allow', prefix: value.replace(/\*$/, '').replace(/\$$/, '') });
+  }
+  let best: { allow: boolean; prefix: string } | undefined;
+  for (const rule of rules) {
+    if (!path.startsWith(rule.prefix)) continue;
+    if (
+      !best ||
+      rule.prefix.length > best.prefix.length ||
+      (rule.prefix.length === best.prefix.length && rule.allow)
+    ) {
+      best = rule;
+    }
+  }
+  return best !== undefined && !best.allow;
+}
+
+/**
+ * What is set up and what isn't, for a person or an issue report. Reads only. It makes no request
+ * to StepHook; with `url`, it reads that site's robots.txt.
+ */
+export async function doctor(ctx: Context, version: string, url?: string): Promise<number> {
   const lines: [Status, string][] = [];
   const add = (status: Status, text: string) => lines.push([status, text]);
 
@@ -48,12 +87,14 @@ export async function doctor(ctx: Context, version: string): Promise<number> {
 
   const configPath = findConfig(ctx.cwd);
   let root = ctx.cwd;
+  let prefix = DEFAULT_BRIEF_PREFIX;
   if (!configPath) {
     add('warn', 'No stephook.config.ts: run `stephook init`');
   } else {
     try {
       const project = await loadProject(ctx.cwd);
       root = project.root;
+      prefix = project.config.briefPrefix ?? DEFAULT_BRIEF_PREFIX;
       const where = relative(ctx.cwd, configPath) || configPath;
       add(
         project.config.siteKey ? 'ok' : 'warn',
@@ -94,6 +135,15 @@ export async function doctor(ctx: Context, version: string): Promise<number> {
           ? `${shown} holds ${what}, ${journeys} journey${journeys === 1 ? '' : 's'}`
           : `${shown} is not valid: run \`stephook check\` for details`,
       );
+      if (result.ok) {
+        const shadowed = shadowedStarts(result.bundle, prefix);
+        if (shadowed.length > 0) {
+          add(
+            'warn',
+            `Briefs are served under ${prefix}, which holds the start page of ${shadowed.map((id) => `"${id}"`).join(', ')}: change the brief prefix or the start page`,
+          );
+        }
+      }
     } catch {
       add('fail', `${shown} is not JSON: run \`stephook pull\` again`);
     }
@@ -107,6 +157,31 @@ export async function doctor(ctx: Context, version: string): Promise<number> {
       ? `Playwright ${playwright}, for tests with @stephook/sdk/testing`
       : 'Playwright is not installed: needed only for tests with @stephook/sdk/testing',
   );
+
+  if (url !== undefined) {
+    let robotsUrl: URL;
+    try {
+      robotsUrl = new URL('/robots.txt', url);
+      if (robotsUrl.protocol !== 'https:' && robotsUrl.protocol !== 'http:') throw new Error();
+    } catch {
+      throw new CliError('--url is the address of your site, such as https://shop.example.', 2);
+    }
+    try {
+      const response = await ctx.fetch(robotsUrl);
+      if (response.status >= 400) {
+        add('ok', `${robotsUrl.host} has no robots.txt, so nothing blocks ${prefix}`);
+      } else if (robotsBlocks(await response.text(), `${prefix}/`)) {
+        add(
+          'warn',
+          `${robotsUrl.host}'s robots.txt blocks ${prefix}, so agents that follow it won't read your briefs`,
+        );
+      } else {
+        add('ok', `${robotsUrl.host}'s robots.txt lets agents read ${prefix}`);
+      }
+    } catch (error) {
+      add('warn', `Could not read ${robotsUrl.href}: ${(error as Error).message}`);
+    }
+  }
 
   for (const [status, text] of lines) ctx.out(`${MARK[status]} ${text}`);
   return lines.some(([status]) => status === 'fail') ? 1 : 0;
