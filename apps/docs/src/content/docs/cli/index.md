@@ -24,7 +24,8 @@ CLI uploads no journey. What it does with your project:
 | [`register`](/cli/register/)                | Reports the marker keys in your code to your site.            |
 | [`pull`](/cli/sign-in/#pull-journeys)       | Writes the site's published journeys to `.stephook/`.         |
 | [`check`](/cli/check/)                      | Checks those journeys against the markers in your code.       |
-| [`dev`](/cli/dev/)                          | Serves those journeys to pages on your own machine.           |
+| [`dev`](/cli/dev/)                          | Serves those journeys and briefs on your own machine.         |
+| [`brief`](/cli/dev/#print-a-brief)          | Prints a brief as your site serves it.                        |
 | [`doctor`](/cli/init/#check-what-is-set-up) | Shows what is set up, safe to paste into an issue.            |
 | [`whoami`](/cli/sign-in/#who-am-i)          | Shows the organization and the credential the CLI acts with.  |
 | [`logout`](/cli/sign-in/#sign-out)          | Removes the token that `login` saved on this machine.         |

@@ -1,12 +1,11 @@
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { isAbsolute, join, relative } from 'node:path';
+import { relative } from 'node:path';
+import { bundleFile } from '../bundle-file';
 import { FORMATS, json, prompt, sarif, text, type Format } from '../check/format';
 import { applyLevels, runChecks } from '../check/rules';
 import { loadProject } from '../config';
 import { CliError, type Context } from '../context';
 import { scanMarkers } from '../markers/scan';
-import { BUNDLE_FILE, PULL_DIR } from './pull';
 
 export interface CheckOptions {
   file?: string | undefined;
@@ -24,18 +23,12 @@ export async function check(ctx: Context, options: CheckOptions): Promise<number
     throw new CliError(`--format is one of ${FORMATS.join(', ')}.`, 2);
   }
   const project = await loadProject(ctx.cwd);
-  const path = options.file
-    ? isAbsolute(options.file)
-      ? options.file
-      : join(ctx.cwd, options.file)
-    : join(project.root, PULL_DIR, BUNDLE_FILE);
-  if (!existsSync(path)) {
-    throw new CliError(
-      options.file
-        ? `No file at ${options.file}.`
-        : 'Nothing to check yet. Run `stephook pull` first, or pass a file with --file.',
-    );
-  }
+  const path = bundleFile(
+    ctx,
+    project,
+    options.file,
+    'Nothing to check yet. Run `stephook pull` first, or pass a file with --file.',
+  );
   let raw: unknown;
   try {
     raw = JSON.parse(await readFile(path, 'utf8'));

@@ -1,6 +1,7 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { describe } from './api';
 import { logout, whoami } from './commands/account';
+import { brief } from './commands/brief';
 import { check } from './commands/check';
 import { dev } from './commands/dev';
 import { doctor } from './commands/doctor';
@@ -67,19 +68,34 @@ export const COMMANDS: Record<string, Command> = {
       }),
   },
   dev: {
-    summary: 'Serve the pulled journeys to pages on this machine',
-    usage: 'stephook dev [--file <path>] [--port <number>]',
-    options: { file: { type: 'string' }, port: { type: 'string' } },
+    summary: 'Serve the pulled journeys and briefs on this machine',
+    usage: 'stephook dev [--file <path>] [--port <number>] [--host <host>]',
+    options: { file: { type: 'string' }, port: { type: 'string' }, host: { type: 'string' } },
     run: (ctx, values) =>
       dev(ctx, {
         file: values.file as string | undefined,
         port: values.port as string | undefined,
+        host: values.host as string | undefined,
+      }),
+  },
+  brief: {
+    summary: 'Print a brief as the site serves it, or list the briefs',
+    usage: 'stephook brief [slug] [--file <path>] [--host <host>]',
+    options: { file: { type: 'string' }, host: { type: 'string' } },
+    positionals: 1,
+    run: (ctx, values, [slug]) =>
+      brief(ctx, {
+        slug,
+        file: values.file as string | undefined,
+        host: values.host as string | undefined,
       }),
   },
   doctor: {
     summary: 'Show what is set up, for you or an issue report',
-    usage: 'stephook doctor',
-    run: (ctx, _values, _positionals, version) => doctor(ctx, version),
+    usage: 'stephook doctor [--url <site>]',
+    options: { url: { type: 'string' } },
+    run: (ctx, values, _positionals, version) =>
+      doctor(ctx, version, values.url as string | undefined),
   },
   whoami: {
     summary: 'Show who the CLI acts as',

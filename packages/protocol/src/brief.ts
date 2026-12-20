@@ -146,13 +146,28 @@ function table(fields: Field[]): string[] {
   ];
 }
 
+/**
+ * A host on the reader's own machine, such as `localhost:5173`. Its links use `http`, since a
+ * development server rarely has a certificate; every other host's use `https`.
+ */
+const isLoopbackHost = (host: string) => {
+  const name = host.toLowerCase().replace(/:\d+$/, '');
+  return (
+    name === 'localhost' ||
+    name.endsWith('.localhost') ||
+    /^127(\.\d{1,3}){3}$/.test(name) ||
+    name === '[::1]'
+  );
+};
+
 /** The journey's link, with a `<name>` where each needed value goes. */
 function linkOf(journey: JourneyData, needed: string[], site: BriefSite): string {
   const names = [`sh.journey=${journey.id}`, ...needed.map((name) => `sh.${name}=<${name}>`)];
   const start = journey.start ?? '/';
+  const origin = `${isLoopbackHost(site.host) ? 'http' : 'https'}://${site.host}`;
   return site.links === 'hash-route'
-    ? `https://${site.host}/#${start}?${names.join('&')}`
-    : `https://${site.host}${start}#${names.join('&')}`;
+    ? `${origin}/#${start}?${names.join('&')}`
+    : `${origin}${start}#${names.join('&')}`;
 }
 
 /** Whether the journey is offered by link, by its own `expose` or by the site's settings. */
