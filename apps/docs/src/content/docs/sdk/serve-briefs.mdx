@@ -1,0 +1,79 @@
+---
+title: Serve your briefs
+description: One route on your own site that serves every brief, how it caches, and what it answers when StepHook can't be reached.
+draft: true
+sidebar:
+  order: 8
+---
+
+import { Code } from '@astrojs/starlight/components';
+import next from '../../../samples/brief-route-next.ts?raw';
+import astro from '../../../samples/brief-route-astro.ts?raw';
+import sveltekit from '../../../samples/brief-route-sveltekit.ts?raw';
+import remix from '../../../samples/brief-route-remix.ts?raw';
+import worker from '../../../samples/brief-route-worker.ts?raw';
+import node from '../../../samples/brief-route-node.ts?raw';
+
+A [brief](/reference/briefs/) is served on your own domain, at a path you choose, such as
+`/steps/book`. A short address on your domain is the point: someone can give it to their agent
+with a request. So a brief is never served from a StepHook address, and never by a redirect.
+
+StepHook holds the text. One function serves it: `brief(request, options)` from
+`@stephook/sdk/server`. It takes a standard `Request` and returns a standard `Response`, so it
+works in any framework that has them. Add one route and you are done.
+
+## Add the route
+
+Put the route where your briefs should be. With the folder names below, they are under `/steps`.
+
+<Code code={next} lang="ts" title="Next.js: app/steps/[slug]/route.ts" />
+
+<Code code={astro} lang="ts" title="Astro: src/pages/steps/[slug].ts" />
+
+<Code code={sveltekit} lang="ts" title="SvelteKit: src/routes/steps/[slug]/+server.ts" />
+
+<Code code={remix} lang="ts" title="Remix or React Router: app/routes/steps.$slug.ts" />
+
+In a worker, or anywhere your own code picks the route, pass the prefix:
+
+<Code code={worker} lang="ts" title="worker.ts" />
+
+Node's built-in server has no `Request` and `Response`. Make one and write the other out:
+
+<Code code={node} lang="ts" title="server.ts" />
+
+A site with no server routes at all can't run the function. Use a rewrite rule of your host
+instead, from `/steps/<slug>` to `https://cdn.stephook.com/v1/<site key>/briefs/<slug>`.
+
+## Options
+
+| Option       | What it does                                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `siteKey`    | Your site's key. Needed.                                                                                             |
+| `prefix`     | The path your briefs are under, such as `/steps`. Without it, a brief is any path of two parts, the second its slug. |
+| `ttlSeconds` | How long a brief is served before StepHook is asked again. Defaults to 60.                                           |
+| `endpoint`   | Where briefs are fetched from. For tests and local development.                                                      |
+
+## What it answers
+
+| Status | When                                                                           |
+| ------ | ------------------------------------------------------------------------------ |
+| `200`  | The brief, as `text/plain; charset=utf-8`, with an `ETag` and `Cache-Control`. |
+| `304`  | The reader's `If-None-Match` names the copy it would get.                      |
+| `404`  | The path is no brief, or the brief is unknown or switched off.                 |
+| `405`  | The method is not `GET` or `HEAD`.                                             |
+| `502`  | StepHook can't be reached and there is no copy to serve.                       |
+
+- **It keeps each brief in memory** for a minute, then asks StepHook again with the `ETag` it has.
+- **If StepHook can't be reached,** it serves the last copy it got. A server that has just started
+  has no copy, and answers `502` until StepHook is back.
+- **A brief that is switched off stops being served** the next time StepHook is asked, within a
+  minute. The copy from before is dropped.
+- **The text is served as plain text,** with `X-Content-Type-Options: nosniff`, so a browser shows
+  it and never runs it.
+- It reads only the path of the request. It sends StepHook your site key and the slug, and nothing
+  about who asked.
+
+## Keep it open to agents
+
+Some agents read `robots.txt` even when a person gave them the address. Allow the prefix there.

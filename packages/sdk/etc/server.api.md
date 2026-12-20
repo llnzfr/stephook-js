@@ -5,7 +5,18 @@
 ```ts
 
 // @public
-export const entry = "server";
+export function brief(request: Request, options: BriefOptions): Promise<Response>;
+
+// @public (undocumented)
+export interface BriefOptions {
+    endpoint?: string;
+    prefix?: string;
+    siteKey: string;
+    ttlSeconds?: number;
+}
+
+// @public
+export function clearBriefs(): void;
 
 // (No @packageDocumentation comment for this package)
 
