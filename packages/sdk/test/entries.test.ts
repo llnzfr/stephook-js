@@ -20,7 +20,7 @@ describe('the package root', () => {
 describe('the server entry', () => {
   it('loads in Node', async () => {
     const server = await import(dist('server.js'));
-    expect(server.entry).toBe('server');
+    expect(typeof server.brief).toBe('function');
   });
 });
 

@@ -10,7 +10,7 @@ npm i @stephook/sdk
 | Import                  | Holds                                                    | Runs in            |
 | ----------------------- | -------------------------------------------------------- | ------------------ |
 | `@stephook/sdk/browser` | The runtime: observer, statechart, adapters, site bundle | The page           |
-| `@stephook/sdk/server`  | Server helpers (the first is still to come)              | Server routes only |
+| `@stephook/sdk/server`  | Server helpers: `brief()` serves your briefs             | Server routes only |
 | `@stephook/sdk`         | Shared types only, no code                               | Anywhere           |
 
 Each entry point is its own set of files, so a page bundle never holds server code. The server
@@ -40,6 +40,54 @@ The observer follows each journey, whoever acts. The WebMCP adapter offers it to
 - **`debug`** checks each journey before it runs, skips one that is not valid, and logs errors and warnings.
 
 On a server, `init` does nothing.
+
+## Serving briefs
+
+A brief is served on your own domain, at a path you choose. `brief(request, options)` from
+`@stephook/sdk/server` does it from one route. It uses only `fetch`, `Request`, `Response` and
+`Headers`, so the same function runs in every framework that has them.
+
+```ts
+// Next.js App Router: app/steps/[slug]/route.ts
+import { brief } from '@stephook/sdk/server';
+export const GET = (request: Request) => brief(request, { siteKey: 'sk_live_abc123' });
+
+// Astro: src/pages/steps/[slug].ts, and SvelteKit: src/routes/steps/[slug]/+server.ts
+export const GET = ({ request }) => brief(request, { siteKey: 'sk_live_abc123' });
+
+// Remix or React Router: app/routes/steps.$slug.ts
+export const loader = ({ request }) => brief(request, { siteKey: 'sk_live_abc123' });
+
+// Hono
+app.get('/steps/:slug', (c) => brief(c.req.raw, { siteKey: 'sk_live_abc123' }));
+```
+
+Node's built-in `http` server has no `Request` and `Response`, so make one and write the other out:
+
+```ts
+createServer(async (incoming, outgoing) => {
+  const request = new Request(`https://${incoming.headers.host}${incoming.url}`, {
+    method: incoming.method,
+    headers: incoming.headers as Record<string, string>,
+  });
+  const response = await brief(request, { siteKey: 'sk_live_abc123', prefix: '/steps' });
+  outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+  outgoing.end(await response.text());
+}).listen(3000);
+```
+
+- **The slug** is the last part of the path. With `prefix: '/steps'`, only `/steps/<slug>` is a
+  brief. Without a prefix, any path of two parts is, and the second is the slug.
+- **The text** comes from `https://cdn.stephook.com/v1/<siteKey>/briefs/<slug>`, and is kept in
+  memory for `ttlSeconds` (60 by default). After that StepHook is asked again with `If-None-Match`.
+  `endpoint` names another place to fetch from, for tests and local development.
+- **If StepHook can't be reached** or answers with an error, the last good copy is served. With no
+  copy, the answer is `502`.
+- **Answers:** `200` as `text/plain; charset=utf-8` with `Cache-Control`, the `ETag` and
+  `X-Content-Type-Options: nosniff`; `304` when the reader's `If-None-Match` matches; `404` for a
+  path that is no brief, or a brief that is unknown or switched off; `405` for a method other than
+  `GET` and `HEAD`. It never throws.
+- At most 256 briefs are kept, found or not, so made-up addresses can't fill the memory.
 
 ## Privacy
 
