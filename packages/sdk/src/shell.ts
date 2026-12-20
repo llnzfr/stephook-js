@@ -24,6 +24,7 @@ import type {
 } from './seams';
 import type { BundleClient } from './bundle';
 import { sdkVersion } from './version';
+import { DEV, type DevView } from './dev-hook';
 
 export interface InitOptions {
   /**
@@ -682,5 +683,14 @@ export function createStephook(parts: Parts): Stephook {
     },
     on: (type: string, handler: (event: never) => void) =>
       bus.on(type, handler as (event: unknown) => void),
-  };
+    [DEV]: (): DevView => ({
+      bundle: bundle?.get(),
+      source: bundle?.source,
+      journeys: [...registry.values()].map(({ journey, resolver, attachment }) => ({
+        journey,
+        resolver,
+        attached: !!attachment,
+      })),
+    }),
+  } as Stephook;
 }

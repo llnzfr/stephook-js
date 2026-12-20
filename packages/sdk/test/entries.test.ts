@@ -34,6 +34,15 @@ describe('the testing entry', () => {
   });
 });
 
+describe('the dev entry', () => {
+  it('holds the overlay, and no page entry holds any of it', () => {
+    expect(readFileSync(dist('dev.js'), 'utf8')).toContain('stephook-dev-overlay');
+    for (const file of ['browser.js', 'browser.global.js', 'server.js', 'testing.js']) {
+      expect(readFileSync(dist(file), 'utf8')).not.toContain('stephook-dev-overlay');
+    }
+  });
+});
+
 describe('the browser entry', () => {
   it('pulls in no server code, as bundled on its own', async () => {
     const { output } = await rolldown({
@@ -58,6 +67,7 @@ describe('the browser entry', () => {
     const code = result.output.map((file) => ('code' in file ? file.code : '')).join('\n');
     expect(code).toMatch(/webmcp/);
     expect(code).not.toMatch(SERVER);
+    expect(code).not.toContain('stephook-dev-overlay');
     expect(code).not.toContain(IN_PAGE_MESSAGE);
   });
 });

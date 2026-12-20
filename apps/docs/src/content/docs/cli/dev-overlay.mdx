@@ -1,0 +1,73 @@
+---
+title: Dev overlay
+description: See your journeys on the page while you build it, follow a run, try a journey, and copy a prompt for your coding agent.
+sidebar:
+  order: 3
+---
+
+import { Code } from '@astrojs/starlight/components';
+import devOverlay from '../../../samples/dev-overlay.ts?raw';
+
+The dev overlay is a panel on your own page, in development only. It shows the journeys registered
+on the page, the briefs that name them, and which of their markers the page has. It follows each
+run as you or an agent use the page, and it runs a journey for you up to the site's own
+confirmation.
+
+Add it next to the SDK, behind your bundler's development flag, so a production build never
+imports it:
+
+<Code code={devOverlay} lang="ts" title="main.ts" />
+
+A **StepHook** button shows in the corner of the page. It opens only on this machine: on
+`localhost`, a name under `.localhost`, `127.0.0.1` or `[::1]`. Anywhere else it warns in the
+console and shows nothing. It is its own entry point, and nothing else in the SDK imports it, so the
+script tag and your production bundle hold none of it.
+
+## What it shows
+
+For each journey registered on the page:
+
+- Its id and title, and how it's offered: by link, to WebMCP, or both, with the name and
+  description agents read.
+- Its goal, from its start marker to its done marker.
+- Its steps in order, each with the marker key it uses. A key the page doesn't have yet
+  is flagged, and the count shows when a key repeats. Hover a step to outline its elements.
+- Where its run is: the step it waits at, then how the last run ended.
+- The brief that names it, and where your site serves that brief.
+
+**Show markers** outlines every marked element, with its key and value. The
+outlines are drawn in the overlay's own layer: the overlay never changes your page's elements.
+
+To serve your pulled journeys to the page, run [the dev server](/cli/dev/). Journeys you pass to
+`init` with `journeys` show too.
+
+## Run a journey
+
+Each journey has its arguments as JSON, filled from the examples, defaults and choices in its
+steps. Edit them and press **Run**: the overlay calls the journey on the `test` channel, and the
+steps happen on the real page, as they would for an agent. At a confirmation it stops and waits
+for you to answer on your site's own control. It never presses that control. The result shows
+below when the run ends.
+
+## Copy a prompt
+
+**Copy prompt** copies a prompt for a coding agent on your machine, to try the journey the way an
+agent would. It points the agent at the journey's brief when one names it, else at the journey's
+link, else at the WebMCP tool, with the arguments above. It always asks the agent to stop at the
+confirmation. The prompt is written from fixed text and the journey's own fields, never from text
+on your page.
+
+**Copy link** copies the journey's link with those arguments, in the shape your settings name. A
+link never carries a password, a payment detail or a one-time code. **Copy brief** copies the brief
+as your site serves it, written for the host the page is on.
+
+## Options
+
+The overlay function takes the SDK and these options:
+
+| Option        | What it does                                                                        |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `briefPrefix` | Where your site serves briefs, as you set it in `brief()`. The default is `/steps`. |
+| `open`        | Opens the panel at once.                                                            |
+
+It returns a function that removes the overlay.
