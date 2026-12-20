@@ -163,6 +163,11 @@ describe('briefs in stephook dev', () => {
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
       expect(await response.text()).toContain('Link: http://localhost:5173/visit#');
+      const etag = response.headers.get('etag')!;
+      expect(etag).toMatch(/^".+"$/);
+      expect(
+        (await fetch(`${server.briefs}visit`, { headers: { 'if-none-match': etag } })).status,
+      ).toBe(304);
       expect((await fetch(`${server.briefs}nope`)).status).toBe(404);
 
       await writeFile(
@@ -178,6 +183,31 @@ describe('briefs in stephook dev', () => {
       const broken = await fetch(`${server.briefs}visit`);
       expect(broken.status).toBe(500);
       expect(await broken.text()).toContain('reads as a command to the agent');
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("answers where brief() fetches from, so a site's own route can use it as its endpoint", async () => {
+    const h = await harness(new FakeStepHook());
+    const file = join(h.cwd, 'bundle.json');
+    await writeFile(file, JSON.stringify(bundle()));
+    const server = await startDevServer({ file, port: 0 });
+    try {
+      const origin = new URL(server.url).origin;
+      const response = await fetch(`${origin}/us1_abc/briefs/visit`);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('# Visit the shop');
+      expect((await fetch(`${origin}/us1_other/briefs/visit`)).status).toBe(404);
+
+      const { brief } = await import('@stephook/sdk/server');
+      const served = await brief(new Request('https://shop.example/steps/visit'), {
+        siteKey: 'us1_abc',
+        prefix: '/steps',
+        endpoint: origin,
+      });
+      expect(served.status).toBe(200);
+      expect(await served.text()).toContain('# Visit the shop');
     } finally {
       await server.close();
     }

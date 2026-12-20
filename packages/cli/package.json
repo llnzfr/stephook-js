@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@stephook/protocol": "workspace:*",
+    "@stephook/sdk": "workspace:*",
     "@types/node": "^26.0.0",
     "tsdown": "^0.23.10",
     "typescript": "catalog:",

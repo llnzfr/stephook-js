@@ -7,7 +7,7 @@ createServer(async (incoming, outgoing) => {
     method: incoming.method,
     headers: incoming.headers as Record<string, string>,
   });
-  const response = await brief(request, { siteKey: 'sk_live_abc123', prefix: '/steps' });
+  const response = await brief(request, { siteKey: 'us1_abc123', prefix: '/steps' });
   outgoing.writeHead(response.status, Object.fromEntries(response.headers));
   outgoing.end(await response.text());
 }).listen(3000);

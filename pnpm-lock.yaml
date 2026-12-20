@@ -271,6 +271,9 @@ importers:
       '@types/node':
         specifier: ^26.0.0
         version: 26.6.12
+      hono:
+        specifier: ^5.0.3
+        version: 5.0.3
       starlight-links-validator:
         specifier: ^0.27.2
         version: 0.27.2(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.1(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(yaml@2.9.1))(supports-color@10.2.2)
@@ -363,6 +366,9 @@ importers:
       '@stephook/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@stephook/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@types/node':
         specifier: ^26.0.0
         version: 26.6.12
@@ -2737,6 +2743,10 @@ packages:
 
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
+
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
+    engines: {node: '>=22.12.0'}
 
   hookable@5.5.3:
     resolution: {integrity: sha512-Yc+BQe8SvoXH1643Qez1zqLRmbA5rCL+sSmk6TVos0LWVfNIB7PGncdlId77WzLGSIB5KaWgTaNTs2lNVEI6VQ==}
@@ -6760,6 +6770,8 @@ snapshots:
       space-separated-tokens: 2.0.2
 
   highlight.js@10.7.3: {}
+
+  hono@5.0.3: {}
 
   hookable@5.5.3: {}
 
