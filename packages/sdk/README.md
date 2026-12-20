@@ -16,14 +16,34 @@ npm i @stephook/sdk
 Each entry point is its own set of files, so a page bundle never holds server code. The server
 entry throws if it is loaded in a page.
 
+## How you use it
+
+You do two things in your code. Product teams do the rest in StepHook.
+
+1. **Mark your elements** with `data-stephook-key`, and a `data-stephook-value` where a key repeats.
+   `npx stephook register` reports the keys it finds, so your product team can build on them.
+2. **Start the SDK** with your site's key.
+
+```html
+<button data-stephook-key="book-submit">Book</button>
+```
+
 ```ts
 import { stephook } from '@stephook/sdk/browser';
 
-stephook.on('event', (event) => console.log(event.type, event));
 stephook.init({ siteKey: 'sk_live_abc123' });
 ```
 
-The observer follows each journey, whoever acts. The WebMCP adapter offers it to agents as a tool.
+Your product team builds each journey from your markers in the StepHook dashboard and publishes it.
+No journey is written in your repository: there is no `defineJourney` to import and no
+`stephook push`. Your code never calls `perform` either. A journey is reached by its registered
+page with the arguments after the `#` (a [link](#links)), or, where you allow it, by an agent
+through WebMCP. The SDK does the rest.
+
+In MCP terms, a journey is a tool, a catalog is a resource, and a brief works like a prompt that
+agents read by address.
+
+The observer follows each journey, whoever acts. The WebMCP adapter offers it to agents as a tool when the journey allows it.
 
 - **`init(options)`** starts the SDK. Only the first call counts. Options: `siteKey` (the SDK loads
   the site's journeys and settings from StepHook with it), `journeys` (journey data for local

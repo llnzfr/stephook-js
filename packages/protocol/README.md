@@ -102,8 +102,8 @@ so a step whose key starts with a digit or a hyphen needs an `id` of its own.
 ## Identity
 
 A journey's `id` is its stable key: settings, events and results are keyed on it, so the
-tool's name can change without splitting its history. The developer writes it, and changing it makes
-a new journey.
+tool's name can change without splitting its history. It is set when the journey is created in
+StepHook, and changing it makes a new journey.
 
 A journey has three names:
 
