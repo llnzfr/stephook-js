@@ -1,0 +1,110 @@
+import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { describe } from './api';
+import { logout, whoami } from './commands/account';
+import { link } from './commands/link';
+import { login } from './commands/login';
+import { pull } from './commands/pull';
+import { CliError, type Context } from './context';
+
+interface Command {
+  summary: string;
+  usage: string;
+  options?: ParseArgsConfig['options'];
+  positionals?: number;
+  run(ctx: Context, values: Record<string, unknown>, positionals: string[]): Promise<void>;
+}
+
+/** Every command, in the order `stephook --help` lists them. */
+export const COMMANDS: Record<string, Command> = {
+  login: {
+    summary: 'Sign in or sign up in your browser, and add your first site',
+    usage: 'stephook login',
+    run: (ctx) => login(ctx),
+  },
+  link: {
+    summary: "Write a site's key into stephook.config.ts",
+    usage: 'stephook link [site key] [--yes]',
+    options: { yes: { type: 'boolean', short: 'y' } },
+    positionals: 1,
+    run: (ctx, values, [siteKey]) => link(ctx, { siteKey, yes: values.yes as boolean | undefined }),
+  },
+  pull: {
+    summary: "Write the site's published journeys to .stephook/bundle.json",
+    usage: 'stephook pull [--drafts]',
+    options: { drafts: { type: 'boolean' } },
+    run: (ctx, values) => pull(ctx, { drafts: values.drafts as boolean | undefined }),
+  },
+  whoami: {
+    summary: 'Show who the CLI acts as',
+    usage: 'stephook whoami',
+    run: (ctx) => whoami(ctx),
+  },
+  logout: {
+    summary: 'Remove the token saved by stephook login',
+    usage: 'stephook logout',
+    run: (ctx) => logout(ctx),
+  },
+};
+
+function help(ctx: Context, version: string) {
+  ctx.out(`stephook ${version}`);
+  ctx.out();
+  ctx.out('Usage: stephook <command> [options]');
+  ctx.out();
+  const width = Math.max(...Object.keys(COMMANDS).map((name) => name.length));
+  for (const [name, command] of Object.entries(COMMANDS)) {
+    ctx.out(`  ${name.padEnd(width)}  ${command.summary}`);
+  }
+  ctx.out();
+  ctx.out('Journeys are written in the StepHook dashboard. Nothing here uploads one.');
+  ctx.out('Run `stephook <command> --help` for a command, or see https://docs.stephook.com/cli/.');
+}
+
+/** Runs one command line and returns the exit code. */
+export async function main(ctx: Context, argv: string[], version: string): Promise<number> {
+  const [name, ...rest] = argv;
+  if (!name || name === '--help' || name === '-h' || name === 'help') {
+    help(ctx, version);
+    return 0;
+  }
+  if (name === '--version' || name === '-v') {
+    ctx.out(version);
+    return 0;
+  }
+  const command = COMMANDS[name];
+  if (!command) {
+    ctx.err(`Unknown command: ${name}. Run \`stephook --help\` for the list.`);
+    return 2;
+  }
+  let parsed: { values: Record<string, unknown>; positionals: string[] };
+  try {
+    parsed = parseArgs({
+      args: rest,
+      options: { ...command.options, help: { type: 'boolean', short: 'h' } },
+      allowPositionals: true,
+      strict: true,
+    });
+  } catch (error) {
+    ctx.err(`${(error as Error).message}\nUsage: ${command.usage}`);
+    return 2;
+  }
+  if (parsed.values.help) {
+    ctx.out(`${command.summary}.`);
+    ctx.out(`Usage: ${command.usage}`);
+    return 0;
+  }
+  if (parsed.positionals.length > (command.positionals ?? 0)) {
+    ctx.err(`Too many arguments.\nUsage: ${command.usage}`);
+    return 2;
+  }
+  try {
+    await command.run(ctx, parsed.values, parsed.positionals);
+    return 0;
+  } catch (error) {
+    if (error instanceof CliError) {
+      ctx.err(describe(error));
+      return error.exitCode;
+    }
+    throw error;
+  }
+}

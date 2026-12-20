@@ -1,0 +1,93 @@
+---
+title: Sign in, link and pull
+description: Get a free account and a site key in one command, then pull your site's journeys.
+sidebar:
+  order: 1
+---
+
+## Sign in
+
+```sh
+npx stephook login
+```
+
+The CLI prints a code and opens StepHook in your browser. Sign in, or sign up if you have no account
+yet, check that the code matches and approve the device. A new account is free and gets an
+organization of its own.
+
+The first time, the CLI then asks for a name for your first site and the host it runs on, such as
+`example.com`, and prints the site key. A site key is public: it goes in your pages. You can add the
+host later in the dashboard; a site needs one before its first publish.
+
+The CLI keeps its token in the system keychain on macOS, and on Linux where `secret-tool` is
+installed. Elsewhere it keeps it in `~/.config/stephook/credentials`, a file only you can read. The
+token lasts 90 days and acts with your role in your organization. The CLI never prints it in full.
+
+## Link a site
+
+```sh
+npx stephook link
+```
+
+Writes your site's key into `stephook.config.ts` in your project, after asking. The CLI creates the
+file if there is none, and changes only the `siteKey` line if there is one:
+
+```ts
+export default {
+  siteKey: 'us1_abc123',
+};
+```
+
+If you have more than one site, the CLI asks which one, or you can name it:
+`npx stephook link us1_abc123`. Pass `--yes` to skip the question in a script.
+
+## Pull journeys
+
+```sh
+npx stephook pull
+```
+
+Writes what your site serves now to `.stephook/bundle.json`: its journeys, catalogs, briefs and
+settings, as published. Add `--drafts` to pull the draft instead, as the dashboard has it now.
+
+The CLI adds `.stephook/` to your `.gitignore` the first time. Pulled files are never committed:
+production pages load journeys from StepHook, and a pulled file is for local work and tests only. In
+CI, pull at the start of each run and let the runner throw the file away.
+
+## In CI
+
+CI signs in with a site token instead of `login`. An admin makes one in the dashboard, under the
+site's settings, with the scope the job needs:
+
+| Scope      | Lets the job                                               |
+| ---------- | ---------------------------------------------------------- |
+| `read`     | Pull.                                                      |
+| `register` | Pull, and report the markers in your code.                 |
+| `publish`  | All of that, and publish, roll back and turn journeys off. |
+
+Store it as a secret named `STEPHOOK_TOKEN`. The CLI uses it over any saved sign-in. A site token
+acts on its own site only, so the job needs no `stephook.config.ts` to pull its production journeys:
+
+```yaml
+- run: npx stephook pull
+  env:
+    STEPHOOK_TOKEN: ${{ secrets.STEPHOOK_TOKEN }}
+```
+
+## Who am I
+
+```sh
+npx stephook whoami
+```
+
+Prints the organization, its plan, and whether the CLI acts with your sign-in or a site token, and
+with which role or scope.
+
+## Sign out
+
+```sh
+npx stephook logout
+```
+
+Removes the token saved on this machine. It doesn't sign out other machines, and doesn't change
+`STEPHOOK_TOKEN` if your shell sets it. The token itself stays valid until it expires.
