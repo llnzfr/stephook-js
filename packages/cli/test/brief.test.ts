@@ -183,6 +183,31 @@ describe('briefs in stephook dev', () => {
     }
   });
 
+  it("answers where brief() fetches from, so a site's own route can use it as its endpoint", async () => {
+    const h = await harness(new FakeStepHook());
+    const file = join(h.cwd, 'bundle.json');
+    await writeFile(file, JSON.stringify(bundle()));
+    const server = await startDevServer({ file, port: 0 });
+    try {
+      const origin = new URL(server.url).origin;
+      const response = await fetch(`${origin}/us1_abc/briefs/visit`);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('# Visit the shop');
+      expect((await fetch(`${origin}/us1_other/briefs/visit`)).status).toBe(404);
+
+      const { brief } = await import('@stephook/sdk/server');
+      const served = await brief(new Request('https://shop.example/steps/visit'), {
+        siteKey: 'us1_abc',
+        prefix: '/steps',
+        endpoint: origin,
+      });
+      expect(served.status).toBe(200);
+      expect(await served.text()).toContain('# Visit the shop');
+    } finally {
+      await server.close();
+    }
+  });
+
   it('uses the prefix from the config', async () => {
     const h = await harness(new FakeStepHook());
     const file = join(h.cwd, 'bundle.json');

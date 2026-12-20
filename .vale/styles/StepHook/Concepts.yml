@@ -1,0 +1,10 @@
+extends: substitution
+message: "Use '%s' instead of '%s'. StepHook's three terms are journey, catalog and brief."
+level: error
+ignorecase: true
+swap:
+  catalogues?: catalog
+  recipes?: journey
+  playbooks?: brief
+  agent guides?: brief
+  stephook guides?: brief

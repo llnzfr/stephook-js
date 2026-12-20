@@ -65,7 +65,7 @@ export function startDevServer(options: {
   const prefix = options.briefPrefix ?? DEFAULT_BRIEF_PREFIX;
   const text = (res: ServerResponse, status: number, body: string) =>
     res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' }).end(body);
-  const serveBrief = async (res: ServerResponse, slug: string) => {
+  const serveBrief = async (res: ServerResponse, slug: string, site?: string) => {
     let bundle: SiteBundle;
     try {
       const raw = JSON.parse(await readFile(options.file, 'utf8')) as Record<string, unknown>;
@@ -75,6 +75,10 @@ export function startDevServer(options: {
         return;
       }
       bundle = result.bundle;
+      if (site !== undefined && site !== bundle.site) {
+        text(res, 404, `Not found. The file is for the site key ${bundle.site}, not ${site}.\n`);
+        return;
+      }
     } catch (error) {
       text(res, 500, `Could not read ${options.file}: ${(error as Error).message}\n`);
       return;
@@ -110,6 +114,12 @@ export function startDevServer(options: {
     const slug = path.startsWith(`${prefix}/`) ? path.slice(prefix.length + 1) : undefined;
     if (req.method === 'GET' && slug !== undefined && /^[A-Za-z0-9._~-]+$/.test(slug)) {
       await serveBrief(res, slug);
+      return;
+    }
+    // Where brief() in @stephook/sdk/server fetches from, given this server as its endpoint.
+    const upstream = /^\/([A-Za-z0-9_-]+)\/briefs\/([A-Za-z0-9._~-]+)$/.exec(path);
+    if (req.method === 'GET' && upstream) {
+      await serveBrief(res, upstream[2]!, upstream[1]!);
       return;
     }
     if (req.method !== 'GET' || path !== BUNDLE_PATH) {
