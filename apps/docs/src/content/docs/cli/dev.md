@@ -1,6 +1,6 @@
 ---
 title: Serve journeys locally
-description: Run your pulled journeys, or a draft, on your own machine before anyone publishes them.
+description: Run your pulled journeys and briefs, or a draft, on your own machine before anyone publishes them.
 sidebar:
   order: 4
 ---
@@ -26,3 +26,27 @@ file, so nothing else may use it:
 - It reads the file again for each request, so pulling again updates your page on its next load.
 
 It writes no file and makes no request to StepHook. Press Ctrl+C to stop it.
+
+## Briefs
+
+The same server serves each brief in the file as plain text, at the path your site serves briefs
+on: `http://localhost:4319/steps/<slug>`. Paste that address into an agent on your machine, with a
+request, to see the link it writes. The brief is written again for each request, as StepHook writes
+it when it publishes: journeys that are stopped or switched off are left out, and a brief with none
+left answers 404.
+
+A brief's links go to your site's first allowed host. To try them against your development server,
+pass its host: `npx stephook dev --host localhost:5173`. Links to a host on your machine use `http`.
+
+Briefs are served under `/steps` unless your site uses another prefix. Set the same one in
+`stephook.config.ts` as `briefPrefix`, such as `'/help/agents'`.
+
+## Print a brief
+
+```sh
+npx stephook brief visit
+```
+
+Prints the brief with the slug `visit`, as your site serves it, from the pulled file. With no slug,
+it lists the briefs. It takes `--file` and `--host` as `dev` does. A brief that breaks one of the
+rules that keep it documentation is not written: the command lists what to change and fails.

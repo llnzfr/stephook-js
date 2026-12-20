@@ -123,7 +123,7 @@ const LONG_NUMBER = /^\+?[\d\s-]{9,}$/;
  * A pulled file carries `draft`, and a draft has no release number or publish time. The check is of
  * content, so the envelope is filled in before the protocol's validator reads it.
  */
-function forValidation(raw: Record<string, unknown>) {
+export function forValidation(raw: Record<string, unknown>) {
   const rest = { ...raw };
   delete rest.draft;
   return {

@@ -19,6 +19,18 @@ describe('stephook init', () => {
     );
     expect(result.out).toContain('Start the SDK in your entry file, such as src/main.ts (Vite)');
     expect(result.out).toContain("import { stephook } from '@stephook/sdk/browser';");
+    expect(result.out).toContain('with brief() from @stephook/sdk/server');
+  });
+
+  it("prints the brief route for the framework's own routes", async () => {
+    const h = await harness(new FakeStepHook());
+    await writeFile(join(h.cwd, 'package.json'), JSON.stringify({ dependencies: { next: '16' } }));
+    const result = await h.run('init');
+    expect(result.out).toContain('Serve your briefs from app/steps/[slug]/route.ts:');
+    expect(result.out).toContain("import { brief } from '@stephook/sdk/server';");
+    expect(result.out).toContain(
+      "export const GET = (request: Request) => brief(request, { siteKey: 'YOUR_SITE_KEY' });",
+    );
   });
 
   it('keeps an existing config and an installed SDK', async () => {
