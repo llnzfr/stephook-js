@@ -72,6 +72,37 @@ describe('stephook check', () => {
     expect(result.out).toContain('(marker-missing)');
   });
 
+  it("fails when an out-of-band confirm's approved marker is not in the source", async () => {
+    const steps = [
+      { fill: 'day', schema: { type: 'string' } },
+      { confirm: 'visit-confirm', level: 'out-of-band', approved: 'visit-approved' },
+    ];
+    const content = bundle({ journeys: [{ ...JOURNEY, steps }] });
+    const h = await project(PAGE, content);
+    const result = await h.run('check');
+    expect(result.code).toBe(1);
+    expect(result.out).toContain(
+      'The journey "book-visit", step "visit-confirm", uses data-stephook-key="visit-approved", which is not in the source.',
+    );
+    const found = await project(
+      PAGE.replace('</script>', "  ok.dataset.stephookKey = 'visit-approved';\n</script>"),
+      content,
+    );
+    expect((await found.run('check')).code).toBe(0);
+  });
+
+  it('warns about an out-of-band confirm with no approved marker', async () => {
+    const steps = [
+      { fill: 'day', schema: { type: 'string' } },
+      { confirm: 'visit-confirm', level: 'out-of-band' },
+    ];
+    const h = await project(PAGE, bundle({ journeys: [{ ...JOURNEY, steps }] }));
+    const result = await h.run('check');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('no `approved` marker');
+    expect(result.out).toContain('(bundle-advice)');
+  });
+
   it('only warns when the marker is used by a draft, a killed or a switched-off journey', async () => {
     const page = PAGE.replace(' data-stephook-key="day"', '');
     for (const content of [

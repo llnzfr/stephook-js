@@ -4,6 +4,7 @@
 
 ```ts
 
+import { ConfirmLevel } from '@stephook/protocol';
 import { JourneyData } from '@stephook/protocol';
 import { Page } from '@playwright/test';
 import { RunGoal } from '@stephook/protocol';
@@ -11,6 +12,16 @@ import { RunPath } from '@stephook/protocol';
 import { SignedBundle } from '@stephook/protocol';
 import { SiteBundle } from '@stephook/protocol';
 import { StepErrorKind } from '@stephook/protocol';
+
+// @public
+export interface ConfirmCheck {
+    // (undocumented)
+    level: ConfirmLevel;
+    marker: string;
+    // (undocumented)
+    result: 'ok' | 'no_user_verification' | 'no_approved_marker' | 'not_checked';
+    step: string;
+}
 
 // @public
 export function expectJourney(run: JourneyRun): JourneyExpectation;
@@ -69,6 +80,7 @@ export interface HeardEvent {
 export interface JourneyExpectation {
     toBeDeclined(): void;
     toComplete(): void;
+    toGuardConfirmations(): void;
     toMeetGoal(): void;
 }
 
@@ -80,6 +92,7 @@ export class JourneyExpectationError extends Error {
 
 // @public
 export interface JourneyRun {
+    confirmations: ConfirmCheck[];
     error?: PerformError;
     events: HeardEvent[];
     goal?: RunGoal;

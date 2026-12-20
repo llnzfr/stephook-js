@@ -184,7 +184,8 @@ export type ConfirmLevel = (typeof confirmLevels)[number];
 export const confirmLevels: readonly ["ask", "passkey", "out-of-band"];
 
 // @public (undocumented)
-export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level'> & {
+export type ConfirmStep = StepBase & Only<'confirm' | 'required' | 'level' | 'approved'> & {
+    approved?: Marker;
     confirm: Locator;
     level?: ConfirmLevel;
     required?: boolean;
@@ -986,6 +987,7 @@ export type StepOf<S> = FillStep<S> | ChooseStep<S> | ClickStep | WaitForStep | 
 
 // @public
 export interface StepState {
+    approved?: string;
     cases?: {
         marker: string;
         to: string;

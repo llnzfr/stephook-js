@@ -387,6 +387,57 @@ describe('a confirmation', () => {
     await expect.poll(story).toEqual(['name done', `sure ${status}`, ...rest]);
   });
 
+  describe('out of band', () => {
+    const away = [
+      { fill: 'name', schema: text },
+      { confirm: 'sure', level: 'out-of-band', approved: 'sure-approved', maxGap: 60_000 },
+    ];
+    // The control asks for approval on the user's phone, and says so in its place.
+    const control = `<button data-stephook-key="sure"
+      onclick="this.outerHTML = '<p>Check your phone</p>'">Approve on my phone</button>`;
+
+    it('is approved when the site shows that approval arrived', async () => {
+      const { page: tab, story, events } = await open(page(control), journey(away));
+      await tab.locator('[data-stephook-key=name]').fill('Ada');
+      await tab.locator('[data-stephook-key=name]').blur();
+      await tab.getByText('Approve on my phone').click();
+      await tab.waitForTimeout(600);
+      expect(await story()).toEqual(['name done']);
+      await tab.evaluate(() =>
+        document.body.insertAdjacentHTML(
+          'beforeend',
+          '<p data-stephook-key="sure-approved">Approved</p>',
+        ),
+      );
+      await expect.poll(story).toEqual(['name done', 'sure approved']);
+      expect((await events()).find(({ type }) => type === 'confirm')).toMatchObject({
+        level: 'out-of-band',
+        answer: 'confirmed',
+      });
+    });
+
+    it('ends abandoned, stale, when approval never arrives', async () => {
+      const {
+        page: tab,
+        story,
+        events,
+      } = await open(page(control), journey(away), {
+        clock: true,
+      });
+      await tab.locator('[data-stephook-key=name]').fill('Ada');
+      await tab.locator('[data-stephook-key=name]').blur();
+      await tab.getByText('Approve on my phone').click();
+      await tab.clock.runFor(30_000);
+      expect(await story()).toEqual(['name done']);
+      await tab.clock.runFor(40_000);
+      expect(await story()).toEqual(['name done', '= abandoned unknown']);
+      expect((await events()).find(({ type }) => type === 'confirm')).toMatchObject({
+        level: 'out-of-band',
+        answer: 'stale',
+      });
+    });
+  });
+
   const dialog = `<dialog open data-stephook-key="sure">Buy? <button data-stephook-key="sure-approve">Yes</button>
     <button data-stephook-key="sure-decline">No</button></dialog>`;
   const hiddenBox = `<label><input type="checkbox" data-stephook-key="sure" style="display:none">Yes</label>`;

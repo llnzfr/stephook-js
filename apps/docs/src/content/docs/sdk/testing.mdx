@@ -48,10 +48,25 @@ To know which step is a `confirm`, it reads the journeys you give it with `journ
 site bundle, a signed bundle as the pull command leaves it, or the path of a file. A journey with
 no confirmation does not need them. A signature is not checked: this is test data.
 
+### Confirmation levels
+
+The helper also checks that each confirmation it answers needs the person at the level the journey
+declares, and lists what it found in `run.confirmations`, one entry per confirmation with its step,
+level, key and `result`:
+
+- `passkey`: in Chromium, the helper adds a virtual authenticator, presses the control and watches
+  for `navigator.credentials.get` with `userVerification: 'required'`. Without it, the result is
+  `no_user_verification`. In Firefox and WebKit the result is `not_checked`.
+- `out-of-band`: pressing the control only asks for approval elsewhere, and the run waits for the
+  step's `approved` marker, the element your page shows once approval arrives. A step with no
+  `approved` marker is `no_approved_marker`, because pressing its control passes it.
+- `ask`: a press is the person's answer, so the result is `ok`.
+
 ## `expectJourney`
 
-`expectJourney(run)` has `toComplete()`, `toMeetGoal()` and `toBeDeclined()`. A failure names the
-journey, the step, and the key that was missing or of the wrong kind:
+`expectJourney(run)` has `toComplete()`, `toMeetGoal()`, `toBeDeclined()` and
+`toGuardConfirmations()`, which fails on any confirmation an agent could pass without the person.
+A failure names the journey, the step, and the key that was missing or of the wrong kind:
 
 ```text
 Journey "get-quote" was expected to complete, but ended failed at step "cover", which looks for

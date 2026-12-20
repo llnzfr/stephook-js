@@ -35,7 +35,20 @@ export interface JourneyExpectation {
   toMeetGoal(): void;
   /** The run ended `declined`: the user said no at a confirmation. */
   toBeDeclined(): void;
+  /**
+   * Each confirmation the run met needs the person at the level the journey declares: a `passkey`
+   * step's control asks for a passkey with user verification, and an `out-of-band` step waits for
+   * its `approved` marker. A passkey step outside Chromium can't be checked and passes.
+   */
+  toGuardConfirmations(): void;
 }
+
+const FINDINGS: Record<string, string> = {
+  no_user_verification:
+    "is declared `passkey`, but pressing its control didn't ask for a passkey with user verification (navigator.credentials.get with userVerification: 'required')",
+  no_approved_marker:
+    'is declared `out-of-band` but names no `approved` marker, so pressing its control passes it',
+};
 
 /**
  * Expectations on a run, with failures that name the journey, the step and the `data-stephook-key`
@@ -58,6 +71,18 @@ export function expectJourney(run: JourneyRun): JourneyExpectation {
     },
     toBeDeclined() {
       if (run.path !== 'declined') fail('end declined');
+    },
+    toGuardConfirmations() {
+      const found = run.confirmations.filter(({ result }) => FINDINGS[result] !== undefined);
+      if (found.length === 0) return;
+      throw new JourneyExpectationError(
+        `Journey "${run.journey}" has a confirmation an agent could pass without the person: ${found
+          .map(
+            ({ step, marker, result }) =>
+              `step "${step}" (data-stephook-key="${marker}") ${FINDINGS[result]}`,
+          )
+          .join('; ')}.`,
+      );
     },
   };
 }

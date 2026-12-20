@@ -59,7 +59,34 @@ const journeys: JourneyData[] = [
       { confirm: 'visit-confirm' },
     ],
   },
+  {
+    id: 'pay-bill',
+    intent: 'create.payment',
+    goal: { start: { marker: 'pay-form' }, done: { marker: 'paid' } },
+    steps: [
+      { fill: 'amount', schema: { type: 'string' } },
+      { confirm: 'pay', level: 'passkey' },
+    ],
+  },
+  {
+    id: 'sign-off',
+    intent: 'create.approval',
+    goal: { start: { marker: 'sign-form' }, done: { marker: 'signed' } },
+    steps: [
+      { fill: 'note', schema: { type: 'string' } },
+      { confirm: 'sign', level: 'out-of-band', approved: 'signed' },
+    ],
+  },
 ] as never;
+
+/** The same journey with its `approved` marker left out. */
+const unguarded = {
+  ...journeys.find(({ id }) => id === 'sign-off')!,
+  steps: [
+    { fill: 'note', schema: { type: 'string' } },
+    { confirm: 'sign', level: 'out-of-band' },
+  ],
+} as never as JourneyData;
 
 /** A confirmation the site draws itself: the user answers with its own buttons. */
 const confirmation = (key: string, onApprove: string) => `
@@ -109,6 +136,30 @@ const pages: Record<string, string> = {
       document.querySelector('[data-stephook-key=review]').onclick = () => {
         ${confirmation('visit-confirm', `document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="booked">Booked</p>');`)}
       };
+    </script>`,
+  // Paying asks for the account holder's passkey, with user verification.
+  '/pay': `
+    <form data-stephook-key="pay-form" onsubmit="return false">
+      <label>Amount <input data-stephook-key="amount"></label>
+      <button type="button" data-stephook-key="pay">Pay</button>
+    </form>
+    <script>
+      document.querySelector('[data-stephook-key=pay]').onclick = () => {
+        const done = () => document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="paid">Paid</p>');
+        navigator.credentials.get({ publicKey: {
+          challenge: new Uint8Array(32), timeout: 1000, userVerification: 'required',
+        } }).then(done, done);
+      };
+    </script>`,
+  // Signing off sends a request to the user's phone; the page says when it was approved.
+  '/sign': `
+    <form data-stephook-key="sign-form" onsubmit="return false">
+      <label>Note <input data-stephook-key="note"></label>
+      <button type="button" data-stephook-key="sign">Approve on my phone</button>
+    </form>
+    <script>
+      document.querySelector('[data-stephook-key=sign]').onclick = () => setTimeout(() =>
+        document.body.insertAdjacentHTML('beforeend', '<p data-stephook-key="signed">Approved</p>'), 300);
     </script>`,
 };
 
@@ -280,6 +331,59 @@ describe('runJourney', { timeout: 30_000 }, () => {
     });
     expect(await page.inputValue('[data-stephook-key=zip]')).toBe('');
     expect(() => expectJourney(run).toComplete()).toThrow(/"zip" must match the pattern/);
+  });
+});
+
+describe('confirmation levels', { timeout: 30_000 }, () => {
+  const chromium = browserType.name() === 'chromium';
+
+  it('finds that a passkey step asks for a passkey with user verification', async () => {
+    const page = await open('/pay');
+    const run = await runJourney(page, 'pay-bill', { amount: '20' }, { journeys });
+    expect(run.path).toBe('completed');
+    expect(run.confirmations).toEqual([
+      { step: 'pay', level: 'passkey', marker: 'pay', result: chromium ? 'ok' : 'not_checked' },
+    ]);
+    expectJourney(run).toGuardConfirmations();
+  });
+
+  it.each([
+    [
+      'asks without user verification',
+      (html: string) => html.replace("'required'", "'discouraged'"),
+    ],
+    [
+      'asks for no passkey',
+      (html: string) =>
+        html.replace(/navigator\.credentials\.get\([^]*?\)\.then\(done, done\)/, 'done()'),
+    ],
+  ])('names the step and the key when its control %s', async (_, edit) => {
+    if (!chromium) return;
+    const page = await open('/pay', {
+      edit: (html, path) => (path === '/pay' ? edit(html) : html),
+    });
+    const run = await runJourney(page, 'pay-bill', { amount: '20' }, { journeys });
+    expect(run.confirmations).toMatchObject([{ step: 'pay', result: 'no_user_verification' }]);
+    expect(() => expectJourney(run).toGuardConfirmations()).toThrow(
+      /Journey "pay-bill" has a confirmation an agent could pass without the person: step "pay" \(data-stephook-key="pay"\) is declared `passkey`/,
+    );
+  });
+
+  it('waits at an out-of-band step until the site shows the approval', async () => {
+    const page = await open('/sign');
+    const run = await runJourney(page, 'sign-off', { note: 'ok' }, { journeys });
+    expect(run).toMatchObject({ path: 'completed', goal: 'met' });
+    expect(run.confirmations).toEqual([
+      { step: 'sign', level: 'out-of-band', marker: 'sign', result: 'ok' },
+    ]);
+    expectJourney(run).toGuardConfirmations();
+  });
+
+  it('flags an out-of-band step with no approved marker, which a press passes', async () => {
+    const page = await open('/sign');
+    const run = await runJourney(page, unguarded, { note: 'ok' });
+    expect(run.confirmations).toMatchObject([{ result: 'no_approved_marker' }]);
+    expect(() => expectJourney(run).toGuardConfirmations()).toThrow(/names no `approved` marker/);
   });
 });
 

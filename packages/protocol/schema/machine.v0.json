@@ -385,6 +385,10 @@
                 "out-of-band"
               ]
             },
+            "approved": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            },
             "on": {
               "type": "object",
               "properties": {

@@ -524,9 +524,16 @@ export function observeJourney(
     const lingered = isFree(id) && nextLooks(id) && now - Math.max(lastInput, here.since) > LINGER;
 
     if (state.kind === 'confirm') {
+      // Approved somewhere else, such as on the user's phone: the site says so on the page.
+      if (state.approved !== undefined && isMarkerVisible({ marker: state.approved })) {
+        send({ type: 'approve', step: id }, 'approved');
+        return true;
+      }
       if (answer?.verdict) {
         answers.delete(marker);
         const { verdict } = answer;
+        // Out of band, pressing the control only asks for approval elsewhere.
+        if (verdict === 'approve' && state.approved !== undefined) return false;
         send({ type: verdict, step: id }, verdict === 'approve' ? 'approved' : 'declined', answer);
         return true;
       }
@@ -589,6 +596,11 @@ export function observeJourney(
         send({ type: 'done', step: id }, 'skipped');
         return true;
       }
+    }
+    // While approval is on its way, the site may show something else in place of its control.
+    if (state.approved !== undefined && !(element && isVisible(element))) {
+      hold(state.timeout);
+      return false;
     }
     checkElement(id, state, here);
     return false;
