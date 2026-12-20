@@ -50,23 +50,31 @@ describe('the marker search', () => {
       (await scanMarkers(join(examples, name))).keys.map(({ key }) => key);
     const html = await keysOf('html');
     expect(html).toContain('visit-form');
+    expect(html).toContain('visit-confirm-decline');
     expect(await keysOf('vite')).toEqual(html);
-    // The plain examples make the decline button with a helper that takes the key as a value, so
-    // only the React one writes that key out in full.
-    expect(await keysOf('next')).toEqual([...html, 'visit-confirm-decline'].sort());
+    expect(await keysOf('next')).toEqual(html);
   });
 
   it('marks a key whose element carries a value as a row', () => {
-    expect(keysInText('<li data-stephook-key="plan" data-stephook-value={p.slug}>')).toEqual([
+    expect(keysInText('<li data-stephook-key="plan" data-stephook-value={p.slug}>')).toMatchObject([
       { key: 'plan', repeats: true },
     ]);
     expect(
       keysInText(
         '<li data-stephook-key="a"></li>\n<li data-stephook-key="b" data-stephook-value="x">',
       ),
-    ).toEqual([
+    ).toMatchObject([
       { key: 'a', repeats: false },
       { key: 'b', repeats: true },
+    ]);
+  });
+
+  it("finds keys a script sets with the DOM's dataset or setAttribute", () => {
+    const script =
+      "el.dataset.stephookKey = 'booked';\nrow.setAttribute('data-stephook-key', \"plan\");";
+    expect(keysInText(script).map(({ key, line }) => [key, line])).toEqual([
+      ['booked', 1],
+      ['plan', 2],
     ]);
   });
 
@@ -90,7 +98,8 @@ describe('the marker search', () => {
     await writeFile(join(h.cwd, 'node_modules/lib/c.js'), '"data-stephook-key": "dep"');
     await writeFile(join(h.cwd, 'dist/d.html'), '<b data-stephook-key="built"></b>');
     const { keys } = await scanMarkers(h.cwd);
-    expect(keys).toEqual([{ key: 'kept', repeats: false, sources: ['src/a.html'] }]);
+    expect(keys).toMatchObject([{ key: 'kept', repeats: false, sources: ['src/a.html'] }]);
+    expect(keys).toHaveLength(1);
   });
 });
 

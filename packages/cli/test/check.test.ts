@@ -1,0 +1,190 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { FakeStepHook, harness } from './fake';
+
+const JOURNEY = {
+  id: 'book-visit',
+  intent: 'create.appointment',
+  tool: { name: 'book_visit', description: 'Book a visit to the shop.' },
+  expose: ['url'],
+  start: '/',
+  goal: { start: { marker: 'visit-form' }, done: { marker: 'booked' } },
+  steps: [
+    { fill: 'day', schema: { type: 'string' } },
+    { click: 'review' },
+    { confirm: 'visit-confirm' },
+  ],
+};
+
+function bundle(overrides: Record<string, unknown> = {}) {
+  return {
+    site: 'us1_abc',
+    environment: 'production',
+    version: 3,
+    configHash: 'h1',
+    killed: { site: false, journeys: [] },
+    draft: false,
+    journeys: [JOURNEY],
+    catalogs: [],
+    briefs: [],
+    settings: { journeys: {} },
+    ...overrides,
+  };
+}
+
+const PAGE = `<form data-stephook-key="visit-form">
+  <input data-stephook-key="day" type="date" />
+  <button data-stephook-key="review">Review</button>
+</form>
+<script>
+  dialog.dataset.stephookKey = 'visit-confirm';
+  done.dataset.stephookKey = 'booked';
+</script>
+`;
+
+async function project(page = PAGE, content: unknown = bundle(), config?: string) {
+  const h = await harness(new FakeStepHook());
+  await mkdir(join(h.cwd, '.stephook'));
+  await writeFile(join(h.cwd, '.stephook/bundle.json'), JSON.stringify(content));
+  await writeFile(join(h.cwd, 'index.html'), page);
+  if (config) await writeFile(join(h.cwd, 'stephook.config.ts'), config);
+  return h;
+}
+
+describe('stephook check', () => {
+  it('passes when every marker a live journey uses is in the source', async () => {
+    const h = await project();
+    const result = await h.run('check');
+    // The click before the confirm is worth a look on a journey offered by link, not an error.
+    expect(result.out).toContain('clicks "review" before its first confirm');
+    expect(result.out).toContain('0 errors, 1 warning in .stephook/bundle.json.');
+    expect(result.code).toBe(0);
+  });
+
+  it('fails with the journey, step and key when a live journey loses a marker', async () => {
+    const h = await project(PAGE.replace(' data-stephook-key="day"', ''));
+    const result = await h.run('check');
+    expect(result.code).toBe(1);
+    expect(result.out).toContain(
+      'The journey "book-visit", step "day", uses data-stephook-key="day", which is not in the source.',
+    );
+    expect(result.out).toContain('(marker-missing)');
+  });
+
+  it('only warns when the marker is used by a draft, a killed or a switched-off journey', async () => {
+    const page = PAGE.replace(' data-stephook-key="day"', '');
+    for (const content of [
+      bundle({ draft: true, version: 0 }),
+      bundle({ killed: { site: false, journeys: ['book-visit'] } }),
+      bundle({ settings: { journeys: { 'book-visit': { enabled: false } } } }),
+    ]) {
+      const h = await project(page, content);
+      const result = await h.run('check');
+      expect(result.code).toBe(0);
+      expect(result.out).toContain('(draft-marker-missing)');
+    }
+  });
+
+  it('reports invalid content with where it is', async () => {
+    const h = await project(PAGE, bundle({ journeys: [{ ...JOURNEY, steps: [{ run: 'x' }] }] }));
+    const result = await h.run('check', '--format', 'json');
+    expect(result.code).toBe(1);
+    const { findings } = JSON.parse(result.out) as {
+      findings: { check: string; journey?: string }[];
+    };
+    expect(findings[0]).toMatchObject({ check: 'bundle-invalid', journey: 'book-visit' });
+  });
+
+  it('warns about unused keys, values on fields and values that look personal', async () => {
+    const page = `${PAGE}
+<span data-stephook-key="spare"></span>
+<input name="q" data-stephook-value="x" />
+<li data-stephook-key="row" data-stephook-value="ann@example.com"></li>`;
+    const h = await project(page);
+    const { findings } = JSON.parse((await h.run('check', '--format', 'json')).out) as {
+      findings: { check: string; place?: { file: string; line: number } }[];
+    };
+    const checks = findings.map((f) => f.check);
+    expect(checks).toContain('marker-unused');
+    expect(checks).toContain('value-on-field');
+    expect(checks).toContain('value-personal');
+    expect(findings.find((f) => f.check === 'value-on-field')?.place).toEqual({
+      file: 'index.html',
+      line: 11,
+    });
+  });
+
+  it('fails a journey offered by link that fills a secret field', async () => {
+    const page = PAGE.replace('type="date"', 'type="password"');
+    const h = await project(page);
+    const result = await h.run('check');
+    expect(result.code).toBe(1);
+    expect(result.out).toContain('(link-secret-field)');
+  });
+
+  it('warns when links are fragments on a site that routes with #', async () => {
+    const h = await project(
+      `${PAGE}<script>createRouter({ history: createWebHashHistory() })</script>`,
+    );
+    expect((await h.run('check')).out).toContain('(link-hash-routing)');
+  });
+
+  it('takes levels from the config', async () => {
+    const config =
+      "export default { checks: { 'link-click-before-confirm': 'off', 'marker-missing': 'warn' } };\n";
+    const h = await project(PAGE.replace(' data-stephook-key="day"', ''), bundle(), config);
+    const result = await h.run('check');
+    expect(result.code).toBe(0);
+    expect(result.out).not.toContain('link-click-before-confirm');
+    expect(result.out).toContain('warn   The journey "book-visit"');
+  });
+
+  it('writes SARIF a code scanning tool can read', async () => {
+    const h = await project(`${PAGE}<span data-stephook-key="spare"></span>`);
+    const sarif = JSON.parse((await h.run('check', '--format', 'sarif')).out) as {
+      version: string;
+      runs: { tool: { driver: { rules: { id: string }[] } }; results: Record<string, unknown>[] }[];
+    };
+    expect(sarif.version).toBe('2.1.0');
+    const run = sarif.runs[0]!;
+    expect(run.tool.driver.rules.map((r) => r.id)).toContain('marker-unused');
+    expect(run.results).toContainEqual(
+      expect.objectContaining({
+        ruleId: 'marker-unused',
+        level: 'warning',
+        locations: [
+          {
+            physicalLocation: {
+              artifactLocation: { uri: 'index.html' },
+              region: { startLine: 9 },
+            },
+          },
+        ],
+      }),
+    );
+  });
+
+  it('writes a prompt for a coding agent from a template', async () => {
+    const h = await project(PAGE.replace(' data-stephook-key="day"', ''));
+    const out = (await h.run('check', '--format', 'prompt')).out;
+    expect(out).toContain('Fix these findings from `stephook check`');
+    expect(out).toContain('Fix: Add data-stephook-key="day" to the element it names');
+  });
+
+  it('checks a file passed with --file and needs no sign-in or network', async () => {
+    const fake = new FakeStepHook();
+    const h = await harness(fake);
+    await writeFile(join(h.cwd, 'index.html'), PAGE);
+    await writeFile(join(h.cwd, 'journeys.json'), JSON.stringify(bundle()));
+    expect((await h.run('check', '--file', 'journeys.json')).code).toBe(0);
+    expect(fake.requests).toEqual([]);
+  });
+
+  it('says to pull first when there is no file, and refuses an unknown format', async () => {
+    const h = await harness(new FakeStepHook());
+    expect((await h.run('check')).err).toContain('stephook pull');
+    await writeFile(join(h.cwd, 'b.json'), '{}');
+    expect((await h.run('check', '--file', 'b.json', '--format', 'xml')).code).toBe(2);
+  });
+});

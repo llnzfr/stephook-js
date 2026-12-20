@@ -42,11 +42,14 @@ It is a plain text search, so it works the same in HTML, JSX, Vue, Svelte, Astro
 other template. It reads the files git would track, so your `.gitignore` applies, and it skips
 `node_modules` and build output such as `dist`, `build` and `.next`.
 
-It finds a key only when it is written out in full:
+It finds a key only when it is written out in full, in markup or in a script that sets it:
 
 ```html
 <button data-stephook-key="book-submit">Book</button>
 ```
+
+In a script, `button.dataset.stephookKey = 'book-submit'` and
+`button.setAttribute('data-stephook-key', 'book-submit')` count too.
 
 A key built at run time, such as ``data-stephook-key={`row-${id}`}``, can't be found. Neither can
 an attribute a helper builds from another name, such as Rails' `data: { stephook_key: … }`: write

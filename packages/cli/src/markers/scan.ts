@@ -41,6 +41,11 @@ const MAX_BYTES = 2 * 1024 * 1024;
  */
 const KEY =
   /data-stephook-key["']?\s*[=:]\s*\{?\s*(?:["']\s*)?(?:(["'`])([a-z0-9-]{1,64})\1|([a-z0-9-]{1,64})(?=[\s>/]))/g;
+/** The DOM's own ways to set the attribute from a script: `dataset` and `setAttribute`. */
+const SCRIPTED = [
+  /dataset\.stephookKey\s*=\s*(["'`])([a-z0-9-]{1,64})\1/g,
+  /setAttribute\(\s*["']data-stephook-key["']\s*,\s*(["'`])([a-z0-9-]{1,64})\1/g,
+];
 const VALUE = 'data-stephook-value';
 
 export interface FoundKey {
@@ -49,6 +54,15 @@ export interface FoundKey {
   repeats: boolean;
   /** Where it was found, relative to the repository's root, with `/`. */
   sources: string[];
+  /** The first place in each file, for reports that point at a line. */
+  at: Place[];
+  /** Some element with this key is a password, payment or one-time-code field. */
+  secret: boolean;
+}
+
+export interface Place {
+  file: string;
+  line: number;
 }
 
 export interface ScanResult {
@@ -56,12 +70,34 @@ export interface ScanResult {
   files: number;
   /** The folder paths are relative to: the repository's root, or the folder scanned. */
   base: string;
+  /** Literal `data-stephook-value`s, which must be public ids. */
+  values: (Place & { value: string })[];
+  /** `data-stephook-value` on a form field, where a value is what the user types. */
+  valuesOnFields: Place[];
+  /** Signs that the site routes with `#`. */
+  hashRouting: Place[];
 }
 
+const VALUE_LITERAL =
+  /data-stephook-value["']?\s*[=:]\s*\{?\s*(?:["']\s*)?(["'`])([^"'`$\n]{1,256})\1/g;
+const SCRIPTED_VALUE = /(?:dataset\.stephookValue|stephookValue)\b/;
+const FIELD_WITH_VALUE = /<(input|textarea|select)\b[^>]*data-stephook-value/g;
+const SECRET =
+  /type\s*=\s*\{?\s*["']password["']|autoComplete\s*=\s*\{?\s*["'][^"']*\b(cc-|(current|new)-password|one-time-code)/i;
+const HASH_ROUTING =
+  /\b(createWebHashHistory|createHashRouter|HashRouter|createHashHistory|withHashLocation|useHash\s*:\s*true)\b/g;
+
+const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length;
+
 /** The keys in one file's text, each with whether that element carries a value too. */
-export function keysInText(text: string): { key: string; repeats: boolean }[] {
-  const found: { key: string; repeats: boolean }[] = [];
-  for (const match of text.matchAll(KEY)) {
+export function keysInText(
+  text: string,
+): { key: string; repeats: boolean; secret: boolean; line: number }[] {
+  const found: { key: string; repeats: boolean; secret: boolean; line: number }[] = [];
+  const matches = [KEY, ...SCRIPTED]
+    .flatMap((pattern) => [...text.matchAll(pattern)])
+    .sort((a, b) => a.index - b.index);
+  for (const match of matches) {
     const key = match[2] ?? match[3];
     if (!key) continue;
     const at = match.index;
@@ -70,9 +106,26 @@ export function keysInText(text: string): { key: string; repeats: boolean }[] {
     const start = lt === -1 || at - lt > 1000 ? Math.max(0, at - 300) : lt;
     const nextLt = text.indexOf('<', at + match[0].length);
     const end = nextLt === -1 || nextLt - at > 1000 ? Math.min(text.length, at + 1000) : nextLt;
-    found.push({ key, repeats: text.slice(start, end).includes(VALUE) });
+    const element = text.slice(start, end);
+    found.push({
+      key,
+      repeats: element.includes(VALUE) || SCRIPTED_VALUE.test(element),
+      secret: SECRET.test(element),
+      line: lineAt(text, at),
+    });
   }
   return found;
+}
+
+/** What else a file says that the check looks at: values, values on fields, hash routing. */
+export function extrasInText(text: string) {
+  const values = [...text.matchAll(VALUE_LITERAL)].map((m) => ({
+    value: m[2] ?? '',
+    line: lineAt(text, m.index),
+  }));
+  const valuesOnFields = [...text.matchAll(FIELD_WITH_VALUE)].map((m) => lineAt(text, m.index));
+  const hashRouting = [...text.matchAll(HASH_ROUTING)].map((m) => lineAt(text, m.index));
+  return { values, valuesOnFields, hashRouting };
 }
 
 const git = (cwd: string, args: string[]) =>
@@ -128,26 +181,53 @@ async function readText(path: string): Promise<string | undefined> {
 
 export async function scanMarkers(root: string): Promise<ScanResult> {
   const { files, base } = await sourceFiles(root);
-  const keys = new Map<string, { repeats: boolean; sources: Set<string> }>();
+  const keys = new Map<
+    string,
+    { repeats: boolean; secret: boolean; sources: Set<string>; at: Place[] }
+  >();
+  const result: Omit<ScanResult, 'keys' | 'files' | 'base'> = {
+    values: [],
+    valuesOnFields: [],
+    hashRouting: [],
+  };
   let searched = 0;
   for (const file of files) {
     const text = await readText(join(root, file));
     if (text === undefined) continue;
     searched += 1;
-    if (!text.includes('data-stephook-key')) continue;
     const source = relative(base, join(root, file)).split(sep).join('/');
-    for (const { key, repeats } of keysInText(text)) {
-      const entry = keys.get(key) ?? { repeats: false, sources: new Set<string>() };
-      entry.repeats ||= repeats;
-      entry.sources.add(source);
-      keys.set(key, entry);
+    if (text.includes('data-stephook-key')) {
+      for (const { key, repeats, secret, line } of keysInText(text)) {
+        const entry = keys.get(key) ?? {
+          repeats: false,
+          secret: false,
+          sources: new Set<string>(),
+          at: [],
+        };
+        entry.repeats ||= repeats;
+        entry.secret ||= secret;
+        if (!entry.sources.has(source)) entry.at.push({ file: source, line });
+        entry.sources.add(source);
+        keys.set(key, entry);
+      }
     }
+    const extras = extrasInText(text);
+    result.values.push(...extras.values.map((v) => ({ ...v, file: source })));
+    result.valuesOnFields.push(...extras.valuesOnFields.map((line) => ({ file: source, line })));
+    result.hashRouting.push(...extras.hashRouting.map((line) => ({ file: source, line })));
   }
   return {
     keys: [...keys]
-      .map(([key, { repeats, sources }]) => ({ key, repeats, sources: [...sources].sort() }))
+      .map(([key, { repeats, secret, sources, at }]) => ({
+        key,
+        repeats,
+        secret,
+        sources: [...sources].sort(),
+        at: at.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)),
+      }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
     files: searched,
     base,
+    ...result,
   };
 }

@@ -1,6 +1,7 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { describe } from './api';
 import { logout, whoami } from './commands/account';
+import { check } from './commands/check';
 import { link } from './commands/link';
 import { login } from './commands/login';
 import { pull } from './commands/pull';
@@ -12,7 +13,12 @@ interface Command {
   usage: string;
   options?: ParseArgsConfig['options'];
   positionals?: number;
-  run(ctx: Context, values: Record<string, unknown>, positionals: string[]): Promise<void>;
+  run(
+    ctx: Context,
+    values: Record<string, unknown>,
+    positionals: string[],
+    version: string,
+  ): Promise<void | number>;
 }
 
 /** Every command, in the order `stephook --help` lists them. */
@@ -40,6 +46,17 @@ export const COMMANDS: Record<string, Command> = {
     usage: 'stephook register [--dry-run]',
     options: { 'dry-run': { type: 'boolean' } },
     run: (ctx, values) => register(ctx, { dryRun: values['dry-run'] as boolean | undefined }),
+  },
+  check: {
+    summary: 'Check the pulled journeys against the markers in your code',
+    usage: 'stephook check [--file <path>] [--format text|json|sarif|prompt]',
+    options: { file: { type: 'string' }, format: { type: 'string' } },
+    run: (ctx, values, _positionals, version) =>
+      check(ctx, {
+        file: values.file as string | undefined,
+        format: values.format as string | undefined,
+        version,
+      }),
   },
   whoami: {
     summary: 'Show who the CLI acts as',
@@ -105,8 +122,7 @@ export async function main(ctx: Context, argv: string[], version: string): Promi
     return 2;
   }
   try {
-    await command.run(ctx, parsed.values, parsed.positionals);
-    return 0;
+    return (await command.run(ctx, parsed.values, parsed.positionals, version)) ?? 0;
   } catch (error) {
     if (error instanceof CliError) {
       ctx.err(describe(error));

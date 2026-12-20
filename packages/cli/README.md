@@ -10,6 +10,7 @@ npx stephook login    # sign in or sign up in your browser; adds your first site
 npx stephook link     # writes the site key into stephook.config.ts
 npx stephook register # reports the data-stephook-key markers in your code
 npx stephook pull     # writes the published journeys to .stephook/bundle.json
+npx stephook check    # fails when a live journey uses a marker your code lacks
 npx stephook whoami
 npx stephook logout
 ```
