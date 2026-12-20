@@ -2,6 +2,7 @@ import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { describe } from './api';
 import { logout, whoami } from './commands/account';
 import { check } from './commands/check';
+import { dev } from './commands/dev';
 import { link } from './commands/link';
 import { login } from './commands/login';
 import { pull } from './commands/pull';
@@ -56,6 +57,16 @@ export const COMMANDS: Record<string, Command> = {
         file: values.file as string | undefined,
         format: values.format as string | undefined,
         version,
+      }),
+  },
+  dev: {
+    summary: 'Serve the pulled journeys to pages on this machine',
+    usage: 'stephook dev [--file <path>] [--port <number>]',
+    options: { file: { type: 'string' }, port: { type: 'string' } },
+    run: (ctx, values) =>
+      dev(ctx, {
+        file: values.file as string | undefined,
+        port: values.port as string | undefined,
       }),
   },
   whoami: {
