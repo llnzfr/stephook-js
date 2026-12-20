@@ -330,6 +330,11 @@ export interface FinalState {
 // @public
 export function findBriefCommands(text: string): string[];
 
+// @public
+export interface Flags {
+    killed: boolean;
+}
+
 // @public (undocumented)
 export interface Goal {
     // (undocumented)

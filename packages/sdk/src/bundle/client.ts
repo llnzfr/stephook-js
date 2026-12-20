@@ -1,4 +1,4 @@
-import type { BundleSource, SignedBundle, SiteBundle } from '@stephook/protocol';
+import type { BundleSource, Flags, SignedBundle, SiteBundle } from '@stephook/protocol';
 import { isBundle } from './guard';
 import type { BundlePublicKey } from './keys';
 import { isLoopback } from './loopback';
@@ -50,6 +50,11 @@ export interface BundleClient {
   readonly configHash: string | undefined;
   /** Where the bundle in use says events go. Only a signed bundle can say. */
   readonly ingest: string | undefined;
+  /**
+   * Whether every journey is stopped whatever the bundle says: StepHook's global flag is on, or the
+   * page is on a host the site's bundle doesn't list.
+   */
+  halted(): boolean;
   /** Called each time the bundle in use changes. Returns the function that stops it. */
   subscribe(listener: () => void): () => void;
   /** Checks the saved copy, then fetches the bundle and applies it if it passes too. Never rejects. */
@@ -60,6 +65,15 @@ export interface BundleClient {
 export const CDN = 'https://cdn.stephook.com/v1';
 
 const TIMEOUT = 3_000;
+/** The global flag must not hold a page up for long. */
+const FLAG_TIMEOUT = 1_000;
+const FLAG_KEY = 'stephook:flags';
+
+/**
+ * Whether StepHook has stopped everything, when the flag file can't be read (slow, blocked or not
+ * valid): the last answer this browser saw, or carry on if it never saw one.
+ */
+export const unreadableFlag = (saved: boolean | undefined): boolean => saved ?? false;
 
 /** Whether the bundle stops a journey: it then has no tool and is not observed. */
 export function isStopped(bundle: SiteBundle | undefined, journeyId: string): boolean {
@@ -106,6 +120,7 @@ const stopsOf = (bundle: SiteBundle): SiteBundle => ({
   catalogs: [],
   briefs: [],
   killed: bundle.killed,
+  ...(bundle.allowedHosts && { allowedHosts: bundle.allowedHosts }),
   settings: {
     journeys: Object.fromEntries(
       Object.entries(bundle.settings.journeys).flatMap(([id, { enabled, expose }]) => {
@@ -139,12 +154,21 @@ export function createBundleClient(options: BundleOptions): BundleClient {
 
   const listeners = new Set<() => void>();
   const rejected = new Set<RejectReason>();
+  const host = location.hostname.toLowerCase().replace(/\.$/, '');
 
-  function readSaved(): string | undefined {
+  function readSaved(key = storageKey): string | undefined {
     try {
-      return localStorage.getItem(storageKey) ?? undefined;
+      return localStorage.getItem(key) ?? undefined;
     } catch {
       return undefined; // Storage is blocked.
+    }
+  }
+
+  function write(key: string, text: string): void {
+    try {
+      localStorage.setItem(key, text);
+    } catch {
+      // Storage is full or blocked: the next page starts with nothing.
     }
   }
 
@@ -172,6 +196,21 @@ export function createBundleClient(options: BundleOptions): BundleClient {
   /** The text of the bundle in use, so the same one is not checked twice. */
   let applied: string | undefined;
   let refreshing: Promise<void> | undefined;
+
+  /** Whether StepHook has stopped everything, by its global flag. Only with a signed bundle. */
+  const flag = signed && url ? readSaved(FLAG_KEY) : undefined;
+  const lastFlag = unreadableFlag(flag === undefined ? undefined : flag === 'true');
+  let killedAll = lastFlag;
+  /** The host check warns once a page. */
+  let warned = false;
+
+  /**
+   * Whether journeys may run on this page by the bundle's hosts. A signed bundle names the hosts
+   * the site runs on, so a site key copied to another site does nothing there. The developer's own
+   * machine is always allowed. A local bundle is used only there.
+   */
+  const onHost = (bundle: SiteBundle) =>
+    !signed || isLoopback(host) || (bundle.allowedHosts ?? []).includes(host);
 
   const saved = signed && url ? readSaved() : undefined;
   if (saved !== undefined) {
@@ -208,13 +247,13 @@ export function createBundleClient(options: BundleOptions): BundleClient {
     for (const listener of [...listeners]) guarded(listener);
   };
 
-  async function download(from: string): Promise<string | undefined> {
+  async function download(from: string, timeout = TIMEOUT): Promise<string | undefined> {
     try {
       // The browser's own cache asks again with the ETag it kept, so an unchanged bundle costs one
       // short answer. Setting `If-None-Match` here would add a preflight request to every page.
       const response = await fetch(from, {
         credentials: 'omit',
-        signal: AbortSignal.timeout(TIMEOUT),
+        signal: AbortSignal.timeout(timeout),
       });
       return response.ok ? await response.text() : undefined;
     } catch {
@@ -259,16 +298,36 @@ export function createBundleClient(options: BundleOptions): BundleClient {
     if (bundle.version < (await lowest())) return reject('rollback');
 
     use(bundle, 'stephook', text);
-    try {
-      localStorage.setItem(storageKey, text);
-    } catch {
-      // Storage is full or blocked: the next page starts with nothing.
-    }
+    write(storageKey, text);
     tell();
+  }
+
+  /** Reads StepHook's global flag, beside the bundle. A flag can only stop, so it is not signed. */
+  async function loadFlag(): Promise<void> {
+    const read = (parse((await download(`${CDN}/flags.json`, FLAG_TIMEOUT)) ?? '') as Flags)
+      ?.killed;
+    const readable = typeof read === 'boolean';
+    if (readable) write(FLAG_KEY, String(read));
+    const killed = readable ? read : lastFlag;
+    if (killed === killedAll) return;
+    killedAll = killed;
+    tell();
+  }
+
+  /** Whether every journey is stopped: by the global flag, or on a host the bundle doesn't list. */
+  function halted(): boolean {
+    const bundle = current ?? stops;
+    const foreign = !!bundle && !onHost(bundle);
+    if (foreign && !warned) {
+      warned = true;
+      console.warn(`[stephook] ${host} is not an allowed host: no journey runs.`);
+    }
+    return killedAll || foreign;
   }
 
   return {
     get: () => current ?? stops,
+    halted,
     get source() {
       return source;
     },
@@ -279,7 +338,8 @@ export function createBundleClient(options: BundleOptions): BundleClient {
       return current?.configHash;
     },
     get ingest() {
-      return signed ? current?.ingest : undefined;
+      // Nothing is sent from a host the site doesn't list, or while everything is stopped.
+      return signed && !halted() ? current?.ingest : undefined;
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -287,7 +347,9 @@ export function createBundleClient(options: BundleOptions): BundleClient {
     },
     refresh() {
       if (!url) return Promise.resolve();
-      refreshing ??= load(url).finally(() => (refreshing = undefined));
+      refreshing ??= Promise.all([load(url), signed && loadFlag()])
+        .then(() => undefined)
+        .finally(() => (refreshing = undefined));
       return refreshing;
     },
   };

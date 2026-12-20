@@ -9,7 +9,7 @@ import type { Browser, Page } from 'playwright';
 import { build } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { browserType } from './engine.browser';
-import { bundleUrl, createSigner, emptyBundle, served } from './signed';
+import { bundleUrl, createSigner, emptyBundle, flagsUrl, served } from './signed';
 
 const ORIGIN = 'https://shop.example';
 const SITE = 'use1_shop';
@@ -171,7 +171,7 @@ describe('events on their way to StepHook', { timeout: 20_000 }, () => {
     await walk();
     await leave();
     expect(await beacons()).toEqual([]);
-    expect(asked).toEqual([bundleUrl(SITE)]);
+    expect(asked).toEqual([bundleUrl(SITE), flagsUrl]);
   });
 
   it('go nowhere without a site key: the page makes no request at all', async () => {

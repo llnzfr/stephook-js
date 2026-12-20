@@ -29,6 +29,15 @@ export interface SiteBundle {
   killed: Killed;
 }
 
+/**
+ * StepHook's global flag, served beside every site's bundle as `flags.json`. It can only stop, so it
+ * is not signed: a page that can't read it uses the last answer it saw.
+ */
+export interface Flags {
+  /** Stops every journey on every site. */
+  killed: boolean;
+}
+
 /** What is stopped at once, whatever the settings say. */
 export interface Killed {
   /** Stops every journey on the site. */

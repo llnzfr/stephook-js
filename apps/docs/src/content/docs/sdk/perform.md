@@ -60,14 +60,14 @@ reports.
 
 The kinds of `not_run`:
 
-| `error.kind`        | Why                                                     |
-| ------------------- | ------------------------------------------------------- |
-| `invalid_arguments` | An argument is missing or does not fit its schema.      |
-| `not_started`       | The journey starts on another page.                     |
-| `busy`              | Another call of the same journey is still running.      |
-| `cancelled`         | The caller stopped the call. The run stays where it is. |
-| `not_registered`    | No journey has this id on the page.                     |
-| `turned_off`        | The journey is turned off, or stopped by a kill switch. |
+| `error.kind`        | Why                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `invalid_arguments` | An argument is missing or does not fit its schema.                                                    |
+| `not_started`       | The journey starts on another page.                                                                   |
+| `busy`              | Another call of the same journey is still running.                                                    |
+| `cancelled`         | The caller stopped the call. The run stays where it is.                                               |
+| `not_registered`    | No journey has this id on the page.                                                                   |
+| `turned_off`        | The journey is turned off, stopped by a kill switch, or the page is on a host the site does not list. |
 
 ## The channel of a run
 
