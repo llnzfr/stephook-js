@@ -43,6 +43,13 @@ router code. The SDK reads the part after the `#` as it loads, before a router c
 your real page. A page load ends the promise a call returned, but not the run. The run carries on
 when the visitor reaches the next page, in a full navigation or a client one.
 
+## Response goals run in the browser only
+
+A goal can be a response to one of your page's own requests. The SDK wraps `fetch` and
+`XMLHttpRequest` in the browser, and only while a journey with such a goal is attached. It reads
+nothing on the server, and the body of the response stays on the page. A request your server makes
+for a server component is never seen.
+
 ## Pitfalls
 
 - **Don't start it in a server component.** `init` does nothing on a server, but the import should
