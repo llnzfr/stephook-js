@@ -1,0 +1,21 @@
+{
+  "name": "@stephook/example-vite",
+  "private": true,
+  "type": "module",
+  "description": "A Vite app, no framework, with the SDK from npm.",
+  "scripts": {
+    "dev": "vite --port 5302",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@stephook/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "~1.65.2",
+    "@types/node": "^26.6.12",
+    "typescript": "catalog:",
+    "vite": "^8.4.2"
+  }
+}

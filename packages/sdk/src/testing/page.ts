@@ -36,25 +36,49 @@ export interface PageState {
   result?: unknown;
 }
 
+interface Known {
+  sdk: WeakSet<object>;
+  ids: Set<string>;
+  pending: unknown[];
+}
+
 /**
  * Listens to the SDK on `window.stephook`, now or as soon as the page sets it, and keeps every
  * event. It is on before the page calls `init`, so nothing from the start of a page is missed.
  * Only listens: it never calls anything that acts on the page.
  */
-export function listen(): void {
+export function listen(journeys?: readonly unknown[]): void {
   const w = window as unknown as {
     __stephookTest?: PageState;
-    stephook?: { on(type: 'event', handler: (event: Record<string, unknown>) => void): void };
+    stephook?: {
+      on(type: 'event', handler: (event: Record<string, unknown>) => void): void;
+      register(journey: unknown): void;
+    };
   };
   const state = (w.__stephookTest ??= { events: [] });
-  const heard = new WeakSet<object>();
+  // What an earlier call already listened to and registered: a second call adds only what is new.
+  const known = ((state as { known?: Known }).known ??= {
+    sdk: new WeakSet(),
+    ids: new Set(),
+    pending: [],
+  });
+  known.pending.push(...(journeys ?? []));
   const attach = (sdk: unknown) => {
     const handle = sdk as NonNullable<typeof w.stephook> | undefined;
-    if (!handle || typeof handle.on !== 'function' || heard.has(handle)) return;
-    heard.add(handle);
-    handle.on('event', ({ error: _error, ...event }) => {
-      state.events.push(event as never);
-    });
+    if (!handle || typeof handle.on !== 'function') return;
+    if (!known.sdk.has(handle)) {
+      known.sdk.add(handle);
+      handle.on('event', ({ error: _error, ...event }) => {
+        state.events.push(event as never);
+      });
+    }
+    // The page's local data, as the SDK takes it: before or after `init`.
+    for (const journey of known.pending) {
+      const id = (journey as { id: string }).id;
+      if (known.ids.has(id)) continue;
+      known.ids.add(id);
+      handle.register(journey);
+    }
   };
   attach(w.stephook);
   const found = Object.getOwnPropertyDescriptor(w, 'stephook');

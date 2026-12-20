@@ -39,7 +39,7 @@ export async function openJourneyLink(
   options: LinkOptions = {},
 ): Promise<LinkRun> {
   const timeout = options.timeout ?? 15_000;
-  await page.addInitScript(listen);
+  await page.addInitScript(listen, []);
   // A link opened on the page that is already there is read without a page load.
   const held = () =>
     page.evaluate(
@@ -47,7 +47,7 @@ export async function openJourneyLink(
         (window as unknown as { __stephookTest?: { events: unknown[] } }).__stephookTest?.events
           .length ?? 0,
     );
-  await page.evaluate(listen).catch(() => undefined);
+  await page.evaluate(listen, []).catch(() => undefined);
   const from = await held().catch(() => 0);
   await page.goto(url);
   await attach(page, timeout);

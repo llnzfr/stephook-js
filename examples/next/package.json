@@ -1,0 +1,25 @@
+{
+  "name": "@stephook/example-next",
+  "private": true,
+  "type": "module",
+  "description": "A Next.js App Router app with the SDK from npm.",
+  "scripts": {
+    "dev": "next dev --port 5303",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@stephook/sdk": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "~1.65.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "catalog:"
+  }
+}

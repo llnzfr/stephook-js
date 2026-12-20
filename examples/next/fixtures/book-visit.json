@@ -1,0 +1,40 @@
+{
+  "id": "book-visit",
+  "intent": "create.appointment",
+  "tool": {
+    "name": "book_visit",
+    "description": "Book a visit to the shop."
+  },
+  "expose": ["url"],
+  "start": "/book",
+  "goal": {
+    "start": {
+      "marker": "visit-form"
+    },
+    "done": {
+      "marker": "booked"
+    }
+  },
+  "steps": [
+    {
+      "fill": "day",
+      "schema": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+    },
+    {
+      "choose": "service",
+      "schema": {
+        "type": "string",
+        "enum": ["tyres", "service"]
+      }
+    },
+    {
+      "click": "review"
+    },
+    {
+      "confirm": "visit-confirm"
+    }
+  ]
+}

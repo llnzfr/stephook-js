@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openJourneyLink, provideJourneys } from '@stephook/sdk/testing';
+import fixture from '../fixtures/book-visit.json' with { type: 'json' };
+
+// The journey is a test fixture. In production it is written in the dashboard and served in the
+// site bundle, so nothing in the page holds it.
+const journey = fixture as unknown as Record<string, unknown>;
+
+/** The browser's WebMCP, which the page's SDK or the polyfill provides. */
+interface Agent {
+  getTools(): Promise<{ name: string }[]>;
+  executeTool(tool: object, args: object): Promise<string>;
+}
+
+/** What the SDK reported when the run ended. Listens before the confirmation is pressed. */
+async function watchRuns(page: Page) {
+  await page.waitForFunction(() => 'stephook' in window);
+  await page.evaluate(() => {
+    const held = window as unknown as {
+      runs: { path: string; goal: string }[];
+      stephook: { on(type: 'event', handler: (event: Record<string, string>) => void): void };
+    };
+    held.runs = [];
+    held.stephook.on('event', ({ type, path, goal }) => {
+      if (type === 'run_ended' && path && goal) held.runs.push({ path, goal });
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { runs: unknown[] }).runs);
+}
+
+const approve = (page: Page) => page.locator('[data-stephook-key="visit-confirm-approve"]');
+
+test('a link fills the form, stops at the confirm, and the person finishes it', async ({
+  page,
+}) => {
+  await provideJourneys(page, [journey] as never);
+
+  const opened = await openJourneyLink(
+    page,
+    '/#sh.journey=book-visit&sh.day=2027-03-01&sh.service=tyres',
+    {
+      fields: { day: '2027-03-01', service: 'tyres' },
+    },
+  );
+  expect(opened).toMatchObject({ journey: 'book-visit', stoppedAt: 'visit-confirm' });
+  // A link never submits: nothing is booked until the person presses the site's own button.
+  await expect(page.locator('[data-stephook-key="booked"]')).toHaveCount(0);
+
+  const runs = await watchRuns(page);
+  await approve(page).click();
+  await expect(page.locator('[data-stephook-key="booked"]')).toHaveText('Booked for 2027-03-01.');
+  await expect.poll(runs).toEqual([{ path: 'completed', goal: 'met' }]);
+});
+
+test('an agent calls the WebMCP tool, which waits for the person to confirm', async ({ page }) => {
+  await provideJourneys(page, [{ ...journey, expose: ['webmcp'] }] as never);
+  await page.goto('/');
+  const runs = await watchRuns(page);
+
+  // What an agent does: list the page's tools, then call one. The tool may take a moment to show.
+  const tools = () =>
+    page.evaluate(async () => {
+      const agent = (document as unknown as { modelContext?: Agent }).modelContext;
+      return (await agent?.getTools())?.map(({ name }) => name) ?? [];
+    });
+  const call = (args: object) =>
+    page.evaluate(async (input) => {
+      const agent = (document as unknown as { modelContext: Agent }).modelContext;
+      const tool = (await agent.getTools()).find(({ name }) => name === 'book_visit');
+      return JSON.parse(await agent.executeTool(tool!, input));
+    }, args);
+  const args = { day: '2027-03-02', service: 'service' };
+  await expect.poll(tools).toEqual(['book_visit']);
+
+  // The tool fills the real form and stops at the site's confirmation.
+  expect(await call(args)).toMatchObject({ status: 'waiting_for_confirmation' });
+  await expect(page.locator('[data-stephook-key="day"]')).toHaveValue('2027-03-02');
+  await expect(page.locator('[data-stephook-key="booked"]')).toHaveCount(0);
+
+  // The person answers; the agent asks again and gets the finished run.
+  await approve(page).click();
+  await expect
+    .poll(() => call(args), { timeout: 5000 })
+    .toMatchObject({ status: 'completed', goal: 'met' });
+  await expect.poll(runs).toEqual([{ path: 'completed', goal: 'met' }]);
+});
