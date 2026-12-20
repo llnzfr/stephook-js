@@ -122,8 +122,8 @@ function rulesOf(schema: JsonSchema): string {
   return rules.join('; ');
 }
 
-/** One line of a table cell: a `|` or a line break would end the cell. */
-const cell = (text: string) => plain(text).trim().replace(/\|/g, '\\|');
+/** One line of a table cell: a `|` or a line break would end the cell, and a `\\` could free a `|`. */
+const cell = (text: string) => plain(text).trim().replace(/[\\|]/g, '\\$&');
 
 function table(fields: Field[]): string[] {
   const rows = [

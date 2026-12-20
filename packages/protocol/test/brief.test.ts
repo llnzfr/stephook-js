@@ -134,6 +134,11 @@ describe('a brief as Markdown', () => {
 
   it('keeps a line break or a | in a description inside its cell', () => {
     expect(written(two)).toContain('| Booking reference \\| from email |');
+    const slashed = {
+      ...book,
+      steps: [{ fill: 'date', schema: { type: 'string', description: 'a\\| b' } }],
+    } as JourneyData;
+    expect(written(one, [slashed])).toContain('| a\\\\\\| b |');
     const broken = { ...book, title: 'Book\n\n## Another heading' };
     expect(written(one, [broken])).toContain('\n## Book ## Another heading\n');
   });
