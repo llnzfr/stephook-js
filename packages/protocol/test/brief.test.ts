@@ -139,17 +139,17 @@ describe('a brief as Markdown', () => {
   });
 
   it('writes http links for a host on this machine, and https for any other', () => {
-    expect(written(one, journeys, { host: 'localhost:5173', catalogs: site.catalogs })).toContain(
-      'Link: http://localhost:5173/book#sh.journey=book',
-    );
-    expect(written(one, journeys, { host: 'localhost:5173', catalogs: site.catalogs })).toContain(
-      'the catalog at http://localhost:5173/services.',
-    );
-    expect(written(one, journeys, { host: '127.0.0.1:8080', catalogs: site.catalogs })).toContain(
-      'Link: http://127.0.0.1:8080/book#',
-    );
     expect(
-      written(one, journeys, { host: 'localhost.salon.example', catalogs: site.catalogs }),
+      written(one, journeys, { host: 'localhost:5173', catalogs: site.catalogs ?? [] }),
+    ).toContain('Link: http://localhost:5173/book#sh.journey=book');
+    expect(
+      written(one, journeys, { host: 'localhost:5173', catalogs: site.catalogs ?? [] }),
+    ).toContain('the catalog at http://localhost:5173/services.');
+    expect(
+      written(one, journeys, { host: '127.0.0.1:8080', catalogs: site.catalogs ?? [] }),
+    ).toContain('Link: http://127.0.0.1:8080/book#');
+    expect(
+      written(one, journeys, { host: 'localhost.salon.example', catalogs: site.catalogs ?? [] }),
     ).toContain('Link: https://localhost.salon.example/book#');
   });
 
