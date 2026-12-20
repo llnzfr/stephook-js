@@ -120,7 +120,7 @@ export async function init(ctx: Context): Promise<void> {
       ctx.out(`  import { brief } from '${SDK}/server';`);
       ctx.out(`  ${route.line.replace('SITE_KEY', "'YOUR_SITE_KEY'")}`);
     } else {
-      ctx.out('Serve your briefs from a server route: https://docs.stephook.com/sdk/serve-briefs/');
+      ctx.out(`Serve your briefs from a server route with brief() from ${SDK}/server.`);
     }
   } else {
     ctx.out('No package.json here, so add the script tag to every page instead:');

@@ -19,7 +19,7 @@ describe('stephook init', () => {
     );
     expect(result.out).toContain('Start the SDK in your entry file, such as src/main.ts (Vite)');
     expect(result.out).toContain("import { stephook } from '@stephook/sdk/browser';");
-    expect(result.out).toContain('https://docs.stephook.com/sdk/serve-briefs/');
+    expect(result.out).toContain('with brief() from @stephook/sdk/server');
   });
 
   it("prints the brief route for the framework's own routes", async () => {
