@@ -80,10 +80,12 @@ describe('the script tag', () => {
       ]);
     const code = requests.filter(({ type }) => type === 'script');
     expect(code.map(({ url }) => url)).toEqual([CDN]);
-    // Its site key came from its own tag: it asked StepHook for that site's bundle.
+    // Its site key came from its own tag: it asked StepHook for that site's bundle, and for the
+    // global flag beside it.
     const stephook = requests.filter(({ url }) => new URL(url).hostname.endsWith('stephook.com'));
     expect(stephook.map(({ url }) => url)).toEqual([
       'https://cdn.stephook.com/v1/sk_test/bundle.json',
+      'https://cdn.stephook.com/v1/flags.json',
     ]);
     expect(stephook.every(({ type }) => type === 'fetch')).toBe(true);
   });

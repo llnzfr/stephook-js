@@ -3,8 +3,11 @@ import { build } from 'rolldown';
 import { describe, expect, it, vi } from 'vitest';
 import { quote, settle } from './fakes';
 
-/** The core ships on every page. Its whole budget is about 10 KB gzipped. */
-const BUDGET = 10 * 1024;
+/**
+ * The core ships on every page. Its whole budget is about 10.5 KB gzipped: it went up from 10 KB
+ * with the host allow-list and StepHook's global flag.
+ */
+const BUDGET = 10.5 * 1024;
 /** The observer loads with the first journey. */
 const OBSERVER_BUDGET = 6 * 1024;
 /** Loaded only on a site that offers a journey to agents. */

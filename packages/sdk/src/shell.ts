@@ -171,6 +171,7 @@ export function createStephook(parts: Parts): Stephook {
   const layers = {
     variant: (key: string) => guard('variant', () => parts.variant?.(key)),
     bundle: () => guard('bundle.get', () => bundle?.get()),
+    halted: () => guard('bundle.halted', () => bundle?.halted()),
   };
 
   /** Loads an adapter once, however many journeys need it. */

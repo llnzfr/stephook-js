@@ -1,11 +1,11 @@
 import type { JourneySettings, SignedBundle, SiteBundle } from '@stephook/protocol';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBundleClient, isStopped, type BundleOptions } from '../src/bundle';
+import { createBundleClient, isStopped, unreadableFlag, type BundleOptions } from '../src/bundle';
 import type { BundlePublicKey } from '../src/bundle/keys';
 import { isLoopback } from '../src/bundle/loopback';
 import { createBundleKeys, signBundle, type BundleSigningKey } from '../src/bundle/sign';
 import { bundleVerifiers, verifyBundle } from '../src/bundle/verify';
-import { quote } from './fakes';
+import { omit, quote } from './fakes';
 
 const SITE = 'sk_live_abc123';
 const SAVED = `stephook:bundle:${SITE}`;
@@ -29,6 +29,7 @@ const bundle = (version: number, rest: Partial<SiteBundle> = {}): SiteBundle => 
   version,
   configHash: 'ab'.repeat(32),
   publishedAt: '2026-12-14T12:00:00Z',
+  allowedHosts: ['shop.example'],
   journeys: [],
   catalogs: [],
   briefs: [],
@@ -40,9 +41,19 @@ const set = (journeys: Record<string, JourneySettings>) => ({ settings: { journe
 const killed = { killed: { site: true, journeys: [] } };
 const sign = (file: unknown, keys = current) => signBundle(JSON.stringify(file), keys);
 
+const FLAGS = 'https://cdn.stephook.com/v1/flags.json';
 const fetched = vi.fn<typeof fetch>();
-const serve = (body: unknown) =>
-  fetched.mockImplementation(async () => new Response(JSON.stringify(body)));
+/** Serves the bundle. The global flag file is not found unless a test serves it. */
+const serve = (body: unknown, flags?: unknown) =>
+  fetched.mockImplementation(async (url) =>
+    url === FLAGS
+      ? flags === undefined
+        ? new Response('', { status: 404 })
+        : new Response(typeof flags === 'string' ? flags : JSON.stringify(flags))
+      : new Response(JSON.stringify(body)),
+  );
+/** The requests for the bundle, without the one for the global flag. */
+const bundleCalls = () => fetched.mock.calls.filter(([url]) => url !== FLAGS);
 
 /** Changes the first byte. */
 const flip = (text: string) => (text[0] === 'A' ? 'B' : 'A') + text.slice(1);
@@ -90,7 +101,7 @@ describe('where the bundle comes from', () => {
     const it = client();
     expect([it.source, it.version, it.get()]).toEqual(['defaults', undefined, undefined]);
     await it.refresh();
-    expect(fetched.mock.calls[0]![0]).toBe(`https://cdn.stephook.com/v1/${SITE}/bundle.json`);
+    expect(bundleCalls()[0]![0]).toBe(`https://cdn.stephook.com/v1/${SITE}/bundle.json`);
     expect([it.source, it.version]).toEqual(['stephook', 2]);
     expect(saved()).toEqual(file);
     expect(it.onRejected).not.toHaveBeenCalled();
@@ -155,7 +166,7 @@ describe('where the bundle comes from', () => {
     serve(await sign(bundle(1)));
     const it = client();
     await Promise.all([it.refresh(), it.refresh()]);
-    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(bundleCalls()).toHaveLength(1);
   });
 });
 
@@ -370,6 +381,7 @@ describe('a local bundle', () => {
     await it.refresh();
     expect(fetched.mock.calls.map(([url]) => url)).toEqual([
       `https://cdn.stephook.com/v1/${SITE}/bundle.json`,
+      FLAGS,
     ]);
     expect([it.source, it.version]).toEqual(['stephook', 2]);
     expect(warn.mock.calls).toEqual([[expect.stringContaining('shop.example')]]);
@@ -530,5 +542,151 @@ describe('stopping journeys', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect([it.source, it.version]).toEqual(['stephook', 4]);
     expect(it.onRejected).not.toHaveBeenCalled();
+  });
+});
+
+describe('the host allow-list', () => {
+  it('runs journeys on a host the bundle lists, in any case', async () => {
+    vi.stubGlobal('location', { hostname: 'Shop.Example.' });
+    serve(await sign(bundle(1)));
+    const it = client();
+    await it.refresh();
+    expect(it.halted()).toBe(false);
+    expect(it.ingest).toBe(undefined);
+  });
+
+  it('stops everything and sends nothing on a host the bundle does not list', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('location', { hostname: 'copycat.example' });
+    serve(await sign(bundle(1, { ingest: 'https://e.stephook.com/v1/events' })));
+    const it = client();
+    await it.refresh();
+    expect(it.version).toBe(1);
+    expect([it.halted(), it.halted(), it.ingest]).toEqual([true, true, undefined]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain('copycat.example');
+  });
+
+  it('sends events on a listed host', async () => {
+    serve(await sign(bundle(1, { ingest: 'https://e.stephook.com/v1/events' })));
+    const it = client();
+    await it.refresh();
+    expect(it.ingest).toBe('https://e.stephook.com/v1/events');
+  });
+
+  it('stops everything when a signed bundle lists no host', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    serve(await sign(omit(bundle(1), 'allowedHosts')));
+    const it = client();
+    await it.refresh();
+    expect(it.halted()).toBe(true);
+  });
+
+  it('applies to a saved copy before it is checked, which can only stop', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('location', { hostname: 'copycat.example' });
+    save(await sign(bundle(1)));
+    expect(client().halted()).toBe(true);
+  });
+
+  it("is lifted by a later bundle that lists the page's host", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('location', { hostname: 'new.example' });
+    serve(await sign(bundle(1)));
+    const it = client();
+    await it.refresh();
+    expect(it.halted()).toBe(true);
+    serve(await sign(bundle(2, { allowedHosts: ['shop.example', 'new.example'] })));
+    await it.refresh();
+    expect(it.halted()).toBe(false);
+  });
+
+  it.each(['localhost', 'app.localhost', '127.0.0.1'])(
+    'does not apply on this machine: %s',
+    async (hostname) => {
+      vi.stubGlobal('location', { hostname });
+      serve(await sign(bundle(1)));
+      const it = client();
+      await it.refresh();
+      expect(it.halted()).toBe(false);
+    },
+  );
+
+  it('does not apply to a local bundle', async () => {
+    vi.stubGlobal('location', { hostname: 'localhost' });
+    serve(bundle(1, { allowedHosts: ['shop.example'] }));
+    const it = client({ siteKey: undefined, localUrl: 'http://localhost:4319/bundle.json' });
+    await it.refresh();
+    expect([it.source, it.halted()]).toEqual(['local', false]);
+  });
+});
+
+describe("StepHook's global flag", () => {
+  const FLAG = 'stephook:flags';
+
+  it('is read beside the bundle with a one-second limit, and stops everything', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    serve(await sign(bundle(1, { ingest: 'https://e.stephook.com/v1/events' })), {
+      killed: true,
+    });
+    const it = client();
+    const listener = vi.fn();
+    it.subscribe(listener);
+    await it.refresh();
+    expect(fetched.mock.calls.map(([url]) => url)).toContain(FLAGS);
+    expect(timeout).toHaveBeenCalledWith(1000);
+    expect([it.halted(), it.ingest]).toEqual([true, undefined]);
+    expect(localStorage.getItem(FLAG)).toBe('true');
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it('lets journeys run once it is off again, and saves that', async () => {
+    localStorage.setItem(FLAG, 'true');
+    serve(await sign(bundle(1)), { killed: false });
+    const it = client();
+    expect(it.halted()).toBe(true);
+    await it.refresh();
+    expect(it.halted()).toBe(false);
+    expect(localStorage.getItem(FLAG)).toBe('false');
+  });
+
+  it.each([
+    ['not found', undefined],
+    ['not JSON', '{'],
+    ['the wrong shape', { killed: 'yes' }],
+  ])('when %s, keeps the last answer this browser saw', async (_, flags) => {
+    localStorage.setItem(FLAG, 'true');
+    serve(await sign(bundle(1)), flags);
+    const it = client();
+    await it.refresh();
+    expect(it.halted()).toBe(true);
+    expect(localStorage.getItem(FLAG)).toBe('true');
+  });
+
+  it('when it cannot be read and was never seen, carries on', async () => {
+    fetched.mockImplementation(async (url) => {
+      if (url === FLAGS) throw new TypeError('blocked');
+      return new Response(JSON.stringify(await sign(bundle(1))));
+    });
+    const it = client();
+    await it.refresh();
+    expect([it.version, it.halted()]).toEqual([1, false]);
+  });
+
+  it('follows one rule when it is unreadable', () => {
+    expect([unreadableFlag(true), unreadableFlag(false), unreadableFlag(undefined)]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('is not asked for without a site key, nor for a local bundle', async () => {
+    vi.stubGlobal('location', { hostname: 'localhost' });
+    serve(bundle(1), { killed: true });
+    const it = client({ siteKey: undefined, localUrl: 'http://localhost:4319/bundle.json' });
+    await it.refresh();
+    expect(fetched.mock.calls.map(([url]) => url)).not.toContain(FLAGS);
+    expect(it.halted()).toBe(false);
   });
 });

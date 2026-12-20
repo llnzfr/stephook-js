@@ -22,7 +22,7 @@ export interface Resolver {
   /** The adapters that offer the journey: settings, then the journey's own, else none. */
   expose(): Resolved<readonly Adapter[]>;
   confirmRequired(stepId: string): Resolved<boolean>;
-  /** Whether the bundle stops the journey, or the whole site. */
+  /** Whether the bundle stops the journey or the whole site, or everything is stopped. */
   stopped(): boolean;
 }
 
@@ -31,6 +31,8 @@ export interface Layers {
   variant: (key: string) => string | undefined;
   /** The site bundle in use: its settings, and what it stops. */
   bundle: () => SiteBundle | undefined;
+  /** Whether every journey is stopped, whatever the bundle says. */
+  halted?: () => boolean | undefined;
 }
 
 /** Reads an own property: a journey may be called `constructor`. */
@@ -64,6 +66,6 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
       // A step the journey doesn't have: asking is the safe answer.
       return { value: confirms.get(step) ?? true, source: 'default' };
     },
-    stopped: () => isStopped(layers.bundle(), journey.id),
+    stopped: () => !!layers.halted?.() || isStopped(layers.bundle(), journey.id),
   };
 }

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PerformResult } from '../src/perform/result';
 import type { Stephook } from '../src/shell';
 import { browserType } from './engine.browser';
-import { bundleUrl, createSigner, emptyBundle, served } from './signed';
+import { bundleUrl, createSigner, emptyBundle, flagsUrl, served } from './signed';
 
 const ORIGIN = 'https://shop.example';
 const SITE = 'use1_shop';
@@ -64,17 +64,22 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => browser?.close());
 
-/** A tab on the site. `cdn.body` is what StepHook serves next: `undefined` is no answer at all. */
-async function visit(first: string | undefined) {
-  const cdn = { body: first };
+/**
+ * A tab on the site. `cdn.body` is what StepHook serves next: `undefined` is no answer at all.
+ * `cdn.flags` is the global flag file: `undefined` is no answer, `'hang'` an answer that never comes.
+ */
+async function visit(first: string | undefined, origin = ORIGIN) {
+  const cdn: { body: string | undefined; flags?: string | undefined } = { body: first };
   const page: Page = await browser.newPage();
   const asked: string[] = [];
   await page.route('**/*', (route) => {
     const url = route.request().url();
-    if (url === `${ORIGIN}/`)
+    if (url === `${origin}/`)
       return route.fulfill({ contentType: 'text/html', body: html(script) });
     asked.push(url);
     if (url === bundleUrl(SITE) && cdn.body !== undefined) return route.fulfill(served(cdn.body));
+    if (url === flagsUrl && cdn.flags === 'hang') return undefined;
+    if (url === flagsUrl && cdn.flags !== undefined) return route.fulfill(served(cdn.flags));
     return route.abort();
   });
   const events = () =>
@@ -101,7 +106,7 @@ describe('a site with only a site key', { timeout: 20_000 }, () => {
       .poll(ended)
       .toMatchObject([{ journeyId: 'get-quote', path: 'completed', goal: 'met' }]);
     // One request, for data: the bundle.
-    expect(asked).toEqual([bundleUrl(SITE)]);
+    expect(asked).toEqual([bundleUrl(SITE), flagsUrl]);
   });
 
   it('uses no bundle that was changed after it was signed, and keeps the last good one', async () => {
@@ -185,5 +190,60 @@ describe('a site with only a site key', { timeout: 20_000 }, () => {
     await walk();
     await page.waitForTimeout(300);
     expect(await events()).toEqual([]);
+  });
+});
+
+describe('what stops everything', { timeout: 20_000 }, () => {
+  const perform = (page: Page) =>
+    page.evaluate(() =>
+      (window as never as { stephook: Stephook }).stephook
+        .journey('get-quote')
+        .perform({ zip: '94110' }, { channel: 'test' }),
+    );
+
+  it('runs nothing on a host the bundle does not list', async () => {
+    const copycat = 'https://copycat.example';
+    const { page, walk, events } = await visit(await sign(published(1)), copycat);
+    const warnings: string[] = [];
+    page.on('console', (message) => void warnings.push(message.text()));
+    await page.goto(`${copycat}/`);
+    await expect.poll(() => warnings.join()).toContain('copycat.example');
+    await walk();
+    await page.waitForTimeout(300);
+    expect(await events()).toEqual([]);
+    expect(await perform(page)).toMatchObject({ status: 'not_run' });
+  });
+
+  it("runs nothing while StepHook's global flag is on, and again once it is off", async () => {
+    const { page, cdn, walk, events, ended } = await visit(await sign(published(1)));
+    cdn.flags = JSON.stringify({ killed: true });
+    await page.goto(`${ORIGIN}/`);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('stephook:flags')))
+      .toBe('true');
+    await walk();
+    await page.waitForTimeout(300);
+    expect(await events()).toEqual([]);
+    expect(await perform(page)).toMatchObject({ status: 'not_run', error: { kind: 'turned_off' } });
+
+    // StepHook can't be reached on the next page: the flag it saw last still stops everything.
+    cdn.flags = undefined;
+    await page.reload();
+    await walk();
+    await page.waitForTimeout(300);
+    expect(await events()).toEqual([]);
+
+    cdn.flags = JSON.stringify({ killed: false });
+    await page.reload();
+    await walk();
+    await expect.poll(ended).toMatchObject([{ journeyId: 'get-quote', path: 'completed' }]);
+  });
+
+  it('is not waited for: a flag that never answers holds nothing up', async () => {
+    const { page, cdn, walk, ended } = await visit(await sign(published(1)));
+    cdn.flags = 'hang';
+    await page.goto(`${ORIGIN}/`);
+    await walk();
+    await expect.poll(ended).toMatchObject([{ journeyId: 'get-quote', path: 'completed' }]);
   });
 });

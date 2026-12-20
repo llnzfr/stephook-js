@@ -25,6 +25,8 @@ export const file = (
   version: 1,
   configHash: '0'.repeat(64),
   publishedAt: '2026-12-15T00:00:00Z',
+  // The host that the browser tests serve their pages from.
+  allowedHosts: ['shop.example'],
   journeys: [],
   catalogs: [],
   briefs: [],
@@ -101,9 +103,11 @@ export function fakeDriver(log: string[] = [], names: string[] = []) {
 /** A bundle client whose bundle the test sets: `saved` is there at once, as a checked copy is. */
 export function fakeBundle(saved?: SiteBundle) {
   let current = saved;
+  let stopAll = false;
   const listeners = new Set<() => void>();
   const client: BundleClient = {
     get: () => current,
+    halted: () => stopAll,
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -116,12 +120,17 @@ export function fakeBundle(saved?: SiteBundle) {
       return current?.configHash;
     },
     get ingest() {
-      return current?.ingest;
+      return stopAll ? undefined : current?.ingest;
     },
     refresh: async () => {},
   };
   return {
     client,
+    /** Everything is stopped, as by the global flag or a host the bundle doesn't list, or not. */
+    halt(on: boolean) {
+      stopAll = on;
+      for (const listener of listeners) listener();
+    },
     /** A fresh bundle arrives, or with `undefined` it is gone. */
     publish(next: SiteBundle | undefined) {
       current = next;
@@ -137,7 +146,7 @@ export function fakes(saved?: SiteBundle) {
   const { engine, runs } = recordedEngine();
   const { observer, attached: observed } = fakeObserver(log);
   const { adapter, attached: driven } = fakeDriver(log, names);
-  const { client, publish } = fakeBundle(saved);
+  const { client, publish, halt } = fakeBundle(saved);
   /** Each call that reached the code that performs, which here does nothing and never answers. */
   const performed: PerformRequest[] = [];
   const parts: Parts = {
@@ -152,7 +161,7 @@ export function fakes(saved?: SiteBundle) {
     }),
     createBundle: () => client,
   };
-  return { performed, parts, log, names, runs, observed, driven, adapter, observer, publish };
+  return { performed, parts, log, names, runs, observed, driven, adapter, observer, publish, halt };
 }
 
 /** A copy of `value` without the given fields. */

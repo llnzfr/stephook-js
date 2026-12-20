@@ -150,6 +150,22 @@ describe('settings', () => {
     expect(driven.size).toBe(2);
   });
 
+  it('stops every journey while the client says everything is stopped', async () => {
+    const { stephook, observed, driven, halt } = setup(file());
+    stephook.init({ siteKey, journeys: [quote, claim] });
+    await settle();
+    halt(true);
+    expect(observed.size + driven.size).toBe(0);
+    await expect(stephook.journey('get-quote').perform({})).resolves.toMatchObject({
+      status: 'not_run',
+      error: { kind: 'turned_off' },
+    });
+    halt(false);
+    await settle();
+    expect([...observed.keys()]).toEqual(['get-quote', 'file-claim']);
+    expect(driven.size).toBe(2);
+  });
+
   it('never attaches a journey the saved copy stops', async () => {
     const { stephook, log } = setup(stopped);
     stephook.init({ siteKey, journeys: [quote] });
@@ -322,6 +338,8 @@ describe('the real bundle client', () => {
       'fetch',
       vi.fn(async () => new Response(signed)),
     );
+    // The developer's own machine, which the host allow-list always lets through.
+    vi.stubGlobal('location', { hostname: 'localhost' });
     const { parts, observed } = fakes();
     const stephook = createStephook({
       ...parts,
