@@ -341,7 +341,7 @@ export function renderBrief(
       const catalog = catalogOf(name);
       if (catalog === undefined) continue;
       lines.push(
-        `The ${name} id comes from the catalog at https://${site.host}${catalog.url}.`,
+        `The ${name} id comes from the catalog at ${isLoopbackHost(site.host) ? 'http' : 'https'}://${site.host}${catalog.url}.`,
         `Each item there has data-stephook-key="${catalog.key}", and its id is in data-stephook-value.`,
         '',
       );

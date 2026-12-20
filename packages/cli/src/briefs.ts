@@ -38,6 +38,7 @@ export function briefSite(bundle: SiteBundle, host?: string): BriefSite {
     ...(allowed.length > 0 ? { allowedHosts: [...new Set([...allowed, chosen])] } : {}),
     ...(bundle.settings.links ? { links: bundle.settings.links } : {}),
     settings: bundle.settings,
+    catalogs: bundle.catalogs,
   };
 }
 
