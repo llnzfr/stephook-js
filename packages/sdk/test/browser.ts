@@ -1,6 +1,7 @@
 /** Runs the SDK in a real browser (Chromium unless STEPHOOK_BROWSER says otherwise): what the observer reads (events, layout, names) needs a browser. */
 import { type Journey, type JourneyData } from '@stephook/protocol';
 import type { Browser, Page } from 'playwright';
+import { afterEach } from 'vitest';
 import { build } from 'rolldown';
 import type { SentEvent } from '../src/events';
 import { browserType } from './engine.browser';
@@ -65,6 +66,16 @@ export async function launch() {
   await (await browser.newPage()).close();
 }
 
+// Every test opens its own page. Closed only with the browser, 44 of them made Firefox on a CI
+// runner take over 30 seconds to quit, and the file's `afterAll(close)` hook timed out. A page is
+// closed once its test is over instead, so quitting has nothing left to wait for.
+const pages = new Set<Page>();
+afterEach(async () => {
+  const open = [...pages];
+  pages.clear();
+  await Promise.all(open.map((page) => page.close().catch(() => undefined)));
+});
+
 export const close = () => browser?.close();
 
 export type Recorded = Omit<SentEvent, 'at'>;
@@ -72,6 +83,7 @@ export type Recorded = Omit<SentEvent, 'at'>;
 /** A page with this body, the journey attached. */
 export async function open(body: string, journey: JourneyData, { clock = false } = {}) {
   const page: Page = await browser!.newPage({ viewport: { width: 800, height: 600 } });
+  pages.add(page);
   if (clock) await page.clock.install();
   await page.route(`${ORIGIN}/**`, (route) =>
     route.fulfill({ contentType: 'text/html', body: `<!doctype html><body>${body}</body>` }),
