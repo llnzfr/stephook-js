@@ -29,14 +29,9 @@ token lasts 90 days and acts with your role in your organization. The CLI never 
 npx stephook link
 ```
 
-Writes your site's key into `stephook.config.ts` in your project, after asking. The CLI creates the
-file if there is none, and changes only the `siteKey` line if there is one:
-
-```ts
-export default {
-  siteKey: 'us1_abc123',
-};
-```
+Writes your site's key into `stephook.config.ts` in your project, after asking. If there is no such
+file, the CLI creates one that holds only `export default { siteKey: 'us1_abc123' };`. If there is
+one, it changes only its `siteKey` line, or adds that line to the default export.
 
 If you have more than one site, the CLI asks which one, or you can name it:
 `npx stephook link us1_abc123`. Pass `--yes` to skip the question in a script.
