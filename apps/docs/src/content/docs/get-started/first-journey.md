@@ -7,7 +7,7 @@ sidebar:
 ---
 
 This takes about ten minutes. You need a site you can edit and a site key. The free developer tier
-gives you one.
+gives you one: run `npx stephook login` (see [Sign in, link and pull](/cli/sign-in/)).
 
 ## 1. Mark the elements
 
@@ -20,6 +20,14 @@ Put `data-stephook-key` on the controls a task uses. Put it on the control itsel
 
 A key is 1 to 64 lowercase letters, digits and hyphens. See [Markers](/sdk/markers/) for the
 element each kind of step can use.
+
+Then tell StepHook which keys your site has, so your product team can build journeys from them:
+
+```sh
+npx stephook register
+```
+
+See [Register your markers](/cli/register/).
 
 ## 2. Install the SDK
 

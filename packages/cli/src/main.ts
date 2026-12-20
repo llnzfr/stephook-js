@@ -4,6 +4,7 @@ import { logout, whoami } from './commands/account';
 import { link } from './commands/link';
 import { login } from './commands/login';
 import { pull } from './commands/pull';
+import { register } from './commands/register';
 import { CliError, type Context } from './context';
 
 interface Command {
@@ -33,6 +34,12 @@ export const COMMANDS: Record<string, Command> = {
     usage: 'stephook pull [--drafts]',
     options: { drafts: { type: 'boolean' } },
     run: (ctx, values) => pull(ctx, { drafts: values.drafts as boolean | undefined }),
+  },
+  register: {
+    summary: "Report the repository's marker keys to the linked site",
+    usage: 'stephook register [--dry-run]',
+    options: { 'dry-run': { type: 'boolean' } },
+    run: (ctx, values) => register(ctx, { dryRun: values['dry-run'] as boolean | undefined }),
   },
   whoami: {
     summary: 'Show who the CLI acts as',

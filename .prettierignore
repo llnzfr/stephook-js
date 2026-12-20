@@ -19,3 +19,6 @@ packages/*/etc/
 # Written by TypeDoc while the docs site builds.
 apps/docs/src/content/docs/api/sdk/
 apps/docs/src/content/docs/api/protocol/
+
+# Marker search fixtures, kept as each framework writes them.
+packages/cli/test/fixtures/
