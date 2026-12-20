@@ -68,6 +68,7 @@ export interface PerformResult {
     message?: string;
     report?: Record<string, unknown>;
     results?: Record<string, unknown>;
+    runId?: string;
     // (undocumented)
     status: PerformStatus;
 }

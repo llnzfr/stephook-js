@@ -302,6 +302,7 @@ export function observeJourney(
     const restored = context.startRun({ ...snapshot, enteredAt: Date.now() }, keep);
     if (restored === undefined) return clearRun(journey.id);
     run = restored;
+    context.keep().id = runId;
     away = true;
     click = saved.click;
     lastInput = snapshot.activeAt;
@@ -352,6 +353,7 @@ export function observeJourney(
     if (started === undefined) return;
     run = started;
     runId = uuid();
+    context.keep().id = runId;
     startedAt = Date.now();
     told = false;
     visit = click = held = undefined;

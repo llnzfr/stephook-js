@@ -104,6 +104,7 @@ const kind = <Type extends string, Shape extends z.ZodRawShape>(
 ) => described(z.strictObject({ type: z.literal(type), ...envelope, ...shape }), description);
 
 const call = {
+  runId: run.runId.optional(),
   journeyId,
   status: described(
     z.enum(callStatuses),
@@ -194,6 +195,7 @@ const kinds = [
     'A link was opened. The names of the arguments it left for the user. Never a value, never the link.',
     {
       journeyId,
+      runId: run.runId.optional(),
       missing: names('Required arguments the link left out.'),
       invalid: names('Arguments whose value the journey does not take.'),
       ignored: names('Arguments no link may fill, such as a password.'),

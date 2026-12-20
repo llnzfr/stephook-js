@@ -145,8 +145,12 @@ describe('perform, on a page with no WebMCP', { timeout: 20_000 }, () => {
     await page.waitForTimeout(300);
     expect(await result()).toBeUndefined();
     await page.getByText('Book it').click();
+    const runId = (await events('run_started'))[0]?.runId;
+    expect(runId).toBeTruthy();
     expect(await finished()).toEqual({
       status: 'completed',
+      // The same id as in the run's events.
+      runId,
       goal: 'met',
       results: { reference: 'R-204' },
     });

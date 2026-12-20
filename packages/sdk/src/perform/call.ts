@@ -174,7 +174,7 @@ class Performance {
     if (link && sorted) {
       const { left } = sorted;
       left.sensitive.push(...Object.keys(args).filter(spare));
-      link.left(left);
+      link.left(left, this.#runId());
     }
 
     /** The run that had already ended when the call came. */
@@ -239,7 +239,7 @@ class Performance {
         if (blocked) return this.#failed(blocked.kind, blocked.message, step);
         // A field that came late, or on a later page, can turn out to take a secret.
         if (link && kind !== 'click' && spare(step)) {
-          link.left({ missing: [], invalid: [], sensitive: [step], unknown: 0 });
+          link.left({ missing: [], invalid: [], sensitive: [step], unknown: 0 }, this.#runId());
           keep();
           continue;
         }
@@ -250,7 +250,7 @@ class Performance {
           // The link names an item the page doesn't list. Nothing is picked: the user chooses.
           delete args[step];
           acted.delete(step);
-          link.left({ missing: [], invalid: [step], sensitive: [], unknown: 0 });
+          link.left({ missing: [], invalid: [step], sensitive: [], unknown: 0 }, this.#runId());
           keep();
           continue;
         }
@@ -400,11 +400,23 @@ class Performance {
     return undefined;
   }
 
-  /** Adds what the run has read so far. */
+  /** The id of the run this call is part of. None before the run has started. */
+  #runId(): string | undefined {
+    const { memory, context } = this.call;
+    const run = context.run();
+    // A run in progress is the one this call joins, also before the call has looked at it.
+    return run && (run === memory.run || run.snapshot().status === 'active')
+      ? context.id()
+      : undefined;
+  }
+
+  /** Adds the run, and what it has read so far. */
   #result(result: CallResult): CallResult {
     const { results = {}, report } = this.call.memory.run?.snapshot().context ?? {};
+    const runId = this.#runId();
     return {
       ...result,
+      ...(runId !== undefined && { runId }),
       ...(Object.keys(results).length > 0 && { results }),
       ...(report && { report }),
     };

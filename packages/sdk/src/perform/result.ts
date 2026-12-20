@@ -40,6 +40,8 @@ export interface PerformError {
 /** What `perform` resolves with, for every call. It never rejects. */
 export interface PerformResult {
   status: PerformStatus;
+  /** The run this call was part of, as in the run's events. None when no run had started. */
+  runId?: string;
   /** Whether the journey's goal was met, once the run is over. */
   goal?: RunGoal;
   /** What to do next, or what the user has to do. */

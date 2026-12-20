@@ -130,14 +130,15 @@ A run is over. Two facts: how the journey went (path), and whether its goal was 
 
 A link was opened. The names of the arguments it left for the user. Never a value, never the link.
 
-| Field       | Present         | Holds                       | What it says                                     |
-| ----------- | --------------- | --------------------------- | ------------------------------------------------ |
-| `journeyId` | Always          | A name                      | The journey's id.                                |
-| `missing`   | Always          | A list of names             | Required arguments the link left out.            |
-| `invalid`   | Always          | A list of names             | Arguments whose value the journey does not take. |
-| `ignored`   | Always          | A list of names             | Arguments no link may fill, such as a password.  |
-| `unknown`   | Always          | A whole number              | How many names the journey does not have.        |
-| `via`       | When it applies | Text, at most 64 characters | What the link says sent it. Checked by nobody.   |
+| Field       | Present         | Holds                       | What it says                                                    |
+| ----------- | --------------- | --------------------------- | --------------------------------------------------------------- |
+| `journeyId` | Always          | A name                      | The journey's id.                                               |
+| `runId`     | When it applies | Text, at most 64 characters | The run. One for the whole journey, over every page it crosses. |
+| `missing`   | Always          | A list of names             | Required arguments the link left out.                           |
+| `invalid`   | Always          | A list of names             | Arguments whose value the journey does not take.                |
+| `ignored`   | Always          | A list of names             | Arguments no link may fill, such as a password.                 |
+| `unknown`   | Always          | A whole number              | How many names the journey does not have.                       |
+| `via`       | When it applies | Text, at most 64 characters | What the link says sent it. Checked by nobody.                  |
 
 ## `unknown_journey`
 
@@ -162,6 +163,7 @@ A link did what it could, up to the first confirmation.
 
 | Field       | Present         | Holds                                                                                                                                                     | What it says                                                                                                             |
 | ----------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `runId`     | When it applies | Text, at most 64 characters                                                                                                                               | The run. One for the whole journey, over every page it crosses.                                                          |
 | `journeyId` | Always          | A name                                                                                                                                                    | The journey's id.                                                                                                        |
 | `status`    | Always          | `completed`, `declined`, `abandoned`, `failed`, `rejected`, `not_run`, `waiting_for_confirmation`                                                         | How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_confirmation at a confirmation. |
 | `goal`      | When it applies | `met`, `not_met`, `unknown`                                                                                                                               | Whether the goal was met, once the run is over.                                                                          |
@@ -175,6 +177,7 @@ An agent called a journey's tool, and the call answered.
 
 | Field       | Present         | Holds                                                                                                                                                     | What it says                                                                                                                        |
 | ----------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `runId`     | When it applies | Text, at most 64 characters                                                                                                                               | The run. One for the whole journey, over every page it crosses.                                                                     |
 | `journeyId` | Always          | A name                                                                                                                                                    | The journey's id.                                                                                                                   |
 | `status`    | Always          | `completed`, `declined`, `abandoned`, `failed`, `rejected`, `not_run`, `waiting_for_confirmation`                                                         | How the call ended: a path, rejected (the site refused a value), not_run, or waiting_for_confirmation at a confirmation.            |
 | `goal`      | When it applies | `met`, `not_met`, `unknown`                                                                                                                               | Whether the goal was met, once the run is over.                                                                                     |

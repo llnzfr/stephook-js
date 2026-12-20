@@ -38,6 +38,8 @@ export interface RunKeep {
    * or one-time-code field. Gone once the link is done, and with the run.
    */
   link?: Record<string, unknown>;
+  /** The run's id, as in its events. The observer sets it. */
+  id?: string;
 }
 
 /** A link as read from the address bar: what follows `sh.` after the `#`. */
@@ -68,7 +70,7 @@ export interface LinkCall {
    * What the link's values could not be used for. Called once the page the journey starts on is
    * there, and again for a field that turns out later to take a secret.
    */
-  left(report: LinkLeft): void;
+  left(report: LinkLeft, runId?: string): void;
 }
 
 export interface ObserverContext extends JourneyContext {
@@ -96,6 +98,8 @@ export interface ObserverContext extends JourneyContext {
 export interface PerformContext extends JourneyContext {
   /** The journey's latest run, read-only: only the observer changes a run. */
   run(): RunView | undefined;
+  /** The id of that run, as in its events. */
+  id(): string | undefined;
   /** Runs one synchronous action on the page, such as a click, so the observer knows who acted. */
   act(action: () => void): void;
   /** Says a caller is waiting for the journey's results. Returns a function that ends the call. */

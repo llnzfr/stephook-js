@@ -296,6 +296,7 @@ export function createStephook(parts: Parts): Stephook {
           context: {
             ...attachment.context,
             run: () => attachment.run?.view,
+            id: () => attachment.keep.id,
             act(action) {
               const before = actor;
               actor = channel;
