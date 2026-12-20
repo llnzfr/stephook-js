@@ -1,6 +1,7 @@
 import { collectArgs } from './args';
-import type { Brief } from './bundle';
+import type { Brief, Catalog } from './bundle';
 import type { JourneyData, JsonSchema } from './journey';
+import { stepId, walkSteps } from './walk';
 import type { LinkShape, Settings } from './settings';
 
 /** The longest `title` and `summary` a brief may have, in characters. */
@@ -35,6 +36,8 @@ export interface BriefSite {
   links?: LinkShape;
   /** The site's settings. With them, a journey is offered by link when they say so. */
   settings?: Settings;
+  /** The site's catalogs. An argument that takes its id from one is shown with where to find it. */
+  catalogs?: readonly Catalog[];
 }
 
 export interface BriefError {
@@ -53,6 +56,7 @@ export const briefRules = [
   'not_by_link',
   'no_title',
   'no_start',
+  'unknown_catalog',
   'foreign_host',
 ] as const;
 
@@ -170,6 +174,15 @@ function linkOf(journey: JourneyData, needed: string[], site: BriefSite): string
     : `${origin}${start}#${names.join('&')}`;
 }
 
+/** The catalog each argument of the journey takes its id from, by argument name. */
+function catalogsOf(journey: JourneyData): Map<string, string> {
+  const from = new Map<string, string>();
+  for (const step of walkSteps(journey.steps)) {
+    if (step.choose !== undefined && step.from !== undefined) from.set(stepId(step), step.from);
+  }
+  return from;
+}
+
 /** Whether the journey is offered by link, by its own `expose` or by the site's settings. */
 function byLink(journey: JourneyData, settings: Settings | undefined): boolean {
   const changed = settings?.journeys[journey.id];
@@ -266,8 +279,17 @@ export function checkBrief(
         message: `The journey "${id}" needs a start page without a "*", so the brief can show its link.`,
       });
     }
+    const from = catalogsOf(journey);
     for (const [name, schema] of Object.entries(collectArgs(journey).properties)) {
       if (isSecret(schema)) continue;
+      const catalog = from.get(name);
+      if (catalog !== undefined && !site.catalogs?.some(({ id }) => id === catalog)) {
+        errors.push({
+          rule: 'unknown_catalog',
+          path,
+          message: `"${name}" in the journey "${id}" takes its id from the catalog "${catalog}", which isn't there.`,
+        });
+      }
       const shown = [schema.description ?? schema.title ?? '', rulesOf(schema)].join(' ');
       words(path, shown, `What the journey "${id}" says of "${name}"`);
     }
@@ -305,14 +327,25 @@ export function renderBrief(
     const journey = byId.get(id)!;
     const args = collectArgs(journey);
     const listed = Object.entries(args.properties).filter(([, schema]) => !isSecret(schema));
+    const from = catalogsOf(journey);
+    const catalogOf = (name: string) => site.catalogs?.find(({ id }) => id === from.get(name));
     const fields = listed.map(([name, schema]) => ({
       name,
       meaning: schema.description ?? schema.title ?? '',
       needed: args.required.includes(name),
-      rules: rulesOf(schema),
+      rules: catalogOf(name) ? 'an id from the catalog' : rulesOf(schema),
     }));
     const needed = fields.flatMap(({ name, needed }) => (needed ? [name] : []));
     lines.push('', `## ${plain(journey.title!).trim()}`, '');
+    for (const [name] of listed) {
+      const catalog = catalogOf(name);
+      if (catalog === undefined) continue;
+      lines.push(
+        `The ${name} id comes from the catalog at ${isLoopbackHost(site.host) ? 'http' : 'https'}://${site.host}${catalog.url}.`,
+        `Each item there has data-stephook-key="${catalog.key}", and its id is in data-stephook-value.`,
+        '',
+      );
+    }
     if (fields.length > 0) lines.push(...table(fields), '');
     if (listed.length < Object.keys(args.properties).length) {
       lines.push('The page also asks for details that are never part of a link.', '');

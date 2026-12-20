@@ -41,11 +41,14 @@ them and presses the button on the page. Opening a link changes nothing.
 
 ## Book a new appointment
 
-| Field   | Meaning                   | Needed | Rules          |
-|---------|---------------------------|--------|----------------|
-| service | Service id from /services | yes    |                |
-| date    | Day of the appointment    | yes    | YYYY-MM-DD     |
-| time    | Preferred start time      | no     | HH:MM, 24-hour |
+The service id comes from the catalog at https://salon.example/services.
+Each item there has data-stephook-key="service-row", and its id is in data-stephook-value.
+
+| Field   | Meaning                | Needed | Rules                  |
+|---------|------------------------|--------|------------------------|
+| service | The service to book    | yes    | an id from the catalog |
+| date    | Day of the appointment | yes    | YYYY-MM-DD             |
+| time    | Preferred start time   | no     | HH:MM, 24-hour         |
 
 Link: https://salon.example/book#sh.journey=book&sh.service=<service>&sh.date=<date>
 Optional: sh.time
@@ -69,6 +72,8 @@ Passwords, card numbers and one-time codes are never part of a link.
 - Each journey the brief names gets a section, headed by the journey's `title`.
 - The table lists the journey's arguments. "Meaning" is the argument's `description`. "Rules" come
   from its schema: an `enum`, a `format` such as `date`, a `pattern`, and length or number limits.
+- An argument that takes its ids from a catalog gets two lines above the table: the address of the
+  page that lists the items, and that each item's id is in `data-stephook-value`.
 - The link has a place for each value that is needed. Others are listed as optional.
 - On a site that routes with `#`, the link is written the other way round, as
   `https://salon.example/#/book?sh.journey=book`. The site's `links` setting decides.
@@ -89,6 +94,7 @@ rule is not written, and StepHook does not publish it. Each rule has a code.
 | `not_by_link`      | Every journey is switched on and offered by link.                          |
 | `no_title`         | Every journey has a `title`.                                               |
 | `no_start`         | Every journey has a `start` page without a `*`.                            |
+| `unknown_catalog`  | Every catalog an argument takes its ids from is published.                 |
 | `foreign_host`     | Every address in the text is on one of your site's own hosts.              |
 
 A brief that names a journey which was later switched off is not an error in a published site. That

@@ -12,7 +12,7 @@ export interface Mark {
 }
 
 const KEY = 'data-stephook-key';
-const VALUE = 'data-stephook-value';
+export const VALUE = 'data-stephook-value';
 
 /** Keys are lowercase letters, digits and hyphens, so they need no escaping. */
 export const withKey = (key: string) => `[${KEY}="${key}"]`;

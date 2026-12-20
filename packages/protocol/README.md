@@ -258,7 +258,11 @@ The journey here is cut short: each one is a whole journey, as above.
   same content has the same hash after it is put back.
 - **`journeys`** are the journeys the page runs. Ids are unique.
 - **`catalogs`** each name a page of the site that lists things to choose from, and the marker its
-  rows carry. Each row's public id is in `data-stephook-value`.
+  rows carry. Each row's public id is in `data-stephook-value`. A `choose` step takes its ids from
+  one with `from`: `{ "choose": "service", "from": "services", "schema": { "type": "string" } }`.
+  The argument is then an item's public id, and the option picked is the one whose
+  `data-stephook-value` is that id. What an option shows is never matched. A `from` that names no
+  catalog of the bundle is an error.
 - **`briefs`** each name the journeys a page for agents describes, in order. See [Briefs](#briefs).
 - **`settings`** change a journey without changing its steps. `tool.name` and `tool.description`
   each replace the journey's own, and `expose` replaces its list. `enabled: false` switches a
@@ -296,7 +300,7 @@ and the ids of the journeys it covers, in the order to consider them. `Brief` is
 ```
 
 `renderBrief(brief, journeys, site)` writes the text. `site` gives the `host`, and optionally
-`allowedHosts`, `links` (`fragment` or `hash-route`) and the site's `settings`. It returns
+`allowedHosts`, `links` (`fragment` or `hash-route`), and the site's `settings` and `catalogs`. It returns
 `{ ok: true, markdown }` or `{ ok: false, errors }`. The same input gives the same text, and no
 model writes any of it: the text is a fixed template, the brief's title and summary, and each
 journey's `title`, argument descriptions and schema rules.
@@ -312,11 +316,14 @@ them and presses the button on the page. Opening a link changes nothing.
 
 ## Book a new appointment
 
-| Field   | Meaning                   | Needed | Rules          |
-|---------|---------------------------|--------|----------------|
-| service | Service id from /services | yes    |                |
-| date    | Day of the appointment    | yes    | YYYY-MM-DD     |
-| time    | Preferred start time      | no     | HH:MM, 24-hour |
+The service id comes from the catalog at https://salon.example/services.
+Each item there has data-stephook-key="service-row", and its id is in data-stephook-value.
+
+| Field   | Meaning                | Needed | Rules                  |
+|---------|------------------------|--------|------------------------|
+| service | The service to book    | yes    | an id from the catalog |
+| date    | Day of the appointment | yes    | YYYY-MM-DD             |
+| time    | Preferred start time   | no     | HH:MM, 24-hour         |
 
 Link: https://salon.example/book#sh.journey=book&sh.service=<service>&sh.date=<date>
 Optional: sh.time
@@ -349,6 +356,7 @@ Passwords, card numbers and one-time codes are never part of a link.
 | `not_by_link`      | A journey is switched off, or `url` is not in its `expose`.                           |
 | `no_title`         | A journey has no `title` to head its section.                                         |
 | `no_start`         | A journey has no `start` page, or one with a `*`, so its link can't be shown.         |
+| `unknown_catalog`  | An argument takes its ids from a catalog that `site.catalogs` doesn't have.           |
 | `foreign_host`     | Text has an address on a host that isn't the site's, or `host` isn't an allowed host. |
 
 - The phrase check covers every word a person wrote that the brief shows: the title, the summary,

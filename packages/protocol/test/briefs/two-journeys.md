@@ -8,11 +8,14 @@ them and presses the button on the page. Opening a link changes nothing.
 
 ## Book a new appointment
 
-| Field   | Meaning                   | Needed | Rules          |
-|---------|---------------------------|--------|----------------|
-| service | Service id from /services | yes    |                |
-| date    | Day of the appointment    | yes    | YYYY-MM-DD     |
-| time    | Preferred start time      | no     | HH:MM, 24-hour |
+The service id comes from the catalog at https://salon.example/services.
+Each item there has data-stephook-key="service-row", and its id is in data-stephook-value.
+
+| Field   | Meaning                | Needed | Rules                  |
+|---------|------------------------|--------|------------------------|
+| service | The service to book    | yes    | an id from the catalog |
+| date    | Day of the appointment | yes    | YYYY-MM-DD             |
+| time    | Preferred start time   | no     | HH:MM, 24-hour         |
 
 Link: https://salon.example/book#sh.journey=book&sh.service=<service>&sh.date=<date>
 Optional: sh.time

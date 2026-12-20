@@ -59,6 +59,19 @@ const pages: Record<string, string> = {
   '/book': form(fields),
   '/': form(fields),
   '/other': '<h1>Other</h1>',
+  // What a row says and what its form value is are the site's own. Its public id is in the marker.
+  '/salon': form(`
+    <fieldset><legend>Service</legend>
+      <label><input type="radio" name="service" value="17" data-stephook-key="service"
+        data-stephook-value="haircut">Cut and finish</label>
+      <label><input type="radio" name="service" value="23" data-stephook-key="service"
+        data-stephook-value="colour">Haircut colour</label>
+    </fieldset>
+    <script>
+      document.addEventListener('change', ({ target }) => {
+        window.picked = target.getAttribute('data-stephook-value');
+      });
+    </script>`),
   '/secrets': form(`
     <label>Date <input data-stephook-key="date"></label>
     <label>Password <input type="password" data-stephook-key="password"></label>
@@ -476,5 +489,55 @@ describe('a link is left alone', { timeout: 30_000 }, () => {
         () => (document.querySelector('[data-stephook-key=date]') as HTMLInputElement).value,
       ),
     ).toBe('');
+  });
+});
+
+describe('a link to a journey that takes an id from a catalog', { timeout: 30_000 }, () => {
+  const salon = journey({
+    start: '/salon',
+    steps: [
+      { choose: 'service', from: 'services', schema: { type: 'string' } },
+      { click: 'review' },
+      { confirm: 'book' },
+    ],
+  });
+  const chosen = (page: Page) =>
+    page.evaluate(() => (window as unknown as { picked?: string }).picked ?? null);
+
+  it('picks the row whose data-stephook-value is the id', async () => {
+    const { page, heard } = await visit({ journey: salon });
+    await page.goto(`${ORIGIN}/salon#sh.journey=book-table&sh.service=haircut`);
+    await page.getByText('Book it').waitFor();
+    expect(await chosen(page)).toBe('haircut');
+    expect(await heard('link_performed')).toMatchObject([{ status: 'waiting_for_confirmation' }]);
+  });
+
+  it('matches neither the words a row shows nor its form value', async () => {
+    for (const id of ['Cut%20and%20finish', '17']) {
+      const { page, heard } = await visit({ journey: salon });
+      await page.goto(`${ORIGIN}/salon#sh.journey=book-table&sh.service=${id}`);
+      await heard('partial_fill');
+      await page.waitForTimeout(300);
+      expect(await chosen(page)).toBeNull();
+      await page.close();
+    }
+  });
+
+  it('leaves the choice to the user when no row has the id, then goes on', async () => {
+    const { page, events, heard } = await visit({ journey: salon });
+    await page.goto(`${ORIGIN}/salon#sh.journey=book-table&sh.service=massage`);
+    await expect
+      .poll(async () => (await heard('partial_fill')).at(-1))
+      .toMatchObject({ invalid: ['service'] });
+    await page.waitForTimeout(300);
+    expect(await chosen(page)).toBeNull();
+    expect(await page.getByText('Book it').count()).toBe(0);
+
+    await page.getByLabel('Haircut colour').check();
+    await page.getByText('Book it').waitFor();
+    expect(await chosen(page)).toBe('colour');
+    // No event says which id the link had, or which the user picked.
+    const all = JSON.stringify(await events());
+    for (const text of ['massage', 'colour', 'haircut']) expect(all).not.toContain(text);
   });
 });

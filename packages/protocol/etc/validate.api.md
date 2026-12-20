@@ -11291,6 +11291,7 @@ export const machineSchema: z.ZodObject<{
             timeout: z.ZodString;
             unexpected: z.ZodString;
         }, z.core.$strict>;
+        from: z.ZodOptional<z.ZodString>;
         kind: z.ZodLiteral<"choose">;
         marker: z.ZodString;
         optional: z.ZodOptional<z.ZodLiteral<true>>;
@@ -11466,9 +11467,9 @@ export type ValidationResult = {
 // Warnings were encountered during analysis:
 //
 // dist/validate.d.ts:475:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11391:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11398:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11409:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11392:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11399:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11410:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

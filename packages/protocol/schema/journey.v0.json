@@ -393,6 +393,12 @@
               ],
               "description": "Pick from the marked list."
             },
+            "from": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "The id of a catalog. The argument is the public id of one of its items, and the option picked is the one whose data-stephook-value is that id."
+            },
             "schema": {
               "type": "object",
               "properties": {

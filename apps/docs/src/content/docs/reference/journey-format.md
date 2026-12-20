@@ -74,14 +74,15 @@ Type into the marked field.
 
 Pick from the marked list.
 
-| Field      |          | Holds                                    | What it says                                                                                                           |
-| ---------- | -------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `choose`   | Required | A name, or An object with `key`, `value` | Pick from the marked list.                                                                                             |
-| `schema`   | Required | A JSON Schema                            |                                                                                                                        |
-| `optional` | Optional | `true` or `false`                        |                                                                                                                        |
-| `id`       | Optional | A name                                   | Names the step.                                                                                                        |
-| `timeout`  | Optional | A whole number                           |                                                                                                                        |
-| `maxGap`   | Optional | A whole number                           | Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind. |
+| Field      |          | Holds                                    | What it says                                                                                                                                   |
+| ---------- | -------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `choose`   | Required | A name, or An object with `key`, `value` | Pick from the marked list.                                                                                                                     |
+| `from`     | Optional | A name                                   | The id of a catalog. The argument is the public id of one of its items, and the option picked is the one whose data-stephook-value is that id. |
+| `schema`   | Required | A JSON Schema                            |                                                                                                                                                |
+| `optional` | Optional | `true` or `false`                        |                                                                                                                                                |
+| `id`       | Optional | A name                                   | Names the step.                                                                                                                                |
+| `timeout`  | Optional | A whole number                           |                                                                                                                                                |
+| `maxGap`   | Optional | A whole number                           | Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind.                         |
 
 ### `click`
 

@@ -38,7 +38,15 @@ const done = z.strictObject({ done: target });
 /** One strict object per step kind, so a state has exactly its kind's fields. */
 const stepStates = {
   fill: z.strictObject({ kind: z.literal('fill'), marker, value, optional, on: done, ...base }),
-  choose: z.strictObject({ kind: z.literal('choose'), marker, value, optional, on: done, ...base }),
+  choose: z.strictObject({
+    kind: z.literal('choose'),
+    marker,
+    value,
+    optional,
+    from: z.string().optional(),
+    on: done,
+    ...base,
+  }),
   click: z.strictObject({ kind: z.literal('click'), marker, value, on: done, ...base }),
   waitFor: z.strictObject({
     kind: z.literal('waitFor'),

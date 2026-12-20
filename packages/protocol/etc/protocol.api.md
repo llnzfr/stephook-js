@@ -84,11 +84,12 @@ export type BriefResult = {
 export type BriefRule = (typeof briefRules)[number];
 
 // @public (undocumented)
-export const briefRules: readonly ["command", "length", "unknown_journey", "repeated_journey", "not_by_link", "no_title", "no_start", "foreign_host"];
+export const briefRules: readonly ["command", "length", "unknown_journey", "repeated_journey", "not_by_link", "no_title", "no_start", "unknown_catalog", "foreign_host"];
 
 // @public
 export interface BriefSite {
     allowedHosts?: readonly string[];
+    catalogs?: readonly Catalog[];
     host: string;
     links?: LinkShape;
     settings?: Settings;
@@ -128,8 +129,9 @@ export interface Catalog {
 export function checkBrief(brief: Brief, journeys: readonly JourneyData[], site: BriefSite): BriefError[];
 
 // @public (undocumented)
-export type ChooseStep<S = SchemaInput> = StepBase & Only<'choose' | 'schema' | 'optional'> & {
+export type ChooseStep<S = SchemaInput> = StepBase & Only<'choose' | 'schema' | 'optional' | 'from'> & {
     choose: Locator;
+    from?: string;
     optional?: boolean;
     schema: S;
 };
@@ -984,6 +986,7 @@ export interface StepState {
         to: string;
     }[];
     errors: Record<StepErrorKind, string>;
+    from?: string;
     // (undocumented)
     kind: StepKind;
     level?: ConfirmLevel;

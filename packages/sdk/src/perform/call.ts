@@ -246,6 +246,14 @@ class Performance {
         acted.add(step);
         actedAt = moves;
         const refused = this.#act(step, value);
+        if (refused && link && state.from !== undefined && refused.status === 'rejected') {
+          // The link names an item the page doesn't list. Nothing is picked: the user chooses.
+          delete args[step];
+          acted.delete(step);
+          link.left({ missing: [], invalid: [step], sensitive: [], unknown: 0 });
+          keep();
+          continue;
+        }
         if (refused) return refused;
         if (link) keep();
         // The observer needs a moment to start a run. Without one, nothing follows this call.
@@ -325,7 +333,7 @@ class Performance {
           },
         });
       }
-      if (holds(find(mark)!, value, groupOf(state))) continue;
+      if (holds(find(mark)!, value, groupOf(state), state.from !== undefined)) continue;
       const blocked = await this.#usable(step, limits.ready);
       if (blocked) return this.#failed(blocked.kind, blocked.message, step);
       const refused = this.#act(step, value);
@@ -372,7 +380,8 @@ class Performance {
     context.act(() => {
       try {
         if (kind === 'click') click(element);
-        else if (kind === 'choose') choose(element, value, groupOf(state));
+        else if (kind === 'choose')
+          choose(element, value, groupOf(state), state.from !== undefined);
         else fill(element, value);
       } catch (error) {
         failure = error;

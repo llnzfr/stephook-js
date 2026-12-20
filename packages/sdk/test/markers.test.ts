@@ -185,6 +185,25 @@ describe('radio buttons and checkboxes that share a key', () => {
     expect(holds(group[0]!, 'full', group)).toBe(true);
     expect(holds(group[0]!, 'basic', group)).toBe(false);
   });
+
+  it('are picked from by public id only, when the step takes its ids from a catalog', () => {
+    page(`<label><input type="radio" name="s" value="17" data-stephook-key="service"
+        data-stephook-value="haircut">Cut</label>
+      <label><input type="radio" name="s" value="23" data-stephook-key="service"
+        data-stephook-value="colour">Haircut colour</label>`);
+    const group = allMarked({ marker: 'service' });
+    const checked = () => group.map((each) => (each as HTMLInputElement).checked);
+    for (const not of ['17', 'Cut', 'massage']) {
+      expect(() => choose(group[0]!, not, group, true)).toThrow(
+        `The page doesn't offer "${not}". It offers: haircut, colour.`,
+      );
+    }
+    expect(checked()).toEqual([false, false]);
+    choose(group[0]!, 'colour', group, true);
+    expect(checked()).toEqual([false, true]);
+    expect(holds(group[0]!, 'colour', group, true)).toBe(true);
+    expect(holds(group[0]!, '23', group, true)).toBe(false);
+  });
 });
 
 describe('an editable element', () => {
