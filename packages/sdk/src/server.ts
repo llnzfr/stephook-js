@@ -1,10 +1,9 @@
 /**
- * Server helpers: `@stephook/sdk/server`. Server routes only. The first helper, `brief()`, comes in
- * its own change; until then this entry holds only its guard.
+ * Server helpers: `@stephook/sdk/server`. Server routes only. They use nothing but `fetch`,
+ * `Request`, `Response` and `Headers`, so they run wherever those do.
  */
 import { assertNotInPage } from './server/guard';
 
 assertNotInPage();
 
-/** The name of this entry point. A placeholder until the first helper lands. */
-export const entry = 'server';
+export { brief, clearBriefs, type BriefOptions } from './server/brief';
