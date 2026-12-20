@@ -3,6 +3,6 @@ import { Hono } from 'hono';
 
 const app = new Hono();
 
-app.get('/steps/:slug', (c) => brief(c.req.raw, { siteKey: 'sk_live_abc123', prefix: '/steps' }));
+app.get('/steps/:slug', (c) => brief(c.req.raw, { siteKey: 'us1_abc123', prefix: '/steps' }));
 
 export default app;

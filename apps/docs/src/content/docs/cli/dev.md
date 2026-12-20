@@ -9,7 +9,7 @@ sidebar:
 npx stephook dev
 ```
 
-Serves the file that `stephook pull` wrote to pages on your own machine, at
+Serves the file that `stephook pull` wrote, `.stephook/bundle.json`, to pages on your own machine, at
 `http://localhost:4319/bundle.json`. Pull with `--drafts` first to try the draft your product team is
 working on before it is published. To serve another file, pass `--file`; to use another port, pass
 `--port`.
@@ -34,6 +34,10 @@ on: `http://localhost:4319/steps/<slug>`. Paste that address into an agent on yo
 request, to see the link it writes. The brief is written again for each request, as StepHook writes
 it when it publishes: journeys that are stopped or switched off are left out, and a brief with none
 left answers 404.
+
+Each brief is also served at `http://localhost:4319/<site key>/briefs/<slug>`, where `brief()` from
+`@stephook/sdk/server` fetches it. Pass `http://localhost:4319` as its `endpoint` to try your own
+brief route against the pulled file.
 
 A brief's links go to your site's first allowed host. To try them against your development server,
 pass its host: `npx stephook dev --host localhost:5173`. Links to a host on your machine use `http`.

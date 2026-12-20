@@ -36,6 +36,9 @@ Put the route where your briefs should be. With the folder names below, they are
 
 <Code code={remix} lang="ts" title="Remix or React Router: app/routes/steps.$slug.ts" />
 
+The route fetches your published briefs from StepHook. To use it while you develop, before anything
+is published, see [try it before you publish](#try-it-before-you-publish).
+
 In Hono, a worker, or anywhere your own code picks the route, pass the prefix:
 
 <Code code={hono} lang="ts" title="Hono: src/index.ts" />
@@ -63,7 +66,7 @@ another domain, so don't use one.
 On Netlify, in `_redirects`, with `200` to make it a rewrite:
 
 ```text title="_redirects"
-/steps/*  https://cdn.stephook.com/v1/sk_live_abc123/briefs/:splat  200
+/steps/*  https://cdn.stephook.com/v1/us1_abc123/briefs/:splat  200
 ```
 
 On Vercel, in `vercel.json`:
@@ -73,7 +76,7 @@ On Vercel, in `vercel.json`:
   "rewrites": [
     {
       "source": "/steps/:slug",
-      "destination": "https://cdn.stephook.com/v1/sk_live_abc123/briefs/:slug"
+      "destination": "https://cdn.stephook.com/v1/us1_abc123/briefs/:slug"
     }
   ]
 }
@@ -89,12 +92,12 @@ reached, the brief can't be read.
 
 ## Options
 
-| Option       | What it does                                                                                                         |
-| ------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `siteKey`    | Your site's key. Needed.                                                                                             |
-| `prefix`     | The path your briefs are under, such as `/steps`. Without it, a brief is any path of two parts, the second its slug. |
-| `ttlSeconds` | How long a brief is served before StepHook is asked again. Defaults to 60.                                           |
-| `endpoint`   | Where briefs are fetched from. For tests and local development.                                                      |
+| Option       | What it does                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `siteKey`    | Your site's key, such as `us1_abc123`: the one `link` wrote into `stephook.config.ts`. Needed.                |
+| `prefix`     | The path your briefs are under, such as `/steps`. Without it, the last part of any two-part path is the slug. |
+| `ttlSeconds` | How long a brief is served before StepHook is asked again. Defaults to 60.                                    |
+| `endpoint`   | Where briefs are fetched from. For tests, and for [trying briefs locally](#try-it-before-you-publish).        |
 
 ## What it answers
 
@@ -138,13 +141,14 @@ Your briefs can be tried on your own machine before anyone publishes them. Run t
 working on. Then run its [`dev`](/cli/dev/#briefs) command with `--host localhost:3000`, your
 development server's host.
 
-It serves each brief at `http://localhost:4319/steps/<slug>`, with its links pointing at your
-development server on port 3000. Give that address to an agent on your machine, with a request, and
+The CLI then serves each brief at its own address, such as `http://localhost:4319/steps/book`. The
+links in the brief point at your app, on port 3000. Give that address to an agent on your machine, with a request, and
 open the link it writes. The CLI's [`brief`](/cli/dev/#print-a-brief) command prints the same
 text.
 
-To try your own route as well, point it at the CLI while you develop. The function then fetches
-briefs from your pulled file instead of from StepHook:
+To try your own route as well, point it at the CLI while you develop, with the `endpoint` option.
+The function then fetches briefs from your pulled file instead of from StepHook. If you give the
+CLI another port with `--port`, use it in the endpoint too.
 
 <Code code={local} lang="ts" title="Next.js: app/steps/[slug]/route.ts" />
 

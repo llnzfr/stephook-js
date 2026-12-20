@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isBriefPrefix } from './briefs';
@@ -39,15 +40,42 @@ export function findConfig(cwd: string): string | undefined {
   }
 }
 
+/** The errors Node gives when it reads an ES module as CommonJS. */
+const READ_AS_COMMONJS = /Unexpected token 'export'|Cannot use import statement outside a module/;
+
+/**
+ * Imports the config. Node runs a TypeScript config by stripping its types, as it does any `.ts`
+ * file. In a package whose `package.json` says `"type": "commonjs"`, Node reads a `.ts` or `.js`
+ * file as CommonJS, so the config's `export default` fails. The config is always an ES module,
+ * so it is then read again from a copy named `.mts`, in a folder of its own that is removed after.
+ */
+async function importConfig(configPath: string): Promise<{ default?: unknown }> {
+  try {
+    return (await import(`${pathToFileURL(configPath).href}?t=${Date.now()}`)) as {
+      default?: unknown;
+    };
+  } catch (error) {
+    if (configPath.endsWith('.mjs') || !READ_AS_COMMONJS.test(String(error))) throw error;
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'stephook-config-'));
+  const copy = join(
+    dir,
+    configPath.endsWith('.ts') ? 'stephook.config.mts' : 'stephook.config.mjs',
+  );
+  try {
+    await copyFile(configPath, copy);
+    return (await import(pathToFileURL(copy).href)) as { default?: unknown };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 export async function loadProject(cwd: string): Promise<Project> {
   const configPath = findConfig(cwd);
   if (!configPath) return { root: cwd, config: {} };
   let module: { default?: unknown };
   try {
-    // Node runs a TypeScript config by stripping its types, as it does any `.ts` file.
-    module = (await import(`${pathToFileURL(configPath).href}?t=${Date.now()}`)) as {
-      default?: unknown;
-    };
+    module = await importConfig(configPath);
   } catch (error) {
     throw new CliError(`Could not load ${basename(configPath)}: ${(error as Error).message}`);
   }

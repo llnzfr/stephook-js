@@ -4,4 +4,4 @@ import { brief } from '@stephook/sdk/server';
 const endpoint = process.env.NODE_ENV === 'development' ? 'http://localhost:4319' : undefined;
 
 export const GET = (request: Request) =>
-  brief(request, { siteKey: 'sk_live_abc123', ...(endpoint && { endpoint }) });
+  brief(request, { siteKey: 'us1_abc123', ...(endpoint && { endpoint }) });

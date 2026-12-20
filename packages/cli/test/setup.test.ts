@@ -1,5 +1,9 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'tsdown';
 import { describe, expect, it } from 'vitest';
 import { FakeStepHook, harness, ORIGIN } from './fake';
 
@@ -51,6 +55,31 @@ describe('stephook init', () => {
     const result = await h.run('init');
     expect(h.executed).toEqual([]);
     expect(result.out).toContain('dist/browser.global.js');
+  });
+});
+
+describe('stephook.config.ts', () => {
+  // Vitest imports the config through its own loader, so this runs the built CLI under plain Node.
+  it('loads in a package that says it is CommonJS', { timeout: 60_000 }, async () => {
+    const out = await mkdtemp(join(tmpdir(), 'stephook-build-'));
+    await build({
+      config: fileURLToPath(new URL('../tsdown.config.ts', import.meta.url)),
+      entry: { cli: fileURLToPath(new URL('../src/cli.ts', import.meta.url)) },
+      outDir: out,
+      logLevel: 'silent',
+    });
+    const project = await mkdtemp(join(tmpdir(), 'stephook-cjs-'));
+    await writeFile(join(project, 'package.json'), JSON.stringify({ type: 'commonjs' }));
+    await writeFile(
+      join(project, 'stephook.config.ts'),
+      "const siteKey: string = 'us1_abc';\nexport default { siteKey };\n",
+    );
+    const result = spawnSync(process.execPath, [join(out, 'cli.js'), 'doctor'], {
+      cwd: project,
+      encoding: 'utf8',
+      env: { ...process.env, XDG_CONFIG_HOME: project, STEPHOOK_TOKEN: '' },
+    });
+    expect(result.stdout).toContain('stephook.config.ts links site key us1_abc');
   });
 });
 
