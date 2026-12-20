@@ -1,0 +1,3 @@
+<%= form_with model: @booking, data: { stephook_key: "ignored-helper" } do |f| %>
+  <%= f.submit "Book", "data-stephook-key": "submit-booking" %>
+<% end %>

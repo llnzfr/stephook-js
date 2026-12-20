@@ -1,6 +1,6 @@
 # stephook
 
-The StepHook command line. Sign in, link your site and pull its published journeys for local work
+The StepHook command line. Sign in, link your site, register your markers and pull its published journeys for local work
 and CI.
 
 Pre-release: commands and files may change before 1.0.
@@ -8,6 +8,7 @@ Pre-release: commands and files may change before 1.0.
 ```sh
 npx stephook login    # sign in or sign up in your browser; adds your first site
 npx stephook link     # writes the site key into stephook.config.ts
+npx stephook register # reports the data-stephook-key markers in your code
 npx stephook pull     # writes the published journeys to .stephook/bundle.json
 npx stephook whoami
 npx stephook logout
