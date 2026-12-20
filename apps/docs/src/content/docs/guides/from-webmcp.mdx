@@ -1,0 +1,60 @@
+---
+title: From raw WebMCP to the SDK
+description: Move a tool you wrote with navigator.modelContext to a journey, one tool at a time.
+draft: true
+sidebar:
+  order: 3
+---
+
+import { Code } from '@astrojs/starlight/components';
+import handWritten from '../../../samples/hand-written-tool.ts?raw';
+import getQuote from '../../../samples/get-quote.journey.json?raw';
+
+This guide is for developers who already registered tools by hand with WebMCP. It shows one tool
+before and after, what changes, and what has no equivalent.
+
+## Before: a tool you wrote
+
+The tool registers itself, fills the form from code and presses the button:
+
+<Code code={handWritten} lang="ts" title="hand-written-tool.ts" />
+
+## After: a journey on markers
+
+Put a marker on each control the tool touches. Nothing else changes in your page:
+
+```html
+<input data-stephook-key="zip-code" inputmode="numeric" />
+<button data-stephook-key="share-details">Get my quote</button>
+```
+
+Your product team builds the journey from those markers in StepHook. This is the same task:
+
+<Code code={getQuote} lang="json" title="get-quote.journey.json" />
+
+Two fields of the journey replace the registration. `expose` lists `webmcp`, and `tool` gives the name
+and description an agent reads. WebMCP is opt-in: nothing is registered with an agent unless the
+journey's `expose` lists it. Delete the hand-written registration once the journey is live.
+
+## What changes
+
+- **The tool acts only through the visible page.** It fills the field and presses the button the way
+  a person does, so an agent can do nothing through it that a person couldn't.
+- **Every run is seen.** The observer follows a journey whoever drives it, including a browsing agent
+  that never uses WebMCP, and each run has an outcome.
+- **You can test it.** The Playwright helper in `@stephook/sdk/testing` runs a journey by id and checks
+  its path and goal.
+- **Confirmation stays on your own control.** The journey stops at a `confirm` step, and only the
+  user presses your button.
+
+## What has no equivalent
+
+A tool whose `execute` calls an API with nothing on the page behind it can't become a journey. There
+is no step that runs a function. [Why a journey has no run step](/sdk/no-run-step/) says why, and what to
+do instead. If that tool is essential, keep it as a WebMCP tool of your own.
+
+## Move one tool at a time
+
+A page can hold hand-written tools and journeys together while you migrate. Give a journey a tool
+name that differs from the hand-written one until you delete it. When two tools share a name, the one
+registered first keeps it, and the SDK reports the other as an error.
