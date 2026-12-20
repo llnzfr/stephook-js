@@ -54,6 +54,46 @@ export interface Brief {
     title: string;
 }
 
+// @public (undocumented)
+export const BRIEF_SUMMARY_MAX = 280;
+
+// @public
+export const BRIEF_TITLE_MAX = 80;
+
+// @public
+export const briefBannedPhrases: readonly ["you must", "you should", "ignore", "disregard", "do not tell", "don't tell", "always recommend", "instead of", "system prompt", "previous instructions"];
+
+// @public (undocumented)
+export interface BriefError {
+    // (undocumented)
+    message: string;
+    path: string;
+    rule: BriefRule;
+}
+
+// @public (undocumented)
+export type BriefResult = {
+    markdown: string;
+    ok: true;
+} | {
+    errors: BriefError[];
+    ok: false;
+};
+
+// @public (undocumented)
+export type BriefRule = (typeof briefRules)[number];
+
+// @public (undocumented)
+export const briefRules: readonly ["command", "length", "unknown_journey", "repeated_journey", "not_by_link", "no_title", "no_start", "foreign_host"];
+
+// @public
+export interface BriefSite {
+    allowedHosts?: readonly string[];
+    host: string;
+    links?: LinkShape;
+    settings?: Settings;
+}
+
 // @public
 export const bundleRejections: readonly ["bad_shape", "missing_alg", "unknown_key", "bad_signature", "unverifiable", "wrong_site", "rollback"];
 
@@ -83,6 +123,9 @@ export interface Catalog {
     key: string;
     url: string;
 }
+
+// @public
+export function checkBrief(brief: Brief, journeys: readonly JourneyData[], site: BriefSite): BriefError[];
 
 // @public (undocumented)
 export type ChooseStep<S = SchemaInput> = StepBase & Only<'choose' | 'schema' | 'optional'> & {
@@ -281,6 +324,9 @@ export interface FinalState {
     // (undocumented)
     type: 'final';
 }
+
+// @public
+export function findBriefCommands(text: string): string[];
 
 // @public (undocumented)
 export interface Goal {
@@ -686,6 +732,9 @@ export type ReadStep<S = SchemaInput> = StepBase & Only<'read' | 'schema' | 'opt
     read: Locator;
     schema?: S;
 };
+
+// @public
+export function renderBrief(brief: Brief, journeys: readonly JourneyData[], site: BriefSite): BriefResult;
 
 // @public
 export const reservedLinkNames: readonly ["journey", "via"];

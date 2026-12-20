@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BRIEF_SUMMARY_MAX, BRIEF_TITLE_MAX, checkBrief } from '../brief';
 import type { SiteBundle } from '../bundle';
 import type { JourneyData } from '../journey';
 import { linkShapes, type Settings } from '../settings';
@@ -61,12 +62,32 @@ const catalogSchema = z.strictObject({
   key: described(z.string().regex(KEY), 'The data-stephook-key of each row.'),
 });
 
-const briefSchema = z.strictObject({
-  slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
-  title: z.string().min(1).max(80),
-  summary: z.string().min(1).max(280),
-  journeys: described(z.array(journeyId).min(1), 'Journey ids, in the order to consider them.'),
+export const BRIEF_SCHEMA_ID = 'https://stephook.com/schemas/brief/v0.json';
+
+/** The schema of a brief. `brief.v0.json` is generated from it. */
+export const briefSchema = z.strictObject({
+  slug: described(
+    z.string().regex(/^[a-z0-9-]{1,64}$/),
+    "The last part of the brief's address, after the prefix the site chose.",
+  ),
+  title: described(z.string().min(1).max(BRIEF_TITLE_MAX), 'The heading of the brief.'),
+  summary: described(
+    z.string().min(1).max(BRIEF_SUMMARY_MAX),
+    'What the tasks are, in a sentence or two. It describes; it gives the reader no commands.',
+  ),
+  journeys: described(
+    z.array(journeyId).min(1),
+    'Journey ids, in the order to consider them. Each is offered by link.',
+  ),
 });
+
+export function buildBriefJsonSchema(): Record<string, unknown> {
+  return toPublished(
+    briefSchema.extend({ $schema: z.string().optional() }),
+    BRIEF_SCHEMA_ID,
+    'StepHook brief',
+  );
+}
 
 /** The schema of a site bundle. `bundle.v0.json` is generated from it. */
 export const bundleSchema = z.strictObject({
@@ -244,14 +265,23 @@ export function validateBundle(
   for (const { index, id } of repeats(bundle.briefs, ({ slug }) => slug)) {
     errors.push({ path: `$.briefs[${index}].slug`, message: `Two briefs have the slug "${id}".` });
   }
+  // A brief is checked as it will be written, with the site's settings and hosts.
+  const [host] = bundle.allowedHosts ?? [];
   bundle.briefs.forEach((brief, index) => {
-    brief.journeys.forEach((id, each) => {
-      if (byId.has(id)) return;
-      errors.push({
-        path: `$.briefs[${index}].journeys[${each}]`,
-        message: `No journey has the id "${id}".`,
+    const site = {
+      host: host ?? 'site.invalid',
+      ...(host !== undefined && { allowedHosts: bundle.allowedHosts! }),
+      settings: bundle.settings,
+    };
+    for (const { path, message, rule } of checkBrief(brief, bundle.journeys, site)) {
+      // Without the site's hosts there is nothing to hold an address against.
+      if (host === undefined && rule === 'foreign_host') continue;
+      // A journey can be switched off after its brief was written. The brief is then not served.
+      (rule === 'not_by_link' ? warnings : errors).push({
+        path: `$.briefs[${index}]${path.slice(1)}`,
+        message,
       });
-    });
+    }
   });
   bundle.killed.journeys.forEach((id, index) => {
     if (byId.has(id)) return;

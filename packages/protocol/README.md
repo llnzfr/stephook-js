@@ -240,7 +240,7 @@ by its site key. `SiteBundle` is its type and `bundle.v0.json` its JSON Schema.
     "journeys": {
       "get-quote": {
         "enabled": true,
-        "expose": ["webmcp"],
+        "expose": ["webmcp", "url"],
         "tool": { "description": "Get a car insurance quote in about two minutes" },
         "confirm": { "share-details": { "required": true } }
       }
@@ -259,8 +259,7 @@ The journey here is cut short: each one is a whole journey, as above.
 - **`journeys`** are the journeys the page runs. Ids are unique.
 - **`catalogs`** each name a page of the site that lists things to choose from, and the marker its
   rows carry. Each row's public id is in `data-stephook-value`.
-- **`briefs`** each name the journeys a page for agents describes, in order. A brief can only name
-  a journey the bundle has.
+- **`briefs`** each name the journeys a page for agents describes, in order. See [Briefs](#briefs).
 - **`settings`** change a journey without changing its steps. `tool.name` and `tool.description`
   each replace the journey's own, and `expose` replaces its list. `enabled: false` switches a
   journey off. If neither the journey nor settings give an exposed journey a tool name and
@@ -273,10 +272,92 @@ The journey here is cut short: each one is a whole journey, as above.
 `validateBundle(value)` returns `{ ok: true, bundle, warnings }` or `{ ok: false, errors }`. It
 checks the shape, each journey as `validateJourney` does, and that ids are unique. Settings or a
 kill for a journey the bundle doesn't have, a setting for a confirm step a journey doesn't have,
-and an exposed journey with no tool name or description are warnings.
+and an exposed journey with no tool name or description are warnings. Each brief is checked with
+`checkBrief`. A brief that names a journey which is switched off or not offered by link is a
+warning, since that can change after the brief was written. Any other broken rule is an error.
 
 A bundle is served as `SignedBundle`: its exact bytes in base64url, and their signatures. Each
 names its algorithm in `alg`: ES256 and ML-DSA-65 today.
+
+## Briefs
+
+A brief is a page of plain Markdown, on the site's own domain, that describes tasks a visitor's
+agent can prepare by link. A product team writes it on purpose: a `slug`, a `title`, a `summary`,
+and the ids of the journeys it covers, in the order to consider them. `Brief` is its type and
+`brief.v0.json` its JSON Schema.
+
+```json
+{
+  "slug": "appointments",
+  "title": "Book or change an appointment at the salon",
+  "summary": "Book a new appointment, or move one you already have.",
+  "journeys": ["book", "reschedule"]
+}
+```
+
+`renderBrief(brief, journeys, site)` writes the text. `site` gives the `host`, and optionally
+`allowedHosts`, `links` (`fragment` or `hash-route`) and the site's `settings`. It returns
+`{ ok: true, markdown }` or `{ ok: false, errors }`. The same input gives the same text, and no
+model writes any of it: the text is a fixed template, the brief's title and summary, and each
+journey's `title`, argument descriptions and schema rules.
+
+```text
+# Book or change an appointment at the salon
+
+Book a new appointment, or move one you already have.
+
+This page describes tasks on salon.example. Each one is a prefilled link
+that opens the right page with the details filled in. The person reviews
+them and presses the button on the page. Opening a link changes nothing.
+
+## Book a new appointment
+
+| Field   | Meaning                   | Needed | Rules          |
+|---------|---------------------------|--------|----------------|
+| service | Service id from /services | yes    |                |
+| date    | Day of the appointment    | yes    | YYYY-MM-DD     |
+| time    | Preferred start time      | no     | HH:MM, 24-hour |
+
+Link: https://salon.example/book#sh.journey=book&sh.service=<service>&sh.date=<date>
+Optional: sh.time
+
+## Change an existing appointment
+
+| Field | Meaning                         | Needed | Rules        |
+|-------|---------------------------------|--------|--------------|
+| ref   | Booking reference \| from email | yes    | 6 characters |
+| date  | New day                         | yes    | YYYY-MM-DD   |
+
+Link: https://salon.example/manage#sh.journey=reschedule&sh.ref=<ref>&sh.date=<date>
+
+## Links in general
+
+Values use standard URL encoding; ( ) and ' are encoded as %28 %29 %27.
+Add sh.via=<agent name> to say which assistant made the link.
+Passwords, card numbers and one-time codes are never part of a link.
+```
+
+`checkBrief(brief, journeys, site)` returns what keeps a brief from being written. Each error has a
+`rule`, a `path` and a `message`.
+
+| `rule`             | What is wrong                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `command`          | Text has a phrase of `briefBannedPhrases`, such as "you must" or "ignore".            |
+| `length`           | The title is empty or over 80 characters, or the summary is empty or over 280.        |
+| `unknown_journey`  | The brief names a journey that isn't there.                                           |
+| `repeated_journey` | The brief names a journey twice.                                                      |
+| `not_by_link`      | A journey is switched off, or `url` is not in its `expose`.                           |
+| `no_title`         | A journey has no `title` to head its section.                                         |
+| `no_start`         | A journey has no `start` page, or one with a `*`, so its link can't be shown.         |
+| `foreign_host`     | Text has an address on a host that isn't the site's, or `host` isn't an allowed host. |
+
+- The phrase check covers every word a person wrote that the brief shows: the title, the summary,
+  each journey's title, and each argument's description and schema rules. It matches whole words,
+  whatever the case.
+- An argument whose schema has `format: "password"` or `writeOnly: true` is never listed and never
+  part of the link. The SDK also leaves any password, payment or one-time-code field alone when a
+  link is opened, whatever the schema says.
+- Only the journeys the brief names are shown, and only arguments that are needed are in the link.
 
 ## Events
 
