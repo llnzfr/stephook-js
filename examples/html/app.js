@@ -1,9 +1,9 @@
 // The page's own code. It knows nothing about StepHook: the markers in index.html are all it needs.
 const form = document.querySelector('[data-stephook-key="visit-form"]');
 
-const button = (key, label) => {
+// Each key is written out where its button is made, so `stephook register` and `check` find it.
+const button = (label) => {
   const element = document.createElement('button');
-  element.dataset.stephookKey = key;
   element.textContent = label;
   return element;
 };
@@ -18,8 +18,10 @@ document.querySelector('[data-stephook-key="review"]').addEventListener('click',
   dialog.dataset.stephookKey = 'visit-confirm';
   const question = document.createElement('p');
   question.textContent = `Book ${service} for ${day}?`;
-  const approve = button('visit-confirm-approve', 'Yes, book it');
-  const decline = button('visit-confirm-decline', 'No');
+  const approve = button('Yes, book it');
+  approve.dataset.stephookKey = 'visit-confirm-approve';
+  const decline = button('No');
+  decline.dataset.stephookKey = 'visit-confirm-decline';
   dialog.append(question, approve, decline);
   form.after(dialog);
 

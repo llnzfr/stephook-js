@@ -19,6 +19,8 @@ export interface Context {
   sleep(ms: number): Promise<void>;
   credentials: CredentialStore;
   hostname: string;
+  /** Runs a program in `cwd` with the terminal's input and output, and returns its exit code. */
+  exec(command: string, args: string[], cwd: string): Promise<number>;
 }
 
 /** A failure the person can act on. The message is printed as it is, with no stack. */

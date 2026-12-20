@@ -1,0 +1,86 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { FakeStepHook, harness, ORIGIN } from './fake';
+
+describe('stephook init', () => {
+  it('installs the SDK with the project’s package manager and writes the config', async () => {
+    const h = await harness(new FakeStepHook());
+    await writeFile(
+      join(h.cwd, 'package.json'),
+      JSON.stringify({ devDependencies: { vite: '7' } }),
+    );
+    await writeFile(join(h.cwd, 'pnpm-lock.yaml'), '');
+    const result = await h.run('init');
+    expect(result.code).toBe(0);
+    expect(h.executed).toEqual([{ command: 'pnpm', args: ['add', '@stephook/sdk'], cwd: h.cwd }]);
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain(
+      'export default {};',
+    );
+    expect(result.out).toContain('Start the SDK in your entry file, such as src/main.ts (Vite)');
+    expect(result.out).toContain("import { stephook } from '@stephook/sdk/browser';");
+  });
+
+  it('keeps an existing config and an installed SDK', async () => {
+    const h = await harness(new FakeStepHook());
+    await writeFile(
+      join(h.cwd, 'package.json'),
+      JSON.stringify({ dependencies: { '@stephook/sdk': '0.1.0' } }),
+    );
+    await writeFile(join(h.cwd, 'stephook.config.ts'), "export default { siteKey: 'us1_abc' };\n");
+    const result = await h.run('init');
+    expect(h.executed).toEqual([]);
+    expect(result.out).toContain('Kept stephook.config.ts.');
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain('us1_abc');
+  });
+
+  it('prints the script tag where there is no package.json', async () => {
+    const h = await harness(new FakeStepHook());
+    const result = await h.run('init');
+    expect(h.executed).toEqual([]);
+    expect(result.out).toContain('dist/browser.global.js');
+  });
+});
+
+describe('stephook doctor', () => {
+  it('says what is missing without failing', async () => {
+    const h = await harness(new FakeStepHook());
+    const result = await h.run('doctor');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('! No stephook.config.ts');
+    expect(result.out).toContain('! Not signed in');
+    expect(result.out).toContain('! No .stephook/bundle.json');
+  });
+
+  it('reports a linked, signed-in project with a pulled file, and fails on a broken file', async () => {
+    const h = await harness(new FakeStepHook());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    await writeFile(join(h.cwd, 'stephook.config.ts'), "export default { siteKey: 'us1_abc' };\n");
+    await mkdir(join(h.cwd, '.stephook'));
+    const file = join(h.cwd, '.stephook/bundle.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        site: 'us1_abc',
+        environment: 'production',
+        version: 0,
+        configHash: 'h',
+        draft: true,
+        killed: { site: false, journeys: [] },
+        journeys: [],
+        catalogs: [],
+        briefs: [],
+        settings: { journeys: {} },
+      }),
+    );
+    const ok = await h.run('doctor');
+    expect(ok.out).toContain('✓ stephook.config.ts links site key us1_abc');
+    expect(ok.out).toContain('✓ Signed in with `stephook login`');
+    expect(ok.out).toContain('✓ .stephook/bundle.json holds the draft, 0 journeys');
+    expect(ok.out).not.toContain('shu_user');
+    await writeFile(file, '{');
+    const broken = await h.run('doctor');
+    expect(broken.code).toBe(1);
+    expect(broken.out).toContain('✗ .stephook/bundle.json is not JSON');
+  });
+});

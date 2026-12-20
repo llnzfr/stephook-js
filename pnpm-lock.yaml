@@ -357,6 +357,9 @@ importers:
 
   packages/cli:
     devDependencies:
+      '@stephook/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       '@types/node':
         specifier: ^26.0.0
         version: 26.6.12

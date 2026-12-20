@@ -189,6 +189,7 @@ export async function harness(api: FakeStepHook, options: { interactive?: boolea
   const env: Record<string, string | undefined> = {};
   const answers: string[] = [];
   const opened: string[] = [];
+  const executed: { command: string; args: string[]; cwd: string }[] = [];
   let out = '';
   let err = '';
   const ctx: Context = {
@@ -209,6 +210,10 @@ export async function harness(api: FakeStepHook, options: { interactive?: boolea
     sleep: async () => {},
     credentials,
     hostname: 'test-host',
+    exec: async (command, args, cwd) => {
+      executed.push({ command, args, cwd });
+      return 0;
+    },
   };
   const run = async (...argv: string[]): Promise<Run> => {
     out = '';
@@ -216,7 +221,7 @@ export async function harness(api: FakeStepHook, options: { interactive?: boolea
     const code = await main(ctx, argv, '0.0.0-test');
     return { code, out, err };
   };
-  return { ctx, cwd, env, credentials, answers, opened, run };
+  return { ctx, cwd, env, credentials, answers, opened, executed, run };
 }
 
 export const ORIGIN = 'https://app.stephook.com';

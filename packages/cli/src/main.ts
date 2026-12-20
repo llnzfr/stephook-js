@@ -1,6 +1,10 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { describe } from './api';
 import { logout, whoami } from './commands/account';
+import { check } from './commands/check';
+import { dev } from './commands/dev';
+import { doctor } from './commands/doctor';
+import { init } from './commands/init';
 import { link } from './commands/link';
 import { login } from './commands/login';
 import { pull } from './commands/pull';
@@ -12,11 +16,21 @@ interface Command {
   usage: string;
   options?: ParseArgsConfig['options'];
   positionals?: number;
-  run(ctx: Context, values: Record<string, unknown>, positionals: string[]): Promise<void>;
+  run(
+    ctx: Context,
+    values: Record<string, unknown>,
+    positionals: string[],
+    version: string,
+  ): Promise<void | number>;
 }
 
 /** Every command, in the order `stephook --help` lists them. */
 export const COMMANDS: Record<string, Command> = {
+  init: {
+    summary: 'Install the SDK and write stephook.config.ts',
+    usage: 'stephook init',
+    run: (ctx) => init(ctx),
+  },
   login: {
     summary: 'Sign in or sign up in your browser, and add your first site',
     usage: 'stephook login',
@@ -40,6 +54,32 @@ export const COMMANDS: Record<string, Command> = {
     usage: 'stephook register [--dry-run]',
     options: { 'dry-run': { type: 'boolean' } },
     run: (ctx, values) => register(ctx, { dryRun: values['dry-run'] as boolean | undefined }),
+  },
+  check: {
+    summary: 'Check the pulled journeys against the markers in your code',
+    usage: 'stephook check [--file <path>] [--format text|json|sarif|prompt]',
+    options: { file: { type: 'string' }, format: { type: 'string' } },
+    run: (ctx, values, _positionals, version) =>
+      check(ctx, {
+        file: values.file as string | undefined,
+        format: values.format as string | undefined,
+        version,
+      }),
+  },
+  dev: {
+    summary: 'Serve the pulled journeys to pages on this machine',
+    usage: 'stephook dev [--file <path>] [--port <number>]',
+    options: { file: { type: 'string' }, port: { type: 'string' } },
+    run: (ctx, values) =>
+      dev(ctx, {
+        file: values.file as string | undefined,
+        port: values.port as string | undefined,
+      }),
+  },
+  doctor: {
+    summary: 'Show what is set up, for you or an issue report',
+    usage: 'stephook doctor',
+    run: (ctx, _values, _positionals, version) => doctor(ctx, version),
   },
   whoami: {
     summary: 'Show who the CLI acts as',
@@ -105,8 +145,7 @@ export async function main(ctx: Context, argv: string[], version: string): Promi
     return 2;
   }
   try {
-    await command.run(ctx, parsed.values, parsed.positionals);
-    return 0;
+    return (await command.run(ctx, parsed.values, parsed.positionals, version)) ?? 0;
   } catch (error) {
     if (error instanceof CliError) {
       ctx.err(describe(error));

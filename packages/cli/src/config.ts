@@ -10,6 +10,8 @@ export const CONFIG_FILES = ['stephook.config.ts', 'stephook.config.mjs', 'steph
 export interface Config {
   /** The site key of the environment this repository's pages use. Public. */
   siteKey?: string;
+  /** How serious each of `stephook check`'s checks is, by its id: `off`, `warn` or `error`. */
+  checks?: Record<string, 'off' | 'warn' | 'error'>;
 }
 
 export interface Project {
@@ -53,6 +55,20 @@ export async function loadProject(cwd: string): Promise<Project> {
   const config = (value ?? {}) as Record<string, unknown>;
   if (config.siteKey !== undefined && typeof config.siteKey !== 'string') {
     throw new CliError(`siteKey in ${basename(configPath)} must be a string.`);
+  }
+  if (config.checks !== undefined) {
+    const checks = config.checks;
+    const valid =
+      typeof checks === 'object' &&
+      checks !== null &&
+      Object.values(checks).every(
+        (level) => level === 'off' || level === 'warn' || level === 'error',
+      );
+    if (!valid) {
+      throw new CliError(
+        `checks in ${basename(configPath)} must map check ids to 'off', 'warn' or 'error'.`,
+      );
+    }
   }
   return { root: dirname(configPath), configPath, config: config as Config };
 }

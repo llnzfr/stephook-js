@@ -44,6 +44,17 @@ const ctx: Context = {
   sleep: (ms) => sleep(ms),
   credentials: await defaultStore(process.env),
   hostname: hostname(),
+  exec: (command, args, cwd) =>
+    new Promise((resolve) => {
+      // On Windows, package managers are .cmd scripts, which only a shell can start.
+      const child = spawn(command, args, {
+        cwd,
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+      });
+      child.on('error', () => resolve(127));
+      child.on('close', (code) => resolve(code ?? 1));
+    }),
 };
 
 process.exitCode = await main(ctx, process.argv.slice(2), packageJson.version);

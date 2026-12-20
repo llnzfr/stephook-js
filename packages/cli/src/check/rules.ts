@@ -1,0 +1,295 @@
+import {
+  stepId,
+  walkSteps,
+  type JourneyData,
+  type SiteBundle,
+  type StepData,
+} from '@stephook/protocol';
+import { validateBundle } from '@stephook/protocol/validate';
+import type { Place, ScanResult } from '../markers/scan';
+
+export type Level = 'off' | 'warn' | 'error';
+
+/** Every check, its id, and how serious it is unless the config says otherwise. */
+export const CHECKS = {
+  'bundle-invalid': {
+    level: 'error',
+    summary: 'A journey, catalog, brief or setting in the file is not valid.',
+  },
+  'bundle-advice': { level: 'warn', summary: 'Something in the file is valid but worth fixing.' },
+  'marker-missing': {
+    level: 'error',
+    summary: 'A live journey or catalog uses a data-stephook-key that is not in the source.',
+  },
+  'draft-marker-missing': {
+    level: 'warn',
+    summary: 'A draft or switched-off journey uses a data-stephook-key that is not in the source.',
+  },
+  'marker-unused': {
+    level: 'warn',
+    summary: 'A data-stephook-key in the source that no journey or catalog uses.',
+  },
+  'value-on-field': {
+    level: 'warn',
+    summary: 'data-stephook-value on a form field, where the value is what the user types.',
+  },
+  'value-personal': {
+    level: 'warn',
+    summary: 'A data-stephook-value that looks like an email address or a long number.',
+  },
+  'link-secret-field': {
+    level: 'error',
+    summary: 'A journey offered by link takes a password, payment detail or one-time code.',
+  },
+  'link-click-before-confirm': {
+    level: 'warn',
+    summary: 'A journey offered by link clicks something before its first confirm.',
+  },
+  'link-hash-routing': {
+    level: 'warn',
+    summary: 'The site routes with #, but settings say links are written as fragments.',
+  },
+} as const satisfies Record<string, { level: Level; summary: string }>;
+
+export type CheckId = keyof typeof CHECKS;
+
+export interface Finding {
+  check: CheckId;
+  level: 'warn' | 'error';
+  message: string;
+  journey?: string;
+  step?: string;
+  key?: string;
+  /** Where in the file that was checked, as `$.journeys[0].steps[2]`. */
+  path?: string;
+  /** Where in the source. */
+  place?: Place;
+  /** What to change, in words a coding agent can act on. */
+  fix?: string;
+}
+
+interface Use {
+  key: string;
+  journey?: string;
+  catalog?: string;
+  step?: string;
+  live: boolean;
+}
+
+function keyOf(locator: unknown): string | undefined {
+  if (typeof locator === 'string') return locator;
+  if (locator && typeof locator === 'object' && 'key' in locator) {
+    return String((locator as { key: unknown }).key);
+  }
+  return undefined;
+}
+
+const LOCATED = ['fill', 'choose', 'click', 'waitFor', 'confirm', 'read'] as const;
+
+/** Every marker key a journey names, with the step that names it. */
+export function markersOf(journey: JourneyData): { key: string; step?: string }[] {
+  const out: { key: string; step?: string }[] = [];
+  for (const step of walkSteps(journey.steps)) {
+    for (const kind of LOCATED) {
+      const key = keyOf((step as unknown as Record<string, unknown>)[kind]);
+      if (key !== undefined) out.push({ key, step: stepId(step) });
+    }
+    for (const branch of (step as StepData & { branch?: { when: { marker: string } }[] }).branch ??
+      []) {
+      out.push({ key: branch.when.marker, step: stepId(step) });
+    }
+  }
+  if (journey.goal?.start?.marker) out.push({ key: journey.goal.start.marker });
+  const done = journey.goal?.done as { marker?: string } | undefined;
+  if (done?.marker) out.push({ key: done.marker });
+  return out;
+}
+
+/** Whether a journey runs on pages now: published, not killed, not switched off. */
+function isLive(bundle: SiteBundle & { draft?: boolean }, journey: JourneyData): boolean {
+  if (bundle.draft) return false;
+  if (bundle.killed.site || bundle.killed.journeys.includes(journey.id)) return false;
+  return bundle.settings.journeys?.[journey.id]?.enabled !== false;
+}
+
+function exposure(bundle: SiteBundle, journey: JourneyData): readonly string[] {
+  return bundle.settings.journeys?.[journey.id]?.expose ?? journey.expose ?? [];
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LONG_NUMBER = /^\+?[\d\s-]{9,}$/;
+
+/**
+ * A pulled file carries `draft`, and a draft has no release number or publish time. The check is of
+ * content, so the envelope is filled in before the protocol's validator reads it.
+ */
+function forValidation(raw: Record<string, unknown>) {
+  const rest = { ...raw };
+  delete rest.draft;
+  return {
+    ...rest,
+    version: typeof raw.version === 'number' && raw.version > 0 ? raw.version : 1,
+    configHash: '0'.repeat(64),
+    publishedAt: typeof raw.publishedAt === 'string' ? raw.publishedAt : new Date(0).toISOString(),
+  };
+}
+
+const journeyIndex = (path: string) => /^\$\.journeys\[(\d+)\]/.exec(path)?.[1];
+
+export function runChecks(raw: unknown, scan: ScanResult): Finding[] {
+  const findings: Omit<Finding, 'level'>[] = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return [{ check: 'bundle-invalid', level: 'error', message: 'The file is not a site bundle.' }];
+  }
+  const file = raw as Record<string, unknown>;
+  const validation = validateBundle(forValidation(file));
+  const journeys = Array.isArray(file.journeys) ? (file.journeys as JourneyData[]) : [];
+  const named = (path: string) => {
+    const index = journeyIndex(path);
+    const id = index === undefined ? undefined : journeys[Number(index)]?.id;
+    return typeof id === 'string' ? { journey: id } : {};
+  };
+  if (!validation.ok) {
+    for (const error of validation.errors) {
+      findings.push({
+        check: 'bundle-invalid',
+        message: error.message,
+        path: error.path,
+        ...named(error.path),
+      });
+    }
+    // Markers can't be read reliably from content that isn't valid.
+    return findings.map((f) => ({ ...f, level: 'error' as const }));
+  }
+  for (const warning of validation.warnings) {
+    findings.push({
+      check: 'bundle-advice',
+      message: warning.message,
+      path: warning.path,
+      ...named(warning.path),
+    });
+  }
+  const bundle = validation.bundle as SiteBundle & { draft?: boolean };
+  bundle.draft = file.draft === true;
+
+  // Which keys the journeys and catalogs use, and whether any use is live.
+  const uses: Use[] = [];
+  for (const journey of bundle.journeys) {
+    const live = isLive(bundle, journey);
+    for (const { key, step } of markersOf(journey)) {
+      uses.push({ key, journey: journey.id, live, ...(step ? { step } : {}) });
+    }
+  }
+  for (const catalog of bundle.catalogs) {
+    uses.push({
+      key: catalog.key,
+      catalog: catalog.id,
+      live: !bundle.draft && !bundle.killed.site,
+    });
+  }
+  const inSource = new Map(scan.keys.map((found) => [found.key, found]));
+  const reported = new Set<string>();
+  const sortedUses = [...uses].sort((a, b) => Number(b.live) - Number(a.live));
+  for (const use of sortedUses) {
+    if (inSource.has(use.key)) continue;
+    const anyLive = uses.some((u) => u.key === use.key && u.live);
+    const id = `${use.key}|${use.journey ?? use.catalog}|${use.step ?? ''}`;
+    if (reported.has(id) || (anyLive && !use.live)) continue;
+    reported.add(id);
+    const who = use.journey
+      ? `The journey "${use.journey}"${use.step ? `, step "${use.step}",` : ''}`
+      : `The catalog "${use.catalog}"`;
+    findings.push({
+      check: use.live ? 'marker-missing' : 'draft-marker-missing',
+      message: `${who} uses data-stephook-key="${use.key}", which is not in the source.`,
+      key: use.key,
+      ...(use.journey ? { journey: use.journey } : {}),
+      ...(use.step ? { step: use.step } : {}),
+      fix: `Add data-stephook-key="${use.key}" to the element it names, written out in full so a text search finds it.`,
+    });
+  }
+  const used = new Set(uses.map((use) => use.key));
+  for (const found of scan.keys) {
+    if (used.has(found.key)) continue;
+    findings.push({
+      check: 'marker-unused',
+      message: `data-stephook-key="${found.key}" is in the source, but no journey or catalog uses it.`,
+      key: found.key,
+      ...(found.at[0] ? { place: found.at[0] } : {}),
+    });
+  }
+
+  for (const place of scan.valuesOnFields) {
+    findings.push({
+      check: 'value-on-field',
+      message:
+        'data-stephook-value is on a form field. A value names a row, never what the user types.',
+      place,
+      fix: 'Remove data-stephook-value from the field; put it on the row the user chooses.',
+    });
+  }
+  for (const { value, ...place } of scan.values) {
+    if (!EMAIL.test(value) && !LONG_NUMBER.test(value)) continue;
+    findings.push({
+      check: 'value-personal',
+      message:
+        'This data-stephook-value looks like an email address or a long number. A value is a public id, such as a URL slug.',
+      place,
+      fix: 'Use a public id that names the item, such as its URL slug, never personal data or an internal id.',
+    });
+  }
+
+  const byLink = bundle.journeys.filter((journey) => exposure(bundle, journey).includes('url'));
+  for (const journey of byLink) {
+    let confirmed = false;
+    for (const step of walkSteps(journey.steps)) {
+      if (step.confirm !== undefined) confirmed = true;
+      if (step.click !== undefined && !confirmed) {
+        findings.push({
+          check: 'link-click-before-confirm',
+          journey: journey.id,
+          step: stepId(step),
+          message: `The journey "${journey.id}" is offered by link and clicks "${stepId(step)}" before its first confirm. Check the click can't submit anything.`,
+        });
+      }
+      const argument = step.fill ?? step.choose;
+      if (argument === undefined) continue;
+      const key = keyOf(argument);
+      const schema = (step as { schema?: { format?: string; writeOnly?: boolean } }).schema;
+      const secretSchema = schema?.format === 'password' || schema?.writeOnly === true;
+      const secretField = key !== undefined && inSource.get(key)?.secret === true;
+      if (!secretSchema && !secretField) continue;
+      findings.push({
+        check: 'link-secret-field',
+        journey: journey.id,
+        step: stepId(step),
+        ...(key ? { key } : {}),
+        ...(secretField && key ? { place: inSource.get(key)!.at[0]! } : {}),
+        message: `The journey "${journey.id}" is offered by link and fills "${stepId(step)}", which takes a password, payment detail or one-time code. A link never carries one.`,
+        fix: 'Take the step out of the journey, or stop offering the journey by link; the user types this themselves.',
+      });
+    }
+  }
+  if (byLink.length > 0 && (bundle.settings.links ?? 'fragment') === 'fragment') {
+    const place = scan.hashRouting[0];
+    if (place) {
+      findings.push({
+        check: 'link-hash-routing',
+        place,
+        message:
+          'The site seems to route with #, but settings write links to journeys as fragments.',
+        fix: "Set the site's links to hash-route in the dashboard's settings, so links keep your routes.",
+      });
+    }
+  }
+
+  return findings as Finding[];
+}
+
+/** Applies the config's levels: drops what is `off`, and sets each finding's level. */
+export function applyLevels(findings: Finding[], levels: Record<string, Level> = {}): Finding[] {
+  return findings.flatMap((finding) => {
+    const level = levels[finding.check] ?? CHECKS[finding.check].level;
+    return level === 'off' ? [] : [{ ...finding, level }];
+  });
+}

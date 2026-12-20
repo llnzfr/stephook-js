@@ -5,9 +5,9 @@ const form = document.querySelector('[data-stephook-key="visit-form"]')!;
 const field = (key: string) =>
   document.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-stephook-key="${key}"]`)!;
 
-const button = (key: string, label: string) => {
+// Each key is written out where its button is made, so `stephook register` and `check` find it.
+const button = (label: string) => {
   const element = document.createElement('button');
-  element.dataset.stephookKey = key;
   element.textContent = label;
   return element;
 };
@@ -22,8 +22,10 @@ field('review').addEventListener('click', () => {
   dialog.dataset.stephookKey = 'visit-confirm';
   const question = document.createElement('p');
   question.textContent = `Book ${service} for ${day}?`;
-  const approve = button('visit-confirm-approve', 'Yes, book it');
-  const decline = button('visit-confirm-decline', 'No');
+  const approve = button('Yes, book it');
+  approve.dataset.stephookKey = 'visit-confirm-approve';
+  const decline = button('No');
+  decline.dataset.stephookKey = 'visit-confirm-decline';
   dialog.append(question, approve, decline);
   form.after(dialog);
 
