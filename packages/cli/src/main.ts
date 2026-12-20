@@ -3,6 +3,8 @@ import { describe } from './api';
 import { logout, whoami } from './commands/account';
 import { check } from './commands/check';
 import { dev } from './commands/dev';
+import { doctor } from './commands/doctor';
+import { init } from './commands/init';
 import { link } from './commands/link';
 import { login } from './commands/login';
 import { pull } from './commands/pull';
@@ -24,6 +26,11 @@ interface Command {
 
 /** Every command, in the order `stephook --help` lists them. */
 export const COMMANDS: Record<string, Command> = {
+  init: {
+    summary: 'Install the SDK and write stephook.config.ts',
+    usage: 'stephook init',
+    run: (ctx) => init(ctx),
+  },
   login: {
     summary: 'Sign in or sign up in your browser, and add your first site',
     usage: 'stephook login',
@@ -68,6 +75,11 @@ export const COMMANDS: Record<string, Command> = {
         file: values.file as string | undefined,
         port: values.port as string | undefined,
       }),
+  },
+  doctor: {
+    summary: 'Show what is set up, for you or an issue report',
+    usage: 'stephook doctor',
+    run: (ctx, _values, _positionals, version) => doctor(ctx, version),
   },
   whoami: {
     summary: 'Show who the CLI acts as',

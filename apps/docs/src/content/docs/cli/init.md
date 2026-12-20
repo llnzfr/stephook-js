@@ -1,0 +1,33 @@
+---
+title: Set up a project
+description: Install the SDK and write stephook.config.ts, then check what is set up.
+sidebar:
+  order: 0
+---
+
+## Start
+
+```sh
+npx stephook init
+```
+
+In a project with a `package.json`, it installs `@stephook/sdk` with the package manager your
+lockfile names (pnpm, Yarn, Bun or npm). It writes `stephook.config.ts` if there is none, and keeps
+one that exists. Then it prints the two lines that start the SDK, and where they go in the framework
+it finds: Next.js, Nuxt, SvelteKit, Astro, Remix or Vite.
+
+Without a `package.json`, it prints the script tag to add to your pages instead.
+
+It writes no journey file: your product team builds journeys in the StepHook dashboard. Then
+[sign in and link your site](/cli/sign-in/).
+
+## Check what is set up
+
+```sh
+npx stephook doctor
+```
+
+Prints a line for each part: your Node and CLI versions, the SDK, the config and its site key,
+whether you are signed in, the pulled file, and Playwright for tests. A `!` is something you may
+still need; a `✗` is broken and makes the command fail. It makes no network request and never
+prints a token, so its output is safe to paste into an issue.
