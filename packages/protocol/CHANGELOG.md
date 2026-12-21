@@ -1,5 +1,65 @@
 # @stephook/protocol
 
+## 0.3.0
+
+### Minor Changes
+
+- [#69](https://github.com/stephook/stephook-js/pull/69) [`fff57b0`](https://github.com/stephook/stephook-js/commit/fff57b084df2efdee0fb5c03226a29c3d229aac8) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Briefs: the format, the text written from one, and the rules it must keep.
+
+  - `renderBrief(brief, journeys, site)` writes a brief as Markdown from a fixed template: one section
+    for each journey the brief names, with its arguments, their rules and its link.
+  - `checkBrief` returns what keeps a brief from being written: a phrase that speaks to the agent
+    (`briefBannedPhrases`), an address on another host, or a journey that is missing, not offered by
+    link, or without a title or a start page.
+  - `brief.v0.json` is the JSON Schema of a brief.
+  - `validateBundle` now checks each brief of a bundle with `checkBrief`. A journey that is switched
+    off or not offered by link is a warning; any other broken rule is an error.
+
+- [#73](https://github.com/stephook/stephook-js/pull/73) [`be0ee28`](https://github.com/stephook/stephook-js/commit/be0ee282ada400abbdaca3f89d3f12a746c1a8f7) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Catalogs: an argument can take the public id of one of the site's items.
+
+  - A `choose` step can name a catalog with `from`. The argument is then an item's public id, and the
+    option picked is the one whose `data-stephook-value` is that id. Neither the words an option shows
+    nor its form value are matched. A compiled `choose` state keeps `from`.
+  - `validateBundle` rejects a `from` that names no catalog of the bundle.
+  - A link with an id no option has picks nothing. It waits at that step for the user, and a
+    `partial_fill` event lists the argument under `invalid`.
+  - A brief says, for each such argument, which page lists the items and that each item's id is in
+    `data-stephook-value`. `renderBrief` takes the site's `catalogs`, and `checkBrief` has a new rule,
+    `unknown_catalog`.
+
+- [#82](https://github.com/stephook/stephook-js/pull/82) [`f148e50`](https://github.com/stephook/stephook-js/commit/f148e50cfb9cac27a0861e5271f012d8131e573d) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Confirmation levels are checked, and an out-of-band confirm waits for its approval.
+
+  - A `confirm` with `level: 'out-of-band'` can name `approved`: the marker of the element the site
+    shows once the user has approved elsewhere. The runtime approves the step when it appears;
+    pressing the control only asks for approval. A step that never gets it ends `abandoned` (stale)
+    after its `maxGap`. `approved` on any other level is an error, and an out-of-band confirm without
+    one is a warning.
+  - `runJourney` in `@stephook/sdk/testing` checks each confirmation it answers and lists the results
+    in `run.confirmations`: a `passkey` step must ask for a passkey with user verification (checked in
+    Chromium with a virtual authenticator), and an `out-of-band` step needs its `approved` marker.
+    `expectJourney(run).toGuardConfirmations()` fails on what it found.
+  - `stephook check` looks for the `approved` marker in the source like every other marker.
+
+- [#79](https://github.com/stephook/stephook-js/pull/79) [`a33b4cd`](https://github.com/stephook/stephook-js/commit/a33b4cdbe3774c274bd6ce5176acaaf72f244f76) Thanks [@spandrelsys](https://github.com/spandrelsys)! - The runtime checks where it runs, and StepHook can stop every journey at once.
+
+  - With a site key, journeys run only on a host the signed bundle lists in `allowedHosts`. On any
+    other host the SDK observes nothing, offers no tool, follows no link and sends no events, and says
+    so once in the console. Your own machine (`localhost` and loopback addresses) is always allowed.
+  - The SDK reads StepHook's global flag, `flags.json` beside the bundle, with a one-second limit.
+    When it says `killed`, no journey runs on the page. When it can't be read, the last answer this
+    browser saw stands; with none, journeys run. The page never waits for it.
+  - `@stephook/protocol` exports the `Flags` type for that file.
+
+- [#75](https://github.com/stephook/stephook-js/pull/75) [`92a0ad3`](https://github.com/stephook/stephook-js/commit/92a0ad385b55cfce44aef6be5fd5d166d4379117) Thanks [@spandrelsys](https://github.com/spandrelsys)! - The `partial_fill`, `link_performed` and `tool_call` events carry the optional `runId` of the run they were part of, so a link or a tool call can be joined to its run. The result of `perform` has the same `runId`. An agent is not sent it.
+
+### Patch Changes
+
+- [#72](https://github.com/stephook/stephook-js/pull/72) [`1230d73`](https://github.com/stephook/stephook-js/commit/1230d7359079e4bd08c077c2a804bc0ebf3e09f3) Thanks [@spandrelsys](https://github.com/spandrelsys)! - A brief written for a host on the reader's own machine, such as `localhost:5173`, links with
+  `http`, so a local preview works. Every other host still gets `https`.
+
+- [#76](https://github.com/stephook/stephook-js/pull/76) [`11c1371`](https://github.com/stephook/stephook-js/commit/11c13714af85af45fc6fb3d3a631aafd3f604ed0) Thanks [@spandrelsys](https://github.com/spandrelsys)! - The READMEs now tell one story: mark your elements, start the SDK with a site key, and the product
+  team builds journeys in StepHook, reached by link. No journey is written in your repository.
+
 ## 0.2.0
 
 ### Minor Changes
