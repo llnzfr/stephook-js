@@ -1,0 +1,43 @@
+---
+title: Test journeys in CI
+description: Pull the draft, check your markers, and run each journey in Playwright on every pull request, before anyone publishes.
+sidebar:
+  order: 4
+---
+
+import { Code } from '@astrojs/starlight/components';
+import testADraft from '../../../samples/test-a-draft.ts?raw';
+import ciFile from '../../../samples/journeys-ci.yml?raw';
+
+Your product team writes journeys in StepHook. Before one is published, you can run it against your
+app in CI, the same way you run your other end-to-end tests: pull the draft, check that your source
+still has every marker it uses, then let Playwright walk it.
+
+Nothing in your app changes for this, and no draft ever goes to StepHook's CDN.
+
+## How a page on your machine finds the draft
+
+With a site key, the SDK on a page on your own machine (`localhost`, a name under `.localhost`,
+`127.0.0.1` or `[::1]`) first asks `http://127.0.0.1:4319/bundle.json` for a bundle, where
+the CLI's dev server serves the file you pulled. If something answers, it runs that bundle, unsigned, and
+asks StepHook for nothing. If nothing answers, it loads your site's signed bundle as on any other
+page. On any other host it never asks there.
+
+In a Playwright test, `serveLocalBundle` from `@stephook/sdk/testing` answers at that address with
+the pulled file, so you need no dev server for it:
+
+<Code code={testADraft} lang="ts" title="test-a-draft.ts" />
+
+Call `serveLocalBundle` before the page loads. It reads the file again for each request, so a test
+can change it between loads.
+
+## In GitHub Actions
+
+Make a site token with scope `read` in StepHook and save it as the secret `STEPHOOK_TOKEN`. Then add this file to the folder where GitHub Actions reads your jobs:
+
+<Code code={ciFile} lang="yaml" title="journeys.yml" />
+
+Pin the actions to a commit if your organization asks for that. Pulled files are never committed:
+the runner throws `.stephook/` away at the end of the job.
+
+To test what is published instead of the draft, drop `--drafts`.

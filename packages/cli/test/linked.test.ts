@@ -22,7 +22,14 @@ function withSite(api = new FakeStepHook()) {
     name: 'Demo',
     environments: [{ name: 'production', siteKey: 'us1_abc' }],
     bundle: BUNDLE,
-    draft: { ...BUNDLE, version: 0, draft: true, journeys: [{ id: 'a' }, { id: 'b' }] },
+    draft: {
+      ...BUNDLE,
+      version: 0,
+      draft: true,
+      journeys: [{ id: 'a' }, { id: 'b' }],
+      killed: { site: true, journeys: ['a'] },
+      settings: { journeys: { b: { enabled: false, expose: ['url'] } } },
+    },
   });
   return api;
 }
@@ -215,6 +222,14 @@ describe('stephook pull', () => {
     expect(fake.requests.at(-1)?.path).toBe(
       '/api/v1/sites/site_1/environments/production/bundle?draft=1',
     );
+    // The file exists to test the draft: every journey in it is on.
+    const file = JSON.parse(await readFile(join(h.cwd, '.stephook/bundle.json'), 'utf8'));
+    expect(file).toMatchObject({
+      draft: true,
+      killed: { site: false, journeys: [] },
+      settings: { journeys: { b: { expose: ['url'] } } },
+    });
+    expect(file.settings.journeys.b.enabled).toBeUndefined();
   });
 
   it('pulls with a site token and no config, as in CI', async () => {

@@ -14,12 +14,14 @@ Serves the file that `stephook pull` wrote, `.stephook/bundle.json`, to pages on
 working on before it is published. To serve another file, pass `--file`; to use another port, pass
 `--port`.
 
-Point the SDK at it from a page on your machine, with `debug` on:
-`stephook.init({ bundleUrl: 'http://localhost:4319/bundle.json', debug: true })`.
+A page on your machine with your site key finds it with no change to your code: on `localhost`, a
+name under `.localhost`, `127.0.0.1` or `[::1]`, the SDK asks this server first and, if it answers,
+asks StepHook for nothing. If the server isn't running, the SDK loads your site's signed bundle. To
+use another port, point the SDK at it with `debug` on:
+`stephook.init({ siteKey, bundleUrl: 'http://localhost:4747/bundle.json', debug: true })`.
 
-The SDK reads this file only with `debug` on and only on a page on your machine, such as
-`localhost`. Anywhere else it ignores it and loads your site's signed bundle. Nobody signs a local
-file, so nothing else may use it:
+The SDK reads a local file only on a page on your machine. Anywhere else it ignores it and loads
+your site's signed bundle. Nobody signs a local file, so nothing else may use it:
 
 - The server answers on `127.0.0.1` only, so nothing on your network can reach it.
 - It lets only pages on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]` read the file.

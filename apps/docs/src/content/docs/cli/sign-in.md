@@ -43,7 +43,9 @@ npx stephook pull
 ```
 
 Writes what your site serves now to `.stephook/bundle.json`: its journeys, catalogs, briefs and
-settings, as published. Add `--drafts` to pull the draft instead, as the dashboard has it now.
+settings, as published. Add `--drafts` to pull the draft instead, as the dashboard has it now, with
+every journey in it switched on: the file is there to be tested. See
+[Test journeys in CI](/guides/test-in-ci/).
 
 The CLI adds `.stephook/` to your `.gitignore` the first time. Pulled files are never committed:
 production pages load journeys from StepHook, and a pulled file is for local work and tests only. In

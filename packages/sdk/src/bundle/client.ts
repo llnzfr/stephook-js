@@ -65,6 +65,9 @@ export interface BundleClient {
 export const CDN = 'https://cdn.stephook.com/v1';
 
 const TIMEOUT = 3_000;
+
+/** Where `stephook dev` serves the pulled bundle, by default. A page on this machine asks here first. */
+export const LOCAL_BUNDLE = 'http://127.0.0.1:4319/bundle.json';
 /** The global flag must not hold a page up for long. */
 const FLAG_TIMEOUT = 1_000;
 const FLAG_KEY = 'stephook:flags';
@@ -142,19 +145,21 @@ const stopsOf = (bundle: SiteBundle): SiteBundle => ({
  */
 export function createBundleClient(options: BundleOptions): BundleClient {
   const { siteKey, publicKeys } = options;
-  // Read once: a local bundle counts on this machine only, and a page does not move.
-  const local =
-    options.localUrl !== undefined && isLoopback(location.hostname) ? options.localUrl : undefined;
-  if (options.localUrl !== undefined && local === undefined) {
-    console.warn(`[stephook] bundleUrl is ignored: ${location.hostname} is not localhost.`);
+  // Read once: a page does not move.
+  const host = location.hostname.toLowerCase();
+  const loopback = isLoopback(host);
+  if (options.localUrl !== undefined && !loopback) {
+    console.warn(`[stephook] bundleUrl is ignored: ${host} is not localhost.`);
   }
-  const url = local ?? (siteKey && `${CDN}/${encodeURIComponent(siteKey)}/bundle.json`);
-  const signed = local === undefined;
+  // On this machine only, a bundle served from it comes first: `stephook dev`, or a test's.
+  const local = loopback ? (options.localUrl ?? (siteKey && LOCAL_BUNDLE)) : undefined;
+  const url = siteKey && `${CDN}/${encodeURIComponent(siteKey)}/bundle.json`;
+  /** Whether the bundle is StepHook's own. Turns true when there is no local one after all. */
+  let signed = !local;
   const storageKey = `stephook:bundle:${siteKey}`;
 
   const listeners = new Set<() => void>();
   const rejected = new Set<RejectReason>();
-  const host = location.hostname.toLowerCase().replace(/\.$/, '');
 
   function readSaved(key = storageKey): string | undefined {
     try {
@@ -199,18 +204,10 @@ export function createBundleClient(options: BundleOptions): BundleClient {
 
   /** Whether StepHook has stopped everything, by its global flag. Only with a signed bundle. */
   const flag = signed && url ? readSaved(FLAG_KEY) : undefined;
-  const lastFlag = unreadableFlag(flag === undefined ? undefined : flag === 'true');
+  const lastFlag = unreadableFlag(flag ? flag === 'true' : undefined);
   let killedAll = lastFlag;
   /** The host check warns once a page. */
   let warned = false;
-
-  /**
-   * Whether journeys may run on this page by the bundle's hosts. A signed bundle names the hosts
-   * the site runs on, so a site key copied to another site does nothing there. The developer's own
-   * machine is always allowed. A local bundle is used only there.
-   */
-  const onHost = (bundle: SiteBundle) =>
-    !signed || isLoopback(host) || (bundle.allowedHosts ?? []).includes(host);
 
   const saved = signed && url ? readSaved() : undefined;
   if (saved !== undefined) {
@@ -278,11 +275,12 @@ export function createBundleClient(options: BundleOptions): BundleClient {
     return Math.max(current?.version ?? 0, typeof other === 'object' ? other.version : 0);
   }
 
-  async function load(from: string): Promise<void> {
+  /** Fetches a bundle and applies it if it passes. Returns whether anything answered. */
+  async function load(from: string): Promise<boolean | void> {
     const downloading = download(from);
     if (stops && saved !== undefined) await checkSaved(saved);
     const text = await downloading;
-    if (text === undefined) return;
+    if (text === undefined) return false;
     if (text === applied) {
       // The saved copy is the one StepHook serves now.
       source = signed ? 'stephook' : 'local';
@@ -290,10 +288,14 @@ export function createBundleClient(options: BundleOptions): BundleClient {
     }
 
     const bundle = await open(text);
-    if (typeof bundle === 'string') return reject(bundle);
+    if (typeof bundle === 'string') {
+      reject(bundle);
+      return true;
+    }
     if (!signed) {
       use(bundle, 'local', text);
-      return tell();
+      tell();
+      return true;
     }
     if (bundle.version < (await lowest())) return reject('rollback');
 
@@ -317,7 +319,9 @@ export function createBundleClient(options: BundleOptions): BundleClient {
   /** Whether every journey is stopped: by the global flag, or on a host the bundle doesn't list. */
   function halted(): boolean {
     const bundle = current ?? stops;
-    const foreign = !!bundle && !onHost(bundle);
+    // A signed bundle names the hosts the site runs on, so a site key copied to another site does
+    // nothing there. The developer's own machine is always allowed; a local bundle is used only there.
+    const foreign = !!bundle && !loopback && !bundle.allowedHosts?.includes(host);
     if (foreign && !warned) {
       warned = true;
       console.warn(`[stephook] ${host} is not an allowed host: no journey runs.`);
@@ -346,10 +350,12 @@ export function createBundleClient(options: BundleOptions): BundleClient {
       return () => void listeners.delete(listener);
     },
     refresh() {
-      if (!url) return Promise.resolve();
-      refreshing ??= Promise.all([load(url), signed && loadFlag()])
-        .then(() => undefined)
-        .finally(() => (refreshing = undefined));
+      refreshing ??= (async () => {
+        // Nothing served on this machine: the site's own bundle, as on any other page.
+        if (local && ((await load(local)) || !url)) return;
+        signed = true;
+        if (url) await Promise.all([load(url), loadFlag()]);
+      })().finally(() => (refreshing = undefined));
       return refreshing;
     },
   };
