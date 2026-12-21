@@ -6,6 +6,8 @@ import {
   type StepData,
 } from '@stephook/protocol';
 import { validateBundle } from '@stephook/protocol/validate';
+import { briefSite, DEFAULT_BRIEF_PREFIX } from '../briefs';
+import { compareLlms, llmsEntries, llmsLine, originOf, secretTest } from '../llms';
 import type { Place, ScanResult } from '../markers/scan';
 
 export type Level = 'off' | 'warn' | 'error';
@@ -48,6 +50,23 @@ export const CHECKS = {
   'link-hash-routing': {
     level: 'warn',
     summary: 'The site routes with #, but settings say links are written as fragments.',
+  },
+  'llms-missing': {
+    level: 'warn',
+    summary: 'The site serves a brief that its llms.txt does not link to.',
+  },
+  'llms-outdated': {
+    level: 'warn',
+    summary: "A line of llms.txt links to a brief but doesn't match its title or summary.",
+  },
+  'llms-gone': {
+    level: 'warn',
+    summary: 'A line of llms.txt links to a brief the site does not serve.',
+  },
+  'llms-secret-argument': {
+    level: 'error',
+    summary:
+      'llms.txt has a journey link that carries a password, payment detail or one-time code.',
   },
 } as const satisfies Record<string, { level: Level; summary: string }>;
 
@@ -138,7 +157,12 @@ export function forValidation(raw: Record<string, unknown>) {
 
 const journeyIndex = (path: string) => /^\$\.journeys\[(\d+)\]/.exec(path)?.[1];
 
-export function runChecks(raw: unknown, scan: ScanResult): Finding[] {
+export interface CheckSettings {
+  /** Where the site serves briefs, as `briefPrefix` in the config has it. */
+  briefPrefix?: string | undefined;
+}
+
+export function runChecks(raw: unknown, scan: ScanResult, options: CheckSettings = {}): Finding[] {
   const findings: Omit<Finding, 'level'>[] = [];
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return [{ check: 'bundle-invalid', level: 'error', message: 'The file is not a site bundle.' }];
@@ -285,7 +309,67 @@ export function runChecks(raw: unknown, scan: ScanResult): Finding[] {
     }
   }
 
+  findings.push(...llmsFindings(bundle, scan, options.briefPrefix ?? DEFAULT_BRIEF_PREFIX));
+
   return findings as Finding[];
+}
+
+/** Each llms.txt in the source, against the briefs the site serves. */
+function llmsFindings(
+  bundle: SiteBundle,
+  scan: ScanResult,
+  prefix: string,
+): Omit<Finding, 'level'>[] {
+  if (scan.llmsTxt.length === 0) return [];
+  const hosts = bundle.allowedHosts ?? [];
+  const { entries } = llmsEntries(bundle, briefSite(bundle, hosts[0] ?? 'localhost'), prefix);
+  const isSecret = secretTest(
+    new Set(scan.keys.filter(({ secret }) => secret).map(({ key }) => key)),
+  );
+  const out: Omit<Finding, 'level'>[] = [];
+  for (const { file, text } of scan.llmsTxt) {
+    const found = compareLlms(text, entries, {
+      prefix,
+      hosts,
+      journeys: bundle.journeys,
+      isSecret,
+    });
+    for (const entry of found.missing) {
+      const line = llmsLine(entry, hosts[0] ? originOf(hosts[0]) : 'https://<your host>');
+      out.push({
+        check: 'llms-missing',
+        place: { file, line: 1 },
+        message: `${file} has no line for the brief "${entry.slug}".`,
+        fix: `Add this line, keeping the rest of the file as it is: ${line}`,
+      });
+    }
+    for (const each of found.outdated) {
+      out.push({
+        check: 'llms-outdated',
+        place: { file, line: each.line },
+        message: `This line of ${file} links to the brief "${each.slug}" but doesn't match its title or summary.`,
+        fix: `Replace the line with: ${each.expected}`,
+      });
+    }
+    for (const each of found.gone) {
+      out.push({
+        check: 'llms-gone',
+        place: { file, line: each.line },
+        message: `This line of ${file} links to the brief "${each.slug}", which the site doesn't serve.`,
+        fix: 'Remove the line, or publish the brief again in the dashboard.',
+      });
+    }
+    for (const each of found.secretArguments) {
+      out.push({
+        check: 'llms-secret-argument',
+        journey: each.journey,
+        place: { file, line: each.line },
+        message: `This line of ${file} has a link to "${each.journey}" that carries sh.${each.argument}, a password, payment detail or one-time code. A link never carries one.`,
+        fix: `Take sh.${each.argument} out of the link: the user types it on the page.`,
+      });
+    }
+  }
+  return out;
 }
 
 /** Applies the config's levels: drops what is `off`, and sets each finding's level. */

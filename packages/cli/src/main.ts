@@ -45,6 +45,7 @@ const RUN: Record<CommandName, Run> = {
       slug,
       file: values.file as string | undefined,
       host: values.host as string | undefined,
+      llms: values.llms === true,
     }),
   doctor: (ctx, values, _positionals, version) =>
     doctor(ctx, version, values.url as string | undefined),

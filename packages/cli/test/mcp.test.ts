@@ -121,6 +121,7 @@ describe('stephook mcp', () => {
       'context',
       'create_site',
       'link',
+      'llms_txt',
       'login',
       'pull_drafts',
       'register',

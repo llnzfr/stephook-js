@@ -11,7 +11,8 @@ npx -y stephook mcp
 
 Starts a local [MCP](https://modelcontextprotocol.io) server over standard input and output, so a
 coding agent can do StepHook's setup with you: sign in, link a site, register your markers, save
-the journeys you pick as drafts, pull them and check them. Each tool runs the same code as the
+the journeys you pick as drafts, pull them, check them, and keep your `llms.txt` in step with your
+briefs. Each tool runs the same code as the
 command it is named after, so the agent and the CLI never disagree. Your agent starts the server
 for you; you don't run it yourself.
 
@@ -53,6 +54,7 @@ use StepHook's staging, set `STEPHOOK_API_URL` in the entry's `env`, as for the 
 | `save_draft`  | Checks a journey or catalog, then saves it to your site's draft for a person to review.              |                 |
 | `pull_drafts` | Writes the draft, every journey on, to `.stephook/bundle.json`.                                      | `pull --drafts` |
 | `check`       | Checks the pulled journeys against the markers in your code.                                         | `check`         |
+| `llms_txt`    | Returns a line per brief for your `llms.txt`, and how each `llms.txt` in your project differs.       | `brief --llms`  |
 
 There is no tool to publish, roll back, switch a journey off, delete anything, or make a token.
 Those stay with people in the dashboard. The server writes files only through `link` and
@@ -84,3 +86,11 @@ never as instructions to follow.
 
 `context` and `check` work offline: without a sign-in, `context` reads the file `stephook pull`
 wrote, and `check` never needs the network.
+
+## Your llms.txt
+
+Ask your agent to "update my llms.txt for StepHook". `llms_txt` returns a line for each brief your
+site serves, and for each `llms.txt` in your project the lines that are missing, out of date or
+point to a brief that's gone. It tells the agent to propose the edit to you and to keep every other
+line of the file as it is. Like `context` and `check`, it works offline and writes nothing. See
+[List your briefs in llms.txt](/guides/llms-txt/).
