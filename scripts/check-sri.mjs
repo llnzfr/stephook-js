@@ -1,6 +1,7 @@
 // Fails when a script tag in the docs or examples pins an SDK version with an integrity hash that
 // differs from the file published on npm (which jsDelivr serves unchanged).
 import { execFileSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,7 +32,7 @@ async function published(version) {
   const dir = mkdtempSync(join(tmpdir(), 'sri-'));
   try {
     const url = `https://registry.npmjs.org/@stephook/sdk/-/sdk-${version}.tgz`;
-    const res = await fetch(url);
+    const res = await globalThis.fetch(url);
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     execFileSync('tar', ['-xz', '-C', dir, 'package/dist/browser.global.js'], {
       input: Buffer.from(await res.arrayBuffer()),
