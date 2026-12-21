@@ -1,0 +1,38 @@
+{
+  "id": "book-visit",
+  "title": "Book a visit",
+  "intent": "create.appointment",
+  "tool": {
+    "name": "book_visit",
+    "description": "Book a visit to the shop"
+  },
+  "start": "/visit",
+  "expose": ["url"],
+  "goal": {
+    "start": { "marker": "visit-form" },
+    "done": { "marker": "visit-booked" }
+  },
+  "steps": [
+    {
+      "choose": "service",
+      "from": "services",
+      "schema": { "type": "string", "description": "The service to book" }
+    },
+    {
+      "fill": "visit-date",
+      "schema": { "type": "string", "format": "date", "description": "The day of the visit" }
+    },
+    { "click": "find-times" },
+    {
+      "branch": [
+        { "when": { "marker": "times-list" }, "steps": [{ "click": "first-time" }] },
+        { "when": { "marker": "no-times" }, "steps": [{ "waitFor": "times-list" }] }
+      ]
+    },
+    { "confirm": "book-button" },
+    {
+      "read": "visit-reference",
+      "schema": { "type": "string", "description": "The booking reference" }
+    }
+  ]
+}

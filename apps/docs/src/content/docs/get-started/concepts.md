@@ -7,7 +7,8 @@ sidebar:
 ---
 
 StepHook has three things your product team writes, and two attributes your developers put in the
-page. This page says what each one is and who owns it.
+page. This page says what each one is and who owns it, and links to a page on each part of the
+model.
 
 ## The three things
 
@@ -60,6 +61,9 @@ Your application code never starts a journey. An agent reaches one in one of two
 - **Through WebMCP.** Where the product team turns it on, the SDK offers a journey to agents in the
   browser as a WebMCP tool, which fills and clicks the same page.
 
+The dashboard calls a journey offered to agents an "action". These pages call it a journey, and
+its WebMCP form a tool.
+
 ## How they map to MCP
 
 If you know the Model Context Protocol, the three things line up with its three building blocks:
@@ -75,3 +79,22 @@ fills and clicks your visible page and stops for the user's confirmation, which 
 not do. A catalog is one of your own pages, not any data. And a brief is documentation an agent
 reads, never instructions it must follow. The WebMCP adapter is the one place a journey becomes an
 actual tool.
+
+## The model, page by page
+
+Each part has a page of its own:
+
+- [Markers](/sdk/markers/): the two attributes, and which element each kind of step can use.
+- [Journeys](/sdk/journeys/): the stored format, the seven kinds of step, branches and arguments.
+- [Links](/sdk/links/): how a link fills a page, why it stops at the first confirmation, and what
+  the part after the `#` protects.
+- [How a journey is performed](/sdk/perform/): the one function behind every way in.
+- [The observer](/sdk/observer/): how one observer follows every run, whoever acts, and never
+  changes your page.
+- [Goals and run results](/sdk/goals/) and [journeys across pages](/sdk/pages/): what a run is,
+  its path, goal and channel, idle gaps, and how it goes on after a page load.
+- [Events](/sdk/events/): listening on the page, with handlers that only listen.
+- [Confirmation](/sdk/confirmation/): your own control, the three levels, and why nothing skips it.
+- [Settings and the site bundle](/sdk/settings/): what StepHook serves your pages, the saved copy,
+  and what happens with no bundle.
+- [Working offline](/guides/offline/): what runs with no site key, and the privacy promise.
