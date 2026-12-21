@@ -87,6 +87,9 @@ that the run stopped at the first `confirm`. It never presses the confirm: a lin
 Pass `fields` to check what the link put in each field, by marker. The page has to set
 `window.stephook` before its own code starts the SDK, which the script tag does.
 
+The check looks only at the linked journey. A run of another journey that ends while the link
+opens, such as one the person finished on the page before, does not fail it.
+
 ## `provideJourneys`
 
 A site's own code holds no journeys: they are written in the dashboard and served in the site

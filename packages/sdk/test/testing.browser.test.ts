@@ -404,6 +404,21 @@ describe('openJourneyLink', { timeout: 30_000 }, () => {
     expect(await page.locator('[data-stephook-key=booked]').count()).toBe(0);
   });
 
+  it("looks only at the linked journey's events, not at another journey's run that ended", async () => {
+    const page = await open('/other');
+    // A person's own run of another journey ends as the link's page loads.
+    await page.addInitScript(() => {
+      if (location.pathname !== '/book') return;
+      const w = window as unknown as { __stephookTest?: { events: unknown[] } };
+      (w.__stephookTest ??= { events: [] }).events.push(
+        { type: 'run_ended', journeyId: 'find-plan', outcome: { path: 'completed' } },
+        { type: 'transition', journeyId: 'find-plan', to: 'plan' },
+      );
+    });
+    const opened = await openJourneyLink(page, link, { fields: { day: '2027-03-01' } });
+    expect(opened).toMatchObject({ journey: 'book-visit', stoppedAt: 'visit-confirm' });
+  });
+
   it('fails with the field when the form was not filled as expected', async () => {
     const page = await open('/other');
     await expect(openJourneyLink(page, link, { fields: { day: '2027-04-01' } })).rejects.toThrow(
