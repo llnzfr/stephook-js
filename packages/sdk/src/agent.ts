@@ -12,8 +12,8 @@ export interface Recognition {
 
 /** What an event says about the visitor. */
 export interface VisitorFields {
-  agent?: AgentClass;
-  agentName?: string;
+  agent?: AgentClass | undefined;
+  agentName?: string | undefined;
   /** On `run_ended` only: what the class was told from, to tune it against. */
   agentSignals?: AgentSignal[];
 }
@@ -105,10 +105,9 @@ export function createRecognizer(): Recognizer {
   // A tap on a touch screen moves no pointer, but presses it.
   watch('pointermove', () => (moved = true));
   watch('pointerdown', () => (moved = true));
-  // A click at (0, 0) came from a key or assistive technology, which is how many people click.
+  // A click with no count came from a key or assistive technology, which is how many people click.
   watch('click', (event) => {
-    const { clientX, clientY } = event as MouseEvent;
-    if (!moved && (clientX || clientY)) note('no_pointer_movement');
+    if (!moved && (event as MouseEvent).detail > 0) note('no_pointer_movement');
   });
   watch('keydown', (event) => {
     if (event.target) typed.add(event.target);

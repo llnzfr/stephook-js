@@ -48,12 +48,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -64,10 +59,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -94,12 +86,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -127,13 +114,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": [
-              "page",
-              "webmcp",
-              "url",
-              "bot",
-              "test"
-            ],
+            "enum": ["page", "webmcp", "url", "bot", "test"],
             "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
           }
         },
@@ -196,12 +177,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -212,10 +188,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -242,12 +215,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -275,13 +243,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": [
-              "page",
-              "webmcp",
-              "url",
-              "bot",
-              "test"
-            ],
+            "enum": ["page", "webmcp", "url", "bot", "test"],
             "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
           },
           "stepId": {
@@ -291,15 +253,7 @@
           },
           "stepKind": {
             "type": "string",
-            "enum": [
-              "fill",
-              "choose",
-              "click",
-              "waitFor",
-              "confirm",
-              "branch",
-              "read"
-            ],
+            "enum": ["fill", "choose", "click", "waitFor", "confirm", "branch", "read"],
             "description": "The kind of the step."
           },
           "from": {
@@ -314,12 +268,7 @@
           },
           "cause": {
             "type": "string",
-            "enum": [
-              "done",
-              "skipped",
-              "approved",
-              "declined"
-            ],
+            "enum": ["done", "skipped", "approved", "declined"],
             "description": "Why the run moved."
           },
           "isTrusted": {
@@ -395,12 +344,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -411,10 +355,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -441,12 +382,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -474,13 +410,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": [
-              "page",
-              "webmcp",
-              "url",
-              "bot",
-              "test"
-            ],
+            "enum": ["page", "webmcp", "url", "bot", "test"],
             "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
           },
           "stepId": {
@@ -490,26 +420,12 @@
           },
           "stepKind": {
             "type": "string",
-            "enum": [
-              "fill",
-              "choose",
-              "click",
-              "waitFor",
-              "confirm",
-              "branch",
-              "read"
-            ],
+            "enum": ["fill", "choose", "click", "waitFor", "confirm", "branch", "read"],
             "description": "The kind of the step."
           },
           "errorKind": {
             "type": "string",
-            "enum": [
-              "not_found",
-              "not_operable",
-              "rejected",
-              "timeout",
-              "unexpected"
-            ],
+            "enum": ["not_found", "not_operable", "rejected", "timeout", "unexpected"],
             "description": "What went wrong."
           },
           "marker": {
@@ -525,11 +441,7 @@
           },
           "problem": {
             "type": "string",
-            "enum": [
-              "missing",
-              "wrong_kind",
-              "repeated"
-            ],
+            "enum": ["missing", "wrong_kind", "repeated"],
             "description": "What is wrong with the marker on the page."
           },
           "found": {
@@ -601,12 +513,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -617,10 +524,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -647,12 +551,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -680,13 +579,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": [
-              "page",
-              "webmcp",
-              "url",
-              "bot",
-              "test"
-            ],
+            "enum": ["page", "webmcp", "url", "bot", "test"],
             "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
           },
           "stepId": {
@@ -696,33 +589,17 @@
           },
           "stepKind": {
             "type": "string",
-            "enum": [
-              "fill",
-              "choose",
-              "click",
-              "waitFor",
-              "confirm",
-              "branch",
-              "read"
-            ],
+            "enum": ["fill", "choose", "click", "waitFor", "confirm", "branch", "read"],
             "description": "The kind of the step."
           },
           "level": {
             "type": "string",
-            "enum": [
-              "ask",
-              "passkey",
-              "out-of-band"
-            ],
+            "enum": ["ask", "passkey", "out-of-band"],
             "description": "The level the journey declares for the step."
           },
           "answer": {
             "type": "string",
-            "enum": [
-              "confirmed",
-              "declined",
-              "stale"
-            ],
+            "enum": ["confirmed", "declined", "stale"],
             "description": "What the user did. stale: nobody answered before the run went stale."
           },
           "isTrusted": {
@@ -792,12 +669,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -808,10 +680,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -838,12 +707,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -871,32 +735,17 @@
           },
           "channel": {
             "type": "string",
-            "enum": [
-              "page",
-              "webmcp",
-              "url",
-              "bot",
-              "test"
-            ],
+            "enum": ["page", "webmcp", "url", "bot", "test"],
             "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
           },
           "path": {
             "type": "string",
-            "enum": [
-              "completed",
-              "declined",
-              "abandoned",
-              "failed"
-            ],
+            "enum": ["completed", "declined", "abandoned", "failed"],
             "description": "How the journey went."
           },
           "goal": {
             "type": "string",
-            "enum": [
-              "met",
-              "not_met",
-              "unknown"
-            ],
+            "enum": ["met", "not_met", "unknown"],
             "description": "Whether its goal was met."
           },
           "stepId": {
@@ -906,21 +755,12 @@
           },
           "reason": {
             "type": "string",
-            "enum": [
-              "stale",
-              "journey_changed"
-            ],
+            "enum": ["stale", "journey_changed"],
             "description": "Why an abandoned run ended."
           },
           "errorKind": {
             "type": "string",
-            "enum": [
-              "not_found",
-              "not_operable",
-              "rejected",
-              "timeout",
-              "unexpected"
-            ],
+            "enum": ["not_found", "not_operable", "rejected", "timeout", "unexpected"],
             "description": "What failed the run."
           },
           "marker": {
@@ -1025,12 +865,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -1041,10 +876,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -1071,12 +903,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -1199,12 +1026,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -1215,10 +1037,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -1245,12 +1064,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -1330,12 +1144,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -1346,10 +1155,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -1376,12 +1182,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -1464,12 +1265,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -1480,10 +1276,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -1510,12 +1303,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -1550,11 +1338,7 @@
           },
           "goal": {
             "type": "string",
-            "enum": [
-              "met",
-              "not_met",
-              "unknown"
-            ],
+            "enum": ["met", "not_met", "unknown"],
             "description": "Whether the goal was met, once the run is over."
           },
           "ms": {
@@ -1644,12 +1428,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -1660,10 +1439,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -1690,12 +1466,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -1730,11 +1501,7 @@
           },
           "goal": {
             "type": "string",
-            "enum": [
-              "met",
-              "not_met",
-              "unknown"
-            ],
+            "enum": ["met", "not_met", "unknown"],
             "description": "Whether the goal was met, once the run is over."
           },
           "ms": {
@@ -1770,13 +1537,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": [
-              "page",
-              "webmcp",
-              "url",
-              "bot",
-              "test"
-            ],
+            "enum": ["page", "webmcp", "url", "bot", "test"],
             "description": "What drove the run: page (nobody performed it), webmcp (an agent called its tool), url (a link), bot (the site's own code) or test."
           }
         },
@@ -1840,12 +1601,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -1856,10 +1612,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -1886,12 +1639,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -1926,11 +1674,7 @@
           },
           "binding": {
             "type": "string",
-            "enum": [
-              "native",
-              "polyfill",
-              "other"
-            ],
+            "enum": ["native", "polyfill", "other"],
             "description": "What answers: the browser itself, a polyfill, or something else."
           },
           "reason": {
@@ -2011,12 +1755,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -2027,10 +1766,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -2057,12 +1793,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
@@ -2141,12 +1872,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "stephook",
-              "saved",
-              "local",
-              "defaults"
-            ],
+            "enum": ["stephook", "saved", "local", "defaults"],
             "description": "Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none."
           },
           "sdkVersion": {
@@ -2157,10 +1883,7 @@
           },
           "install": {
             "type": "string",
-            "enum": [
-              "npm",
-              "script"
-            ],
+            "enum": ["npm", "script"],
             "description": "How the SDK got onto the page."
           },
           "sessionId": {
@@ -2187,12 +1910,7 @@
           },
           "agent": {
             "type": "string",
-            "enum": [
-              "signed",
-              "declared",
-              "likely_agent",
-              "human"
-            ],
+            "enum": ["signed", "declared", "likely_agent", "human"],
             "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
           },
           "agentName": {
