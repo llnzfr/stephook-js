@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, writeFile } from 'node:fs/promises';
+import { registerHooks } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isBriefPrefix } from './briefs';
@@ -40,34 +40,31 @@ export function findConfig(cwd: string): string | undefined {
   }
 }
 
-/** The errors Node gives when it reads an ES module as CommonJS. */
-const READ_AS_COMMONJS = /Unexpected token 'export'|Cannot use import statement outside a module/;
+/** The config files the CLI has told Node to read as ES modules, by URL without a query. */
+const esmConfigs = new Set<string>();
+let hooked = false;
 
 /**
- * Imports the config. Node runs a TypeScript config by stripping its types, as it does any `.ts`
- * file. In a package whose `package.json` says `"type": "commonjs"`, Node reads a `.ts` or `.js`
- * file as CommonJS, so the config's `export default` fails. The config is always an ES module,
- * so it is then read again from a copy named `.mts`, in a folder of its own that is removed after.
+ * Imports the config, which is always an ES module. Node guesses a `.ts` or `.js` file's module
+ * type from `package.json`: with no `"type"` it reparses the file and prints a warning, and with
+ * `"type": "commonjs"` the config's `export default` fails. A load hook tells Node the type of the
+ * config file only, so neither happens. Node strips a TypeScript config's types, as it does any
+ * `.ts` file.
  */
 async function importConfig(configPath: string): Promise<{ default?: unknown }> {
-  try {
-    return (await import(`${pathToFileURL(configPath).href}?t=${Date.now()}`)) as {
-      default?: unknown;
-    };
-  } catch (error) {
-    if (configPath.endsWith('.mjs') || !READ_AS_COMMONJS.test(String(error))) throw error;
+  const url = pathToFileURL(configPath).href;
+  esmConfigs.add(url);
+  if (!hooked) {
+    hooked = true;
+    registerHooks({
+      load(target, context, next) {
+        if (!esmConfigs.has(target.split('?')[0]!)) return next(target, context);
+        const format = target.split('?')[0]!.endsWith('.ts') ? 'module-typescript' : 'module';
+        return next(target, { ...context, format });
+      },
+    });
   }
-  const dir = await mkdtemp(join(tmpdir(), 'stephook-config-'));
-  const copy = join(
-    dir,
-    configPath.endsWith('.ts') ? 'stephook.config.mts' : 'stephook.config.mjs',
-  );
-  try {
-    await copyFile(configPath, copy);
-    return (await import(pathToFileURL(copy).href)) as { default?: unknown };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  return (await import(`${url}?t=${Date.now()}`)) as { default?: unknown };
 }
 
 export async function loadProject(cwd: string): Promise<Project> {
