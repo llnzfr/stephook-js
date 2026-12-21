@@ -36,6 +36,18 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
 
+  # Every pinned script tag's integrity hash matches the file published on npm.
+  sri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/check-sri.mjs
+
   # The docs' vocabulary: .vale.ini and .vale/styles.
   vale:
     runs-on: ubuntu-latest
