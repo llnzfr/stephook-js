@@ -23,9 +23,6 @@ import { stephook } from '@stephook/sdk/browser';
 stephook.init({ siteKey: 'YOUR_SITE_KEY' });
 ```
 
-The config file is a TypeScript module. If Node warns that it reparses it as an ES module, add
-`"type": "module"` to your `package.json`.
-
 ## 2. Mark your elements
 
 Put `data-stephook-key` on the controls a task uses. Put it on the control itself, not on a wrapper:

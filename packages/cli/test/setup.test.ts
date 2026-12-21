@@ -60,27 +60,47 @@ describe('stephook init', () => {
 
 describe('stephook.config.ts', () => {
   // Vitest imports the config through its own loader, so this runs the built CLI under plain Node.
-  it('loads in a package that says it is CommonJS', { timeout: 60_000 }, async () => {
-    const out = await mkdtemp(join(tmpdir(), 'stephook-build-'));
-    await build({
-      config: fileURLToPath(new URL('../tsdown.config.ts', import.meta.url)),
-      entry: { cli: fileURLToPath(new URL('../src/cli.ts', import.meta.url)) },
-      outDir: out,
-      logLevel: 'silent',
-    });
-    const project = await mkdtemp(join(tmpdir(), 'stephook-cjs-'));
-    await writeFile(join(project, 'package.json'), JSON.stringify({ type: 'commonjs' }));
-    await writeFile(
-      join(project, 'stephook.config.ts'),
-      "const siteKey: string = 'us1_abc';\nexport default { siteKey };\n",
-    );
-    const result = spawnSync(process.execPath, [join(out, 'cli.js'), 'doctor'], {
-      cwd: project,
-      encoding: 'utf8',
-      env: { ...process.env, XDG_CONFIG_HOME: project, STEPHOOK_TOKEN: '' },
-    });
-    expect(result.stdout).toContain('stephook.config.ts links site key us1_abc');
-  });
+  it(
+    'loads with no warning, whatever package.json says of module types',
+    { timeout: 60_000 },
+    async () => {
+      const out = await mkdtemp(join(tmpdir(), 'stephook-build-'));
+      await build({
+        config: fileURLToPath(new URL('../tsdown.config.ts', import.meta.url)),
+        entry: { cli: fileURLToPath(new URL('../src/cli.ts', import.meta.url)) },
+        outDir: out,
+        logLevel: 'silent',
+      });
+      const cases: [pkg: Record<string, string>, file: string, source: string][] = [
+        [
+          {},
+          'stephook.config.ts',
+          "const siteKey: string = 'us1_abc';\nexport default { siteKey };\n",
+        ],
+        [
+          { type: 'commonjs' },
+          'stephook.config.ts',
+          "const siteKey: string = 'us1_abc';\nexport default { siteKey };\n",
+        ],
+        [{ type: 'module' }, 'stephook.config.ts', "export default { siteKey: 'us1_abc' };\n"],
+        [{}, 'stephook.config.js', "export default { siteKey: 'us1_abc' };\n"],
+      ];
+      for (const [pkg, file, source] of cases) {
+        const project = await mkdtemp(join(tmpdir(), 'stephook-types-'));
+        await writeFile(join(project, 'package.json'), JSON.stringify(pkg));
+        await writeFile(join(project, file), source);
+        const result = spawnSync(process.execPath, [join(out, 'cli.js'), 'doctor'], {
+          cwd: project,
+          encoding: 'utf8',
+          env: { ...process.env, XDG_CONFIG_HOME: project, STEPHOOK_TOKEN: '' },
+        });
+        expect(result.stdout, `${JSON.stringify(pkg)} ${file}`).toContain(
+          `${file} links site key us1_abc`,
+        );
+        expect(result.stderr, `${JSON.stringify(pkg)} ${file}`).not.toMatch(/warning/i);
+      }
+    },
+  );
 });
 
 describe('stephook doctor', () => {
