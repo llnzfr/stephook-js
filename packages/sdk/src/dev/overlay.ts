@@ -193,6 +193,15 @@ function stepsOf(journey: JourneyData) {
   });
 }
 
+/** The path without slashes at either end. A loop, not a regex: the prefix is the caller's. */
+function trimSlashes(path: string): string {
+  let start = 0;
+  let end = path.length;
+  while (start < end && path[start] === '/') start += 1;
+  while (end > start && path[end - 1] === '/') end -= 1;
+  return path.slice(start, end);
+}
+
 /**
  * Shows the development overlay: the page's journeys and the briefs that name them, each step's
  * marker and whether the page has it, the run as it goes, and a way to run a journey and to copy a
@@ -215,7 +224,7 @@ export function overlay(stephook: Stephook, options: OverlayOptions = {}): () =>
     return () => {};
   }
 
-  const prefix = `/${(options.briefPrefix ?? '/steps').replace(/^\/+|\/+$/g, '')}`;
+  const prefix = `/${trimSlashes(options.briefPrefix ?? '/steps')}`;
   const host = el(OVERLAY_TAG);
   const root = host.attachShadow({ mode: 'open' });
   root.append(el('style', {}, STYLE));
