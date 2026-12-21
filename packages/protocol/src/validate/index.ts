@@ -5,6 +5,7 @@ import { stepKinds, type JourneyData, type Step, type StepData, type StepKind } 
 import { kindsOf } from '../walk';
 import { metaSchema } from './meta';
 import {
+  adviseLink,
   adviseSteps,
   checkLinkRules,
   checkRules,
@@ -279,7 +280,7 @@ export function validateJourney(value: unknown): ValidationResult {
   if (Array.isArray(value.expose) && value.expose.length > 0 && value.tool === undefined) {
     errors.push({
       path: '$.tool',
-      message: `The journey is exposed to ${value.expose.join(', ')}, so it needs \`tool: { name, description }\` for agents to find and call it.`,
+      message: `The journey is offered ${value.expose.map((each) => (each === 'url' ? 'by link' : `through ${each === 'webmcp' ? 'WebMCP' : String(each)}`)).join(' and ')}, so it needs \`tool: { name, description }\` for agents to find and call it.`,
     });
   }
 
@@ -296,7 +297,9 @@ export function validateJourney(value: unknown): ValidationResult {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, journey: journey as unknown as JourneyData, warnings: adviseSteps(out.steps) };
+  const linked = Array.isArray(value.expose) && value.expose.includes('url');
+  const warnings = [...adviseSteps(out.steps), ...(linked ? adviseLink(value, out.steps) : [])];
+  return { ok: true, journey: journey as unknown as JourneyData, warnings };
 }
 
 /**
