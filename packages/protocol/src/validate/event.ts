@@ -86,6 +86,10 @@ const envelope = {
     label(64),
     'The variant of an experiment the visit is in, when there is one.',
   ).optional(),
+  rule: described(
+    label(64),
+    'On an event about a journey: the id of the targeting rule that matched the visitor.',
+  ).optional(),
   agent: described(
     z.enum(agentClasses),
     'Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate.',

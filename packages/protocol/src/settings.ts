@@ -1,3 +1,4 @@
+import type { AgentClass } from './event';
 import type { Adapter } from './journey';
 
 /**
@@ -28,4 +29,29 @@ export interface JourneySettings {
   tool?: { name?: string; description?: string };
   /** By step id: whether the user must confirm. */
   confirm?: Record<string, { required?: boolean }>;
+  /**
+   * Other descriptions of the journey's tool, by variant id, for a targeting rule to give. A
+   * variant changes the description only: the tool's name stays the same for every visitor.
+   */
+  variants?: Record<string, { description: string }>;
+  /**
+   * Who agents' ways in offer the journey to, in order: the first rule that matches the visitor
+   * decides, and with none `enabled` does. Kill switches come first and no rule overrides them.
+   * The observer records runs whatever a rule says.
+   */
+  targeting?: readonly TargetingRule[];
+}
+
+/** One targeting rule. Who the visitor is taken to be is an estimate: see `AgentClass`. */
+export interface TargetingRule {
+  /** Unique in the journey's rules. Events of a visit it matched carry it as `rule`. */
+  id: string;
+  /** The class of visitor it matches. */
+  agent: AgentClass;
+  /** For `signed` and `declared`: matches only the agent with this name. */
+  name?: string;
+  /** Whether the journey is offered to the visitors it matches. */
+  enabled: boolean;
+  /** The variant whose description they read. */
+  variant?: string;
 }

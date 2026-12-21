@@ -4,7 +4,7 @@ import { createBundleClient } from '../src/bundle';
 import { createBundleKeys, signBundle } from '../src/bundle/sign';
 import { createStephook } from '../src/shell';
 import type { Parts } from '../src/seams';
-import type { Recognizer } from '../src/agent';
+import type { Recognition, Recognizer } from '../src/agent';
 import { fakes, file, killed, omit, quote, settle } from './fakes';
 
 const claim = {
@@ -552,6 +552,84 @@ describe('who the visitor is taken to be', () => {
       { type: 'transition' },
     ]);
     expect(events[1]).not.toHaveProperty('agent');
+  });
+});
+
+describe('targeting by agent', () => {
+  const targeted = file({
+    'get-quote': {
+      variants: { short: { description: 'Quote, short' } },
+      targeting: [
+        { id: 'named', agent: 'declared', name: 'Some-Agent', enabled: true, variant: 'short' },
+        { id: 'unknown', agent: 'likely_agent', enabled: false },
+      ],
+    },
+  });
+
+  /** A recognizer whose visitor the test changes, as behaviour on the page would. */
+  function visitor(start: Recognition) {
+    let now = start;
+    const listeners = new Set<() => void>();
+    const fake: Recognizer = {
+      read: () => now,
+      stamp: () => ({ agent: now.agent, agentName: now.name }),
+      note: () => {},
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+    return {
+      fake,
+      become(next: Recognition) {
+        now = next;
+        for (const listener of listeners) listener();
+      },
+    };
+  }
+
+  it('offers no tool to a visitor a rule switches off, and keeps observing', async () => {
+    const { parts, driven, observed } = fakes(targeted);
+    const who = visitor({ agent: 'likely_agent', signals: ['webdriver'] });
+    const stephook = createStephook({ ...parts, recognize: () => who.fake });
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    await settle();
+    expect(driven.has('get-quote')).toBe(false);
+    expect(observed.has('get-quote')).toBe(true);
+  });
+
+  it('waits to offer a tool until it knows the visitor, and follows when that changes', async () => {
+    const { parts, driven, observed } = fakes(targeted);
+    const who = visitor({ agent: 'human', signals: [] });
+    let loaded!: (recognizer: Recognizer) => void;
+    const stephook = createStephook({
+      ...parts,
+      recognize: () => new Promise((resolve) => (loaded = resolve)),
+    });
+    const events: SentEvent[] = [];
+    stephook.on('event', (event) => events.push(event as never));
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    expect(driven.has('get-quote')).toBe(false);
+    loaded(who.fake);
+    await settle();
+    await settle();
+    expect(driven.has('get-quote')).toBe(true);
+
+    who.become({ agent: 'likely_agent', signals: ['instant_fill', 'machine_typing'] });
+    expect(driven.has('get-quote')).toBe(false);
+    observed.get('get-quote')!.emit({ type: 'transition', stepId: 'zip' });
+    expect(events.at(-1)).toMatchObject({ agent: 'likely_agent', rule: 'unknown' });
+
+    who.become({ agent: 'declared', name: 'Some-Agent', signals: ['agent_user_agent'] });
+    await settle();
+    await settle();
+    const context = driven.get('get-quote')!;
+    expect(context.toolName).toBe('get_quote');
+    expect(context.toolDescription()).toBe('Quote, short');
+    observed.get('get-quote')!.emit({ type: 'transition', stepId: 'zip' });
+    expect(events.at(-1)).toMatchObject({ rule: 'named', variant: 'short' });
   });
 });
 

@@ -267,6 +267,7 @@ export interface EventEnvelope {
     journeyVersion?: string;
     // (undocumented)
     personId?: string;
+    rule?: string;
     runId?: string;
     // (undocumented)
     schemaVersion: number;
@@ -589,10 +590,14 @@ export interface JourneySettings {
     }>;
     enabled?: boolean;
     expose?: readonly Adapter[];
+    targeting?: readonly TargetingRule[];
     tool?: {
         description?: string;
         name?: string;
     };
+    variants?: Record<string, {
+        description: string;
+    }>;
 }
 
 // @public
@@ -1024,6 +1029,15 @@ export interface StepState {
     type: 'step';
     url?: string;
     value?: string;
+}
+
+// @public
+export interface TargetingRule {
+    agent: AgentClass;
+    enabled: boolean;
+    id: string;
+    name?: string;
+    variant?: string;
 }
 
 // @public (undocumented)

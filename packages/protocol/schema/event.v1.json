@@ -90,6 +90,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
+        },
         "agent": {
           "type": "string",
           "enum": [
@@ -237,6 +243,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",
@@ -436,6 +448,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",
@@ -643,6 +661,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
+        },
         "agent": {
           "type": "string",
           "enum": [
@@ -833,6 +857,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",
@@ -1067,6 +1097,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
+        },
         "agent": {
           "type": "string",
           "enum": [
@@ -1241,6 +1277,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
+        },
         "agent": {
           "type": "string",
           "enum": [
@@ -1371,6 +1413,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",
@@ -1505,6 +1553,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",
@@ -1685,6 +1739,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",
@@ -1882,6 +1942,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
+        },
         "agent": {
           "type": "string",
           "enum": [
@@ -2053,6 +2119,12 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
+        },
         "agent": {
           "type": "string",
           "enum": [
@@ -2182,6 +2254,12 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "On an event about a journey: the id of the targeting rule that matched the visitor."
         },
         "agent": {
           "type": "string",

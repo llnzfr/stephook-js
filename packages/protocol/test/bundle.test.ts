@@ -193,6 +193,60 @@ describe('validateBundle', () => {
     expect(errorsOf(bundle(rest))).toEqual([{ path, message: expect.stringMatching(message) }]);
   });
 
+  it('takes targeting rules and the variants they give', () => {
+    const targeted = settings({
+      variants: { short: { description: 'Buy it' } },
+      targeting: [
+        { id: 'named', agent: 'declared', name: 'Some-Agent', enabled: true, variant: 'short' },
+        { id: 'unknown', agent: 'likely_agent', enabled: false },
+      ],
+    });
+    expect(validateBundle(targeted)).toEqual({ ok: true, bundle: targeted, warnings: [] });
+    expect(matches(targeted)).toBe(true);
+  });
+
+  it.each<[string, JourneySettings, string, RegExp]>([
+    [
+      'two rules with one id',
+      {
+        targeting: [
+          { id: 'a', agent: 'human', enabled: true },
+          { id: 'a', agent: 'likely_agent', enabled: false },
+        ],
+      },
+      '$.settings.journeys.buy-policy.targeting[1].id',
+      /Another rule has the id "a"/,
+    ],
+    [
+      'a name on a class that has none',
+      { targeting: [{ id: 'a', agent: 'likely_agent', name: 'Some-Agent', enabled: false }] },
+      '$.settings.journeys.buy-policy.targeting[0].name',
+      /Only a signed or declared agent/,
+    ],
+    [
+      'a variant the settings lack',
+      { targeting: [{ id: 'a', agent: 'declared', enabled: true, variant: 'short' }] },
+      '$.settings.journeys.buy-policy.targeting[0].variant',
+      /no variant "short"/,
+    ],
+    [
+      'a class that is not one',
+      { targeting: [{ id: 'a', agent: 'robot', enabled: true }] } as never,
+      '$.settings.journeys.buy-policy.targeting[0].agent',
+      /./,
+    ],
+    [
+      'a variant that changes the name',
+      { variants: { short: { name: 'buy', description: 'Buy it' } } } as never,
+      '$.settings.journeys.buy-policy.variants.short',
+      /Unknown field: "name"/,
+    ],
+  ])('refuses %s in targeting', (_, journey, path, message) => {
+    expect(errorsOf(settings(journey))).toEqual([
+      { path, message: expect.stringMatching(message) },
+    ]);
+  });
+
   it('limits a tool description to 1024 characters', () => {
     expect(validateBundle(tool({ description: 'a'.repeat(1024) })).ok).toBe(true);
     expect(errorsOf(tool({ description: 'a'.repeat(1025) }))).toEqual([
