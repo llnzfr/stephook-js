@@ -22,6 +22,39 @@ export const installs = ['npm', 'script'] as const;
 export type Install = (typeof installs)[number];
 
 /**
+ * Who the SDK takes the visitor to be, from cooperative signals on the page. Always an estimate,
+ * except where an agent called a journey's tool, which the run's `channel` says exactly.
+ *
+ * - `signed`: the agent proved who it is with a signature. Only a server sees one, never the page.
+ * - `declared`: the agent says it is one, in its user agent or by calling a tool.
+ * - `likely_agent`: an automation flag, or two kinds of machine-like behaviour.
+ * - `human`: none of those.
+ *
+ * Stored: never rename or remove one.
+ */
+export const agentClasses = ['signed', 'declared', 'likely_agent', 'human'] as const;
+
+export type AgentClass = (typeof agentClasses)[number];
+
+/**
+ * The signals the SDK uses to tell an agent from a person. Each is cooperative: it is read, never
+ * provoked. Stored: never rename or remove one.
+ */
+export const agentSignals = [
+  'webmcp_call',
+  'agent_user_agent',
+  'webdriver',
+  'automation_globals',
+  'headless_user_agent',
+  'untrusted_events',
+  'no_pointer_movement',
+  'instant_fill',
+  'machine_typing',
+] as const;
+
+export type AgentSignal = (typeof agentSignals)[number];
+
+/**
  * Augment this with your site's journeys and their step ids, and events complete and type-check:
  *
  * ```ts
@@ -97,6 +130,10 @@ export interface EventEnvelope {
   channel?: RunChannel;
   /** The variant of an experiment the visit is in, when there is one. */
   variant?: string;
+  /** Who the SDK takes the visitor to be, when the page tells. An estimate: see `AgentClass`. */
+  agent?: AgentClass;
+  /** The agent's own name for itself, from its user agent, when it gives one. */
+  agentName?: string;
 }
 
 /** What a run carries on each of its events. */
@@ -192,6 +229,8 @@ export type RunEndedEvent = EventEnvelope &
       ms: number;
       /** The fields the journey's goal names, from the response that met it. Nothing else. */
       report?: Record<string, unknown>;
+      /** The signals that had fired in the visit by the end of the run, to tune `agent` against. */
+      agentSignals?: AgentSignal[];
     }
   >;
 

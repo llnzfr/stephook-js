@@ -24,21 +24,23 @@ No event holds what a person typed, what the page showed, or a link. The one exc
 Each event has a `type`, which is one of `run_started`, `transition`, `step_error`, `confirm`, `run_ended`, `partial_fill`, `unknown_journey`, `link_ignored`, `link_performed`, `tool_call`, `connection`, `settings_rejected`, `sdk_error`.
 It also has these fields.
 
-| Field           | Present         | Holds                                    | What it says                                                                                                                       |
-| --------------- | --------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion` | Always          | `1`                                      | The version of this format. It goes up when a field's meaning changes or a field goes.                                             |
-| `eventId`       | Always          | Text, at most 64 characters              | Random, one per event: an event received twice is counted once.                                                                    |
-| `at`            | Always          | A whole number                           | When it happened by the page's clock, in milliseconds since 1970. For order within a run.                                          |
-| `site`          | When it applies | Text, at most 128 characters             | The site key.                                                                                                                      |
-| `configHash`    | When it applies | 64 hexadecimal characters                | Names the content of the bundle in use.                                                                                            |
-| `bundleVersion` | When it applies | A whole number                           | The release of the bundle in use.                                                                                                  |
-| `source`        | Always          | `stephook`, `saved`, `local`, `defaults` | Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none. |
-| `sdkVersion`    | Always          | Text, at most 32 characters              | The version of the SDK on the page.                                                                                                |
-| `install`       | Always          | `npm`, `script`                          | How the SDK got onto the page.                                                                                                     |
-| `sessionId`     | When it applies | Text, at most 128 characters             | The page's own analytics id for the visit, when its code gives one.                                                                |
-| `personId`      | When it applies | Text, at most 128 characters             | The page's own analytics id for the person, when its code gives one.                                                               |
-| `intent`        | When it applies | An intent                                | The journey's intent, on an event about a journey.                                                                                 |
-| `variant`       | When it applies | Text, at most 64 characters              | The variant of an experiment the visit is in, when there is one.                                                                   |
+| Field           | Present         | Holds                                         | What it says                                                                                                                       |
+| --------------- | --------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion` | Always          | `1`                                           | The version of this format. It goes up when a field's meaning changes or a field goes.                                             |
+| `eventId`       | Always          | Text, at most 64 characters                   | Random, one per event: an event received twice is counted once.                                                                    |
+| `at`            | Always          | A whole number                                | When it happened by the page's clock, in milliseconds since 1970. For order within a run.                                          |
+| `site`          | When it applies | Text, at most 128 characters                  | The site key.                                                                                                                      |
+| `configHash`    | When it applies | 64 hexadecimal characters                     | Names the content of the bundle in use.                                                                                            |
+| `bundleVersion` | When it applies | A whole number                                | The release of the bundle in use.                                                                                                  |
+| `source`        | Always          | `stephook`, `saved`, `local`, `defaults`      | Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none. |
+| `sdkVersion`    | Always          | Text, at most 32 characters                   | The version of the SDK on the page.                                                                                                |
+| `install`       | Always          | `npm`, `script`                               | How the SDK got onto the page.                                                                                                     |
+| `sessionId`     | When it applies | Text, at most 128 characters                  | The page's own analytics id for the visit, when its code gives one.                                                                |
+| `personId`      | When it applies | Text, at most 128 characters                  | The page's own analytics id for the person, when its code gives one.                                                               |
+| `intent`        | When it applies | An intent                                     | The journey's intent, on an event about a journey.                                                                                 |
+| `variant`       | When it applies | Text, at most 64 characters                   | The variant of an experiment the visit is in, when there is one.                                                                   |
+| `agent`         | When it applies | `signed`, `declared`, `likely_agent`, `human` | Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate.                                         |
+| `agentName`     | When it applies | Text, at most 64 characters                   | The agent's own name for itself, from its user agent, when it gives one.                                                           |
 
 A handler on the page also gets `error` on `sdk_error` and `connection` when something was
 thrown. It can hold anything, so it stays on the page. StepHook receives only `thrown`.
@@ -125,6 +127,7 @@ A run is over. Two facts: how the journey went (path), and whether its goal was 
 | `marker`         | When it applies | A name                                                           | The data-stephook-key the step looks for.                                                                                           |
 | `ms`             | Always          | A whole number                                                   | How long the run took, over every page it crossed, in milliseconds.                                                                 |
 | `report`         | When it applies | An object                                                        | The fields the journey's goal names, from the response that met it. Nothing else of the response.                                   |
+| `agentSignals`   | When it applies | A list of names                                                  | The signals that had fired in the visit by the end of the run.                                                                      |
 
 ## `partial_fill`
 

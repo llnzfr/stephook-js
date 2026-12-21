@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  agentClasses,
+  agentSignals,
   BATCH_MAX_EVENTS,
   bindings,
   bundleRejections,
@@ -83,6 +85,14 @@ const envelope = {
   variant: described(
     label(64),
     'The variant of an experiment the visit is in, when there is one.',
+  ).optional(),
+  agent: described(
+    z.enum(agentClasses),
+    'Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate.',
+  ).optional(),
+  agentName: described(
+    label(64),
+    "The agent's own name for itself, from its user agent, when it gives one.",
   ).optional(),
 };
 
@@ -187,6 +197,10 @@ const kinds = [
       report: described(
         z.record(z.string().max(128), z.unknown()),
         "The fields the journey's goal names, from the response that met it. Nothing else of the response.",
+      ).optional(),
+      agentSignals: described(
+        z.array(z.enum(agentSignals)).max(agentSignals.length),
+        'The signals that had fired in the visit by the end of the run.',
       ).optional(),
     },
   ),

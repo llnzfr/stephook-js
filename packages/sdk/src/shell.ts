@@ -8,6 +8,7 @@ import {
   type MachineDefinition,
   type PerformChannel,
 } from '@stephook/protocol';
+import type { Recognizer } from './agent';
 import type { Run } from './engine';
 import { createEventBus, type EventHandler, type StephookEvent } from './events';
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
@@ -140,8 +141,10 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${String(Math.random
 export function createStephook(parts: Parts): Stephook {
   const registry = new Map<string, Registered>();
   let ids: { sessionId?: string | undefined; personId?: string | undefined } = {};
+  let recognizer: Recognizer | undefined;
   // The bus leaves out what is not there.
-  const bus = createEventBus(({ journeyId }) => ({
+  const bus = createEventBus((event) => ({
+    ...recognizer?.stamp(event),
     schemaVersion: EVENT_SCHEMA_VERSION,
     eventId: newId(),
     site: options?.siteKey,
@@ -151,7 +154,8 @@ export function createStephook(parts: Parts): Stephook {
     sdkVersion,
     install: parts.install ?? 'npm',
     ...ids,
-    intent: journeyId === undefined ? undefined : registry.get(journeyId)?.journey.intent,
+    intent:
+      event.journeyId === undefined ? undefined : registry.get(event.journeyId)?.journey.intent,
   }));
   const { guard, report } = bus;
   const loading = new Map<Adapter, Promise<AgentAdapter | undefined>>();
@@ -635,6 +639,15 @@ export function createStephook(parts: Parts): Stephook {
         }
         options = { ...input };
         const { siteKey, bundleUrl, journeys = [], debug } = options;
+        if (parts.recognize) {
+          const { recognize } = parts;
+          Promise.resolve()
+            .then(recognize)
+            .then((made) => {
+              recognizer = made;
+            })
+            .catch((error: unknown) => report('agent', error));
+        }
         if (debug) {
           bus.on('sdk_error', ({ during, error }) => console.error(`[stephook] ${during}:`, error));
         }

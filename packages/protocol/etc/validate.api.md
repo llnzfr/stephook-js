@@ -864,11 +864,18 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         journeyId: z.ZodString;
         journeyVersion: z.ZodString;
         runId: z.ZodString;
         type: z.ZodLiteral<"run_started">;
-        variant: z.ZodOptional<z.ZodString>;
         channel: z.ZodEnum<{
             bot: "bot";
             page: "page";
@@ -1239,9 +1246,16 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         stepId: z.ZodString;
         type: z.ZodLiteral<"transition">;
-        variant: z.ZodOptional<z.ZodString>;
         stepKind: z.ZodOptional<z.ZodEnum<{
             branch: "branch";
             choose: "choose";
@@ -1634,11 +1648,18 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         journeyId: z.ZodString;
         journeyVersion: z.ZodOptional<z.ZodString>;
         runId: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"step_error">;
-        variant: z.ZodOptional<z.ZodString>;
         channel: z.ZodOptional<z.ZodEnum<{
             bot: "bot";
             page: "page";
@@ -2035,9 +2056,16 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         stepId: z.ZodString;
         type: z.ZodLiteral<"confirm">;
-        variant: z.ZodOptional<z.ZodString>;
         stepKind: z.ZodOptional<z.ZodEnum<{
             branch: "branch";
             choose: "choose";
@@ -2431,8 +2459,15 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
-        type: z.ZodLiteral<"run_ended">;
         variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
+        type: z.ZodLiteral<"run_ended">;
         path: z.ZodEnum<{
             abandoned: "abandoned";
             completed: "completed";
@@ -2456,11 +2491,22 @@ export const eventBatchSchema: z.ZodObject<{
             timeout: "timeout";
             unexpected: "unexpected";
         }>>;
-        journeyId: z.ZodString;
-        journeyVersion: z.ZodString;
         marker: z.ZodOptional<z.ZodString>;
         ms: z.ZodInt;
         report: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        agentSignals: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            agent_user_agent: "agent_user_agent";
+            automation_globals: "automation_globals";
+            headless_user_agent: "headless_user_agent";
+            instant_fill: "instant_fill";
+            machine_typing: "machine_typing";
+            no_pointer_movement: "no_pointer_movement";
+            untrusted_events: "untrusted_events";
+            webdriver: "webdriver";
+            webmcp_call: "webmcp_call";
+        }>>>;
+        journeyId: z.ZodString;
+        journeyVersion: z.ZodString;
         runId: z.ZodString;
         channel: z.ZodEnum<{
             bot: "bot";
@@ -2832,6 +2878,14 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         ignored: z.ZodArray<z.ZodString>;
         invalid: z.ZodArray<z.ZodString>;
         journeyId: z.ZodString;
@@ -2839,7 +2893,6 @@ export const eventBatchSchema: z.ZodObject<{
         runId: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"partial_fill">;
         unknown: z.ZodInt;
-        variant: z.ZodOptional<z.ZodString>;
         via: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
         at: z.ZodInt;
@@ -3204,9 +3257,16 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         name: z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"invalid">]>;
         type: z.ZodLiteral<"unknown_journey">;
-        variant: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
         at: z.ZodInt;
         bundleVersion: z.ZodOptional<z.ZodInt>;
@@ -3570,9 +3630,16 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         journeyId: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"link_ignored">;
-        variant: z.ZodOptional<z.ZodString>;
         reason: z.ZodEnum<{
             framed: "framed";
             no_confirm: "no_confirm";
@@ -3944,10 +4011,17 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         journeyId: z.ZodString;
         runId: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"link_performed">;
-        variant: z.ZodOptional<z.ZodString>;
         status: z.ZodEnum<{
             abandoned: "abandoned";
             completed: "completed";
@@ -4340,9 +4414,16 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         toolName: z.ZodString;
         type: z.ZodLiteral<"tool_call">;
-        variant: z.ZodOptional<z.ZodString>;
         channel: z.ZodEnum<{
             bot: "bot";
             page: "page";
@@ -4744,13 +4825,20 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         journeyId: z.ZodString;
         ok: z.ZodBoolean;
         protocol: z.ZodString;
         protocolVersion: z.ZodOptional<z.ZodString>;
         toolName: z.ZodString;
         type: z.ZodLiteral<"connection">;
-        variant: z.ZodOptional<z.ZodString>;
         binding: z.ZodOptional<z.ZodEnum<{
             native: "native";
             other: "other";
@@ -5128,8 +5216,15 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
-        type: z.ZodLiteral<"settings_rejected">;
         variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
+        type: z.ZodLiteral<"settings_rejected">;
         reason: z.ZodEnum<{
             bad_shape: "bad_shape";
             bad_signature: "bad_signature";
@@ -5502,11 +5597,18 @@ export const eventBatchSchema: z.ZodObject<{
             [x: `view.return.${string}`]: `view.return.${string}`;
             [x: `view.subscription.${string}`]: `view.subscription.${string}`;
         }>>;
+        variant: z.ZodOptional<z.ZodString>;
+        agent: z.ZodOptional<z.ZodEnum<{
+            declared: "declared";
+            human: "human";
+            likely_agent: "likely_agent";
+            signed: "signed";
+        }>>;
+        agentName: z.ZodOptional<z.ZodString>;
         during: z.ZodString;
         journeyId: z.ZodOptional<z.ZodString>;
         thrown: z.ZodString;
         type: z.ZodLiteral<"sdk_error">;
-        variant: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>], "type">>;
 }, z.core.$strict>;
 
@@ -5874,11 +5976,18 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     journeyId: z.ZodString;
     journeyVersion: z.ZodString;
     runId: z.ZodString;
     type: z.ZodLiteral<"run_started">;
-    variant: z.ZodOptional<z.ZodString>;
     channel: z.ZodEnum<{
         bot: "bot";
         page: "page";
@@ -6249,9 +6358,16 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     stepId: z.ZodString;
     type: z.ZodLiteral<"transition">;
-    variant: z.ZodOptional<z.ZodString>;
     stepKind: z.ZodOptional<z.ZodEnum<{
         branch: "branch";
         choose: "choose";
@@ -6644,11 +6760,18 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     journeyId: z.ZodString;
     journeyVersion: z.ZodOptional<z.ZodString>;
     runId: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"step_error">;
-    variant: z.ZodOptional<z.ZodString>;
     channel: z.ZodOptional<z.ZodEnum<{
         bot: "bot";
         page: "page";
@@ -7045,9 +7168,16 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     stepId: z.ZodString;
     type: z.ZodLiteral<"confirm">;
-    variant: z.ZodOptional<z.ZodString>;
     stepKind: z.ZodOptional<z.ZodEnum<{
         branch: "branch";
         choose: "choose";
@@ -7441,8 +7571,15 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
-    type: z.ZodLiteral<"run_ended">;
     variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
+    type: z.ZodLiteral<"run_ended">;
     path: z.ZodEnum<{
         abandoned: "abandoned";
         completed: "completed";
@@ -7466,11 +7603,22 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         timeout: "timeout";
         unexpected: "unexpected";
     }>>;
-    journeyId: z.ZodString;
-    journeyVersion: z.ZodString;
     marker: z.ZodOptional<z.ZodString>;
     ms: z.ZodInt;
     report: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    agentSignals: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        agent_user_agent: "agent_user_agent";
+        automation_globals: "automation_globals";
+        headless_user_agent: "headless_user_agent";
+        instant_fill: "instant_fill";
+        machine_typing: "machine_typing";
+        no_pointer_movement: "no_pointer_movement";
+        untrusted_events: "untrusted_events";
+        webdriver: "webdriver";
+        webmcp_call: "webmcp_call";
+    }>>>;
+    journeyId: z.ZodString;
+    journeyVersion: z.ZodString;
     runId: z.ZodString;
     channel: z.ZodEnum<{
         bot: "bot";
@@ -7842,6 +7990,14 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     ignored: z.ZodArray<z.ZodString>;
     invalid: z.ZodArray<z.ZodString>;
     journeyId: z.ZodString;
@@ -7849,7 +8005,6 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
     runId: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"partial_fill">;
     unknown: z.ZodInt;
-    variant: z.ZodOptional<z.ZodString>;
     via: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
     at: z.ZodInt;
@@ -8214,9 +8369,16 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     name: z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"invalid">]>;
     type: z.ZodLiteral<"unknown_journey">;
-    variant: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
     at: z.ZodInt;
     bundleVersion: z.ZodOptional<z.ZodInt>;
@@ -8580,9 +8742,16 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     journeyId: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"link_ignored">;
-    variant: z.ZodOptional<z.ZodString>;
     reason: z.ZodEnum<{
         framed: "framed";
         no_confirm: "no_confirm";
@@ -8954,10 +9123,17 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     journeyId: z.ZodString;
     runId: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"link_performed">;
-    variant: z.ZodOptional<z.ZodString>;
     status: z.ZodEnum<{
         abandoned: "abandoned";
         completed: "completed";
@@ -9350,9 +9526,16 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     toolName: z.ZodString;
     type: z.ZodLiteral<"tool_call">;
-    variant: z.ZodOptional<z.ZodString>;
     channel: z.ZodEnum<{
         bot: "bot";
         page: "page";
@@ -9754,13 +9937,20 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     journeyId: z.ZodString;
     ok: z.ZodBoolean;
     protocol: z.ZodString;
     protocolVersion: z.ZodOptional<z.ZodString>;
     toolName: z.ZodString;
     type: z.ZodLiteral<"connection">;
-    variant: z.ZodOptional<z.ZodString>;
     binding: z.ZodOptional<z.ZodEnum<{
         native: "native";
         other: "other";
@@ -10138,8 +10328,15 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
-    type: z.ZodLiteral<"settings_rejected">;
     variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
+    type: z.ZodLiteral<"settings_rejected">;
     reason: z.ZodEnum<{
         bad_shape: "bad_shape";
         bad_signature: "bad_signature";
@@ -10512,11 +10709,18 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         [x: `view.return.${string}`]: `view.return.${string}`;
         [x: `view.subscription.${string}`]: `view.subscription.${string}`;
     }>>;
+    variant: z.ZodOptional<z.ZodString>;
+    agent: z.ZodOptional<z.ZodEnum<{
+        declared: "declared";
+        human: "human";
+        likely_agent: "likely_agent";
+        signed: "signed";
+    }>>;
+    agentName: z.ZodOptional<z.ZodString>;
     during: z.ZodString;
     journeyId: z.ZodOptional<z.ZodString>;
     thrown: z.ZodString;
     type: z.ZodLiteral<"sdk_error">;
-    variant: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>], "type">;
 
 // @public (undocumented)
@@ -11487,9 +11691,9 @@ export type ValidationResult = {
 //
 // dist/validate.d.ts:475:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
 // dist/validate.d.ts:484:3 - (ae-forgotten-export) The symbol "Catalog" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11408:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11415:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11426:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11612:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11619:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11630:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 
