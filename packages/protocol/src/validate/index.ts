@@ -4,7 +4,13 @@ import { toStepData } from '../data';
 import { stepKinds, type JourneyData, type Step, type StepData, type StepKind } from '../journey';
 import { kindsOf } from '../walk';
 import { metaSchema } from './meta';
-import { checkLinkRules, checkRules, type LocatedStep, type ValidationError } from './rules';
+import {
+  adviseSteps,
+  checkLinkRules,
+  checkRules,
+  type LocatedStep,
+  type ValidationError,
+} from './rules';
 import { doneByMarker, doneByResponse, journeyShape, KEY, PAGE, stepSchemas } from './schema';
 
 export { buildMachineJsonSchema, MACHINE_SCHEMA_ID, machineSchema } from './machine';
@@ -288,7 +294,7 @@ export function validateJourney(value: unknown): ValidationResult {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, journey: journey as unknown as JourneyData, warnings: [] };
+  return { ok: true, journey: journey as unknown as JourneyData, warnings: adviseSteps(out.steps) };
 }
 
 /**

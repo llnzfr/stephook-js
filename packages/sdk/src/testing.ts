@@ -13,6 +13,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 export { expectJourney, JourneyExpectationError, type JourneyExpectation } from './testing/expect';
 export { journeysFrom, provideJourneys, type JourneysSource } from './testing/journeys';
 export { openJourneyLink, type LinkOptions, type LinkRun } from './testing/link';
-export { runJourney, type JourneyRun, type MarkerFault, type RunOptions } from './testing/run';
+export {
+  runJourney,
+  type ConfirmCheck,
+  type JourneyRun,
+  type MarkerFault,
+  type RunOptions,
+} from './testing/run';
 export type { HeardEvent } from './testing/page';
 export type { PerformError, PerformStatus } from './perform/result';

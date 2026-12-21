@@ -62,6 +62,7 @@ const stepStates = {
     value,
     required: z.literal(false).optional(),
     level: z.enum(confirmLevels),
+    approved: marker.optional(),
     on: z.strictObject({ approve: target, decline: target }),
     ...base,
   }),

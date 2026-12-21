@@ -122,6 +122,10 @@ export function stepSchemas<T extends z.ZodType>(step: T) {
         z.enum(confirmLevels),
         "How the site's control confirms. Defaults to ask.",
       ).optional(),
+      approved: described(
+        key(),
+        'With level out-of-band: the marker of the element the site shows once the user has approved elsewhere. The step is approved when it appears.',
+      ).optional(),
       ...base,
     }),
     branch: z.strictObject({

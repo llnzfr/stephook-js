@@ -94,6 +94,8 @@ export function markersOf(journey: JourneyData): { key: string; step?: string }[
       const key = keyOf((step as unknown as Record<string, unknown>)[kind]);
       if (key !== undefined) out.push({ key, step: stepId(step) });
     }
+    // An out-of-band confirm waits for the element the site shows once approval arrives.
+    if (step.approved !== undefined) out.push({ key: step.approved, step: stepId(step) });
     for (const branch of (step as StepData & { branch?: { when: { marker: string } }[] }).branch ??
       []) {
       out.push({ key: branch.when.marker, step: stepId(step) });

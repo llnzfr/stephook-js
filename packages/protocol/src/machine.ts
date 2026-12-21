@@ -181,6 +181,8 @@ export interface StepState {
   required?: false;
   /** How the site's control confirms, at a `confirm`. */
   level?: ConfirmLevel;
+  /** At an out-of-band `confirm`: the marker that appears once the user approved elsewhere. */
+  approved?: string;
   /** What a `read` turns its text into. */
   schema?: JsonSchema;
   on?: Exits;
@@ -267,6 +269,7 @@ export function compileJourney(data: JourneyData, options: CompileOptions = {}):
       if (step.confirm !== undefined) {
         if (step.required === false) own.required = false;
         own.level = step.level ?? 'ask';
+        if (step.approved !== undefined) own.approved = step.approved;
         own.on = { approve: next, decline: 'declined' };
       } else {
         if (step.read !== undefined && step.schema !== undefined) own.schema = step.schema;

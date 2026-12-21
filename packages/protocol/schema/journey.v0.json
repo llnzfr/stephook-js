@@ -606,6 +606,11 @@
               ],
               "description": "How the site's control confirms. Defaults to ask."
             },
+            "approved": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$",
+              "description": "With level out-of-band: the marker of the element the site shows once the user has approved elsewhere. The step is approved when it appears."
+            },
             "id": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",

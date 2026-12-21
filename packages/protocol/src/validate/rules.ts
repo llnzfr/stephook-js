@@ -21,6 +21,17 @@ const ACTION_STEPS = ['fill', 'choose', 'click', 'waitFor'] as const;
 /** The types a `read` can turn the page's text into. */
 const READ_TYPES = ['string', 'number', 'integer', 'boolean'];
 
+/** What is valid but worth fixing in a journey's steps. */
+export function adviseSteps(steps: LocatedStep[]): ValidationError[] {
+  return steps
+    .filter(({ step }) => step.level === 'out-of-band' && step.approved === undefined)
+    .map(({ path }) => ({
+      path,
+      message:
+        "An out-of-band confirm has no `approved` marker, so the run can't tell when the user approved elsewhere: it waits for the site's own control. Name the element the site shows once approval arrives.",
+    }));
+}
+
 export function checkRules(steps: LocatedStep[]): ValidationError[] {
   const errors: ValidationError[] = [];
   const seen = new Map<string, string>();
@@ -47,6 +58,13 @@ export function checkRules(steps: LocatedStep[]): ValidationError[] {
       errors.push({
         path,
         message: `"${id}" names a state of every run. Give the step another \`id\`.`,
+      });
+    }
+    if (step.approved !== undefined && step.level !== 'out-of-band') {
+      errors.push({
+        path: `${path}.approved`,
+        message:
+          "Only an out-of-band confirm waits for an `approved` marker. Set `level: 'out-of-band'`, or remove `approved`.",
       });
     }
     const readType = step.read !== undefined ? step.schema?.type : undefined;

@@ -108,14 +108,15 @@ Click the marked element.
 
 The user approves on the site's own control with this marker.
 
-| Field      |          | Holds                                    | What it says                                                                                                           |
-| ---------- | -------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `confirm`  | Required | A name, or An object with `key`, `value` | The user approves on the site's own control with this marker.                                                          |
-| `required` | Optional | `true` or `false`                        |                                                                                                                        |
-| `level`    | Optional | `ask`, `passkey`, `out-of-band`          | How the site's control confirms. Defaults to ask.                                                                      |
-| `id`       | Optional | A name                                   | Names the step.                                                                                                        |
-| `timeout`  | Optional | A whole number                           |                                                                                                                        |
-| `maxGap`   | Optional | A whole number                           | Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind. |
+| Field      |          | Holds                                    | What it says                                                                                                                                 |
+| ---------- | -------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm`  | Required | A name, or An object with `key`, `value` | The user approves on the site's own control with this marker.                                                                                |
+| `required` | Optional | `true` or `false`                        |                                                                                                                                              |
+| `level`    | Optional | `ask`, `passkey`, `out-of-band`          | How the site's control confirms. Defaults to ask.                                                                                            |
+| `approved` | Optional | A name                                   | With level out-of-band: the marker of the element the site shows once the user has approved elsewhere. The step is approved when it appears. |
+| `id`       | Optional | A name                                   | Names the step.                                                                                                                              |
+| `timeout`  | Optional | A whole number                           |                                                                                                                                              |
+| `maxGap`   | Optional | A whole number                           | Milliseconds with nothing happening on the page, at this step, before the run is abandoned as stale. Defaults by kind.                       |
 
 ### `branch`
 

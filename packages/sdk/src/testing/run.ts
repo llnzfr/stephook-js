@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { stepId, walkSteps, type JourneyData, type RunGoal } from '@stephook/protocol';
+import {
+  stepId,
+  walkSteps,
+  type ConfirmLevel,
+  type JourneyData,
+  type RunGoal,
+  type StepData,
+} from '@stephook/protocol';
 import type { PerformError, PerformResult, PerformStatus } from '../perform/result';
 import { journeysFrom, type JourneysSource } from './journeys';
 import { listen, type HeardEvent, type PageState } from './page';
@@ -32,6 +39,26 @@ export interface MarkerFault {
   found?: string;
 }
 
+/**
+ * What the helper found about one confirmation: whether the site's control needs the person at the
+ * level the journey declares.
+ *
+ * - `ok`: it does, as far as the helper can tell.
+ * - `no_user_verification`: a `passkey` step whose control did not ask for a passkey with user
+ *   verification (`navigator.credentials.get` with `userVerification: 'required'`).
+ * - `no_approved_marker`: an `out-of-band` step with no `approved` marker, so pressing the control
+ *   passes it.
+ * - `not_checked`: a `passkey` step in a browser other than Chromium, where the helper can't check.
+ */
+export interface ConfirmCheck {
+  /** The step's id. */
+  step: string;
+  level: ConfirmLevel;
+  /** The `data-stephook-key` of the site's control. */
+  marker: string;
+  result: 'ok' | 'no_user_verification' | 'no_approved_marker' | 'not_checked';
+}
+
 /** How a run went. Pass it to `expectJourney`. */
 export interface JourneyRun {
   /** The journey's id. */
@@ -52,6 +79,8 @@ export interface JourneyRun {
   report?: Record<string, unknown>;
   /** What `perform` said to do next. */
   message?: string;
+  /** Each confirmation the helper answered, and what it found about the site's control. */
+  confirmations: ConfirmCheck[];
   /** Every SDK event the run produced, in order. */
   events: HeardEvent[];
 }
@@ -86,14 +115,82 @@ function stepsOf(data: JourneyData | undefined) {
 const attr = (key: string, value?: string) =>
   `[data-stephook-key="${key}"]${value === undefined ? '' : `[data-stephook-value="${value}"]`}`;
 
-/** Presses the site's own control for a confirmation, or throws what the page lacks. */
-async function answer(page: Page, data: JourneyData, id: string, how: 'accept' | 'decline') {
+/** How long a control has, once pressed, to ask for a passkey. */
+const PASSKEY_WAIT = 1_000;
+
+/**
+ * Watches for a passkey request in Chromium, with a virtual authenticator so that no browser prompt
+ * opens. Returns what it saw once the control was pressed, or `undefined` in another browser.
+ */
+async function watchPasskey(page: Page) {
+  if (page.context().browser()?.browserType().name() !== 'chromium') return undefined;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  // Only records what the page asks for. The request itself goes on to the virtual authenticator.
+  await page.evaluate(() => {
+    const store = (window as unknown as { __stephookPasskey?: string[] }).__stephookPasskey;
+    if (store) return void (store.length = 0);
+    const asked: string[] = ((
+      window as unknown as { __stephookPasskey: string[] }
+    ).__stephookPasskey = []);
+    const { credentials } = navigator;
+    const get = credentials.get.bind(credentials);
+    credentials.get = (options) => {
+      asked.push(options?.publicKey?.userVerification ?? 'preferred');
+      return get(options);
+    };
+  });
+  return async (): Promise<boolean> => {
+    const deadline = Date.now() + PASSKEY_WAIT;
+    let asked: string[] = [];
+    while (Date.now() < deadline) {
+      asked = await page.evaluate(
+        () => (window as unknown as { __stephookPasskey: string[] }).__stephookPasskey,
+      );
+      if (asked.includes('required')) break;
+      await page.waitForTimeout(50);
+    }
+    await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
+    await cdp.detach().catch(() => {});
+    return asked.includes('required');
+  };
+}
+
+const levelOf = (step: StepData): ConfirmLevel => step.level ?? 'ask';
+
+/**
+ * Presses the site's own control for a confirmation, or throws what the page lacks. Returns what
+ * it found about the control, or `undefined` when the control isn't there yet.
+ */
+async function answer(
+  page: Page,
+  data: JourneyData,
+  id: string,
+  how: 'accept' | 'decline',
+): Promise<ConfirmCheck | undefined> {
   const step = [...walkSteps(data.steps)].find((each) => stepId(each) === id)!;
   const locator = step.confirm!;
   const key = typeof locator === 'string' ? locator : locator.key;
   const value = typeof locator === 'string' ? undefined : locator.value;
   const own = page.locator(attr(key, value)).first();
-  if (!(await own.isVisible())) return false;
+  if (!(await own.isVisible())) return undefined;
+  const level = levelOf(step);
+  const check: ConfirmCheck = { step: id, level, marker: key, result: 'ok' };
+  if (level === 'out-of-band' && step.approved === undefined) check.result = 'no_approved_marker';
+  const passkey = level === 'passkey' && how === 'accept' ? await watchPasskey(page) : undefined;
+  if (level === 'passkey' && how === 'accept' && passkey === undefined) {
+    check.result = 'not_checked';
+  }
   const verdict = page.locator(
     `${attr(key, value)} ${attr(`${key}-${how === 'accept' ? 'approve' : 'decline'}`)}`,
   );
@@ -108,7 +205,8 @@ async function answer(page: Page, data: JourneyData, id: string, how: 'accept' |
       `Journey "${data.id}" cannot be declined at "${id}": the page has no element with data-stephook-key="${key}-decline" inside the confirmation, and it is not a <dialog>.`,
     );
   }
-  return true;
+  if (passkey && !(await passkey())) check.result = 'no_user_verification';
+  return check;
 }
 
 /**
@@ -155,6 +253,7 @@ export async function runJourney(
 
   const deadline = Date.now() + timeout;
   let pressed = -1;
+  const confirmations: ConfirmCheck[] = [];
   let seen: { result: PerformResult | undefined; events: HeardEvent[] };
   for (;;) {
     seen = (await page.evaluate((start) => {
@@ -165,7 +264,11 @@ export async function runJourney(
     const moves = seen.events.filter((event) => event.type === 'transition' && !event.offPath);
     const current = (moves.at(-1)?.to as string | undefined) ?? first;
     if (data && current !== undefined && confirms.has(current) && pressed < moves.length) {
-      if (await answer(page, data, current, confirm)) pressed = moves.length;
+      const check = await answer(page, data, current, confirm);
+      if (check) {
+        pressed = moves.length;
+        confirmations.push(check);
+      }
     }
     if (Date.now() > deadline) {
       const hint =
@@ -223,6 +326,7 @@ export async function runJourney(
     ...(results !== undefined && { results }),
     ...(report !== undefined && { report }),
     ...(message !== undefined && { message }),
+    confirmations,
     events,
   };
 }

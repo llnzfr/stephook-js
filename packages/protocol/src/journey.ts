@@ -118,7 +118,10 @@ export type StepKind = (typeof stepKinds)[number];
 /** Rules out every other step's fields, so a step has exactly one kind. */
 type Only<Field extends string> = {
   [
-    Other in Exclude<StepKind | 'schema' | 'optional' | 'required' | 'level' | 'from', Field>
+    Other in Exclude<
+      StepKind | 'schema' | 'optional' | 'required' | 'level' | 'approved' | 'from',
+      Field
+    >
   ]?: never;
 };
 
@@ -172,7 +175,7 @@ export type WaitForStep = StepBase &
   };
 
 export type ConfirmStep = StepBase &
-  Only<'confirm' | 'required' | 'level'> & {
+  Only<'confirm' | 'required' | 'level' | 'approved'> & {
     /**
      * The user approves on the site's own confirmation control, named by its marker. StepHook
      * draws no dialog. A step only the account holder can pass is a `confirm` with a `level`.
@@ -182,6 +185,12 @@ export type ConfirmStep = StepBase &
     required?: boolean;
     /** How the site's control confirms. Declared here and checked by the CLI. Defaults to `ask`. */
     level?: ConfirmLevel;
+    /**
+     * With `level: 'out-of-band'`: the marker of the element the site shows once the user has
+     * approved somewhere else, such as in an app on their phone. The step is approved when it
+     * appears.
+     */
+    approved?: Marker;
   };
 
 export type ReadStep<S = SchemaInput> = StepBase &

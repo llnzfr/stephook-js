@@ -334,6 +334,41 @@ describe('validateJourney', () => {
     expect(validateJourney(withPage({ id: 'go', click: { url: '/book/details' } })).ok).toBe(false);
   });
 
+  it('takes an approved marker on an out-of-band confirm, and compiles it', () => {
+    const steps = [
+      { fill: 'zip', schema: { type: 'string' } },
+      { confirm: 'pay', level: 'out-of-band', approved: 'pay-approved' },
+    ];
+    const result = validateJourney(journey({ steps }));
+    expect(result).toMatchObject({ ok: true, warnings: [] });
+    const machine = compileJourney(journey({ steps }) as never);
+    expect(machine.states.pay).toMatchObject({ level: 'out-of-band', approved: 'pay-approved' });
+  });
+
+  it('refuses an approved marker on any other level', () => {
+    const steps = [
+      { fill: 'zip', schema: { type: 'string' } },
+      { confirm: 'pay', level: 'passkey', approved: 'pay-approved' },
+    ];
+    expect(errorsOf(journey({ steps }))).toEqual([
+      {
+        path: '$.steps[1].approved',
+        message: expect.stringMatching(/Only an out-of-band confirm/),
+      },
+    ]);
+  });
+
+  it('advises an approved marker on an out-of-band confirm that has none', () => {
+    const steps = [
+      { fill: 'zip', schema: { type: 'string' } },
+      { confirm: 'pay', level: 'out-of-band' },
+    ];
+    expect(validateJourney(journey({ steps }))).toMatchObject({
+      ok: true,
+      warnings: [{ path: '$.steps[1]', message: expect.stringMatching(/no `approved` marker/) }],
+    });
+  });
+
   it('rejects something that is not an object', () => {
     expect(validateJourney(null).ok).toBe(false);
   });
