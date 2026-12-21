@@ -1,6 +1,8 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findConfig } from '../src/config';
 import { FakeStepHook, harness, ORIGIN } from './fake';
 
 const BUNDLE = {
@@ -63,6 +65,16 @@ describe('stephook login', () => {
     expect(result.code).toBe(1);
     expect(result.err).toContain('denied');
     expect(h.credentials.tokens.size).toBe(0);
+    expect(h.opened).toEqual([]);
+  });
+
+  it('refuses a sign-in address on another site, and opens nothing', async () => {
+    const api = new FakeStepHook();
+    api.verificationOrigin = 'https://evil.example';
+    const h = await harness(api, { interactive: true });
+    const result = await h.run('login');
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('sign-in address on another site');
     expect(h.opened).toEqual([]);
   });
 
@@ -184,9 +196,50 @@ describe('stephook link', () => {
     h.credentials.tokens.set(ORIGIN, 'shu_user');
     h.answers.push('2', 'y');
     const result = await h.run('link');
-    expect(result.out).toContain('? Which site do you want to link? Other  production');
+    expect(result.out).toContain('? Which site and environment? Other  production');
     expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain('us1_xyz');
     expect((await h.run('link', 'us1_nope', '--yes')).err).toContain('None of your sites');
+  });
+});
+
+describe('stephook link, one site with two environments', () => {
+  const staged = () => {
+    const api = withSite();
+    api.sites[0]!.environments.push({ name: 'staging', siteKey: 'us1_stg' });
+    return api;
+  };
+
+  it("links the site's production key without a terminal", async () => {
+    const h = await harness(staged());
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    const result = await h.run('link', '--yes');
+    expect(result.code).toBe(0);
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain('us1_abc');
+  });
+
+  it('asks which environment at a terminal', async () => {
+    const h = await harness(staged(), { interactive: true });
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    h.answers.push('2', 'y');
+    const result = await h.run('link');
+    expect(result.out).toContain('? Which environment do you want to link?');
+    expect(await readFile(join(h.cwd, 'stephook.config.ts'), 'utf8')).toContain('us1_stg');
+  });
+
+  it('lists every key to copy when there are several sites', async () => {
+    const api = staged();
+    api.sites.push({
+      id: 'site_2',
+      name: 'Other',
+      environments: [{ name: 'production', siteKey: 'us1_xyz' }],
+    });
+    const h = await harness(api);
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    const result = await h.run('link', '--yes');
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('more than one site');
+    expect(result.err).toMatch(/Demo\s+staging\s+us1_stg/);
+    expect(result.err).toMatch(/Other\s+production\s+us1_xyz/);
   });
 });
 
@@ -273,5 +326,18 @@ describe('the command line', () => {
     const result = await h.run('pull', '--force');
     expect(result.code).toBe(2);
     expect(result.err).toContain('Usage: stephook pull');
+  });
+});
+
+describe('finding the config', () => {
+  it('stops at the home folder, and never reads one from a folder above it', async () => {
+    const top = await mkdtemp(join(tmpdir(), 'stephook-config-'));
+    const home = join(top, 'home');
+    const project = join(home, 'project');
+    await mkdir(project, { recursive: true });
+    await writeFile(join(top, 'stephook.config.ts'), 'export default {};\n');
+    expect(findConfig(project, home)).toBeUndefined();
+    await writeFile(join(home, 'stephook.config.ts'), 'export default {};\n');
+    expect(findConfig(project, home)).toBe(join(home, 'stephook.config.ts'));
   });
 });

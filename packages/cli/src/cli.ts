@@ -4,16 +4,19 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { defaultStore } from './credentials';
 import { main } from './main';
 import { terminalPrompter, terminalSpinner } from './prompt';
+import { postHogSender, POSTHOG } from './telemetry';
 import { colorEnabled } from './ui';
 import type { Context } from './context';
 import packageJson from '../package.json' with { type: 'json' };
 
 function openBrowser(url: string) {
+  // Only a web address, and never through a shell: on Windows `cmd` would read & and | in it.
+  if (!/^https?:\/\/[^\s"]+$/.test(url)) return;
   const [command, args] =
     process.platform === 'darwin'
       ? ['open', [url]]
       : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '""', url]]
+        ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
         : ['xdg-open', [url]];
   try {
     const child = spawn(command, args, { stdio: 'ignore', detached: true });
@@ -50,6 +53,7 @@ const ctx: Context = {
   sleep: (ms) => sleep(ms),
   credentials: await defaultStore(process.env),
   hostname: hostname(),
+  telemetry: POSTHOG.key ? postHogSender(globalThis.fetch, POSTHOG) : undefined,
   exec: (command, args, cwd, options = {}) =>
     new Promise((resolve) => {
       // On Windows, package managers are .cmd scripts, which only a shell can start.

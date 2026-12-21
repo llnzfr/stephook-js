@@ -212,11 +212,11 @@ export const DEFINITIONS = {
     },
   },
   doctor: {
-    group: 'Account',
+    group: 'Set up',
     summary: 'Show what is set up, for you or an issue report',
     usage: 'stephook doctor [--url <site>]',
     description:
-      'Shows what is set up on this machine, one line per thing, marked as fine, worth a look, or failed. It never prints a token, so the output is safe to paste into an issue. It exits with 1 when something failed.',
+      'Shows what is set up on this machine, one line per thing, marked as fine, still to set up, or failed. It also warns when your source holds a placeholder site key, or a key other than the linked one. It never prints a token, so the output is safe to paste into an issue. It exits with 1 when something failed.',
     options: {
       url: {
         type: 'string',
@@ -254,6 +254,19 @@ export const DEFINITIONS = {
       reads: 'Nothing in your project',
       writes: 'Nothing',
       network: 'StepHook',
+    },
+  },
+  telemetry: {
+    group: 'Account',
+    summary: 'See or change whether the CLI sends anonymous usage data',
+    usage: 'stephook telemetry [status|enable|disable]',
+    description:
+      'The CLI sends anonymous usage data: the command, the names of the flags used, how long it took, how it ended, and the CLI, Node and OS versions. Never paths, code, site keys, tokens or flag values. `status` says whether it is on and why, `disable` turns it off on this machine and `enable` turns it back on. It is off in CI, and `STEPHOOK_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1` turn it off anywhere. See [telemetry](https://docs.stephook.com/cli/telemetry/).',
+    arguments: [{ name: 'action', description: '`status` (the default), `enable` or `disable`.' }],
+    touches: {
+      reads: 'Your telemetry choice, in telemetry.json in your home folder',
+      writes: 'telemetry.json in your home folder, for `enable` and `disable`',
+      network: 'Nothing',
     },
   },
   logout: {
@@ -294,5 +307,15 @@ export const ENVIRONMENT = [
     name: 'STEPHOOK_API_URL',
     description:
       'Use another StepHook address, such as staging. It must be https, except on localhost.',
+  },
+  {
+    name: 'STEPHOOK_TELEMETRY_DISABLED',
+    description:
+      'Set to `1` to send no anonymous usage data. In CI, where it is off, set it to `0` to send it.',
+  },
+  {
+    name: 'DO_NOT_TRACK',
+    description:
+      'Set to `1` to send no anonymous usage data, as with `STEPHOOK_TELEMETRY_DISABLED=1`.',
   },
 ] as const;

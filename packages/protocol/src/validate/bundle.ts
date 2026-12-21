@@ -227,6 +227,11 @@ function explain(issue: z.core.$ZodIssue): ValidationError {
       message: 'Use up to 64 letters, numbers and underscores, starting with a letter.',
     };
   }
+  // Worded as the journey validator words it, so `check` and the MCP tools say the same thing.
+  if (issue.code === 'invalid_type' && /received undefined$/.test(issue.message)) {
+    const field = issue.path.at(-1);
+    if (typeof field === 'string') return { path, message: `Missing "${field}".` };
+  }
   if (issue.path.at(-1) === 'version') return { path, message: 'Use a positive whole number.' };
   if (issue.path.at(-1) === 'configHash') {
     return { path, message: 'Use the 64 lowercase hexadecimal characters of a SHA-256 hash.' };
@@ -294,6 +299,31 @@ function checkSettings(settings: Settings, journeys: ReadonlyMap<string, Journey
     }
   }
   return warnings;
+}
+
+/**
+ * Settings can make an `ask` confirmation optional, never one only the account holder can pass: a
+ * passkey or an out-of-band approval stops every run, whatever settings say.
+ */
+/** Reads an own property: a step may be called `constructor`. */
+const own = <T>(record: Record<string, T> | undefined, key: string): T | undefined =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined;
+
+function checkConfirmLevels(settings: Settings, journeys: ReadonlyMap<string, JourneyData>) {
+  const errors: ValidationError[] = [];
+  for (const [id, set] of Object.entries(settings.journeys)) {
+    const journey = journeys.get(id);
+    if (!journey) continue;
+    for (const step of walkSteps(journey.steps)) {
+      if (step.confirm === undefined || (step.level ?? 'ask') === 'ask') continue;
+      if (own(set.confirm, stepId(step))?.required !== false) continue;
+      errors.push({
+        path: at(['settings', 'journeys', id, 'confirm', stepId(step)]),
+        message: `The confirm step "${stepId(step)}" of "${id}" is ${step.level === 'passkey' ? 'a passkey' : 'an out-of-band approval'}, which only the account holder can pass. Settings can't make it optional.`,
+      });
+    }
+  }
+  return errors;
 }
 
 /**
@@ -376,6 +406,7 @@ export function validateBundle(
     });
   });
   warnings.push(...checkSettings(bundle.settings, byId));
+  errors.push(...checkConfirmLevels(bundle.settings, byId));
 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, bundle, warnings };
