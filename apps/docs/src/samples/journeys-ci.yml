@@ -1,0 +1,20 @@
+name: Journeys
+on: pull_request
+
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The draft, with every journey in it switched on: the file exists to be tested.
+      - run: npx stephook pull --drafts
+        env:
+          STEPHOOK_TOKEN: ${{ secrets.STEPHOOK_TOKEN }}
+      # Every marker a journey uses is still in the source.
+      - run: npx stephook check
+      - run: npx playwright test
