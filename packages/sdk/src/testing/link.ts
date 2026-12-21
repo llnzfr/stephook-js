@@ -82,7 +82,11 @@ export async function openJourneyLink(
 
   const performed = events.find((event) => event.type === 'link_performed')!;
   const journey = String(performed.journeyId ?? '');
-  const fault = events.find((event) => event.type === 'step_error');
+  // Another journey's run, such as one the person finished just before, says nothing of the link.
+  const own = events.filter(
+    (event) => event.journeyId === undefined || event.journeyId === journey,
+  );
+  const fault = own.find((event) => event.type === 'step_error');
   if (performed.status !== 'waiting_for_confirmation') {
     const why = fault
       ? `step "${fault.stepId}" looks for data-stephook-key="${fault.marker}": ${fault.problem ?? fault.errorKind}`
@@ -91,7 +95,7 @@ export async function openJourneyLink(
       `Journey "${journey}", opened by link, ended ${performed.status} and did not stop at a confirmation (${why}).`,
     );
   }
-  if (events.some((event) => event.type === 'run_ended' || event.type === 'confirm')) {
+  if (own.some((event) => event.type === 'run_ended' || event.type === 'confirm')) {
     return fail(`Journey "${journey}" went past the first confirmation when opened by link.`);
   }
   for (const [key, expected] of Object.entries(options.fields ?? {})) {
@@ -103,8 +107,8 @@ export async function openJourneyLink(
       );
     }
   }
-  const moves = events.filter((event) => event.type === 'transition' && !event.offPath);
-  const opened = events.find((event) => event.type === 'partial_fill');
+  const moves = own.filter((event) => event.type === 'transition' && !event.offPath);
+  const opened = own.find((event) => event.type === 'partial_fill');
   return {
     journey,
     ...(moves.at(-1)?.to !== undefined && { stoppedAt: moves.at(-1)!.to as string }),
