@@ -105,6 +105,7 @@ const ENVELOPE = [
   'install',
   'intent',
   'site',
+  'agent',
 ];
 
 let browser: Browser;

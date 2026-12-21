@@ -3,6 +3,7 @@
  * API. The shell owns the order things happen in and catches what a module throws.
  */
 import type { Adapter, Install, JourneyData, PerformChannel, RunChannel } from '@stephook/protocol';
+import type { Recognizer } from './agent';
 import type { Beacon } from './beacon';
 import type { JourneyEngine, Run, RunSnapshot, RunView } from './engine';
 import type { EventInput } from './events';
@@ -175,4 +176,9 @@ export interface Parts {
   createBeacon?: (target: () => string | undefined) => Beacon | Promise<Beacon>;
   /** `false` where there is no page, such as on a server: `init` then does nothing. */
   hasPage?: () => boolean;
+  /**
+   * Tells agents from people, for events and targeting. Made in `init`, and may load as its own
+   * chunk. Until it is there, and without it, events say nothing about the visitor.
+   */
+  recognize?: () => Recognizer | Promise<Recognizer>;
 }

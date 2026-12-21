@@ -9,6 +9,7 @@
  *
  * `window.stephook` is the same object `@stephook/sdk/browser` exports.
  */
+import { createRecognizer } from '../agent';
 import { createBeacon } from '../beacon';
 import { createBundleClient } from '../bundle';
 import { adapter } from '../adapters/webmcp';
@@ -30,6 +31,7 @@ const stephook = createStephook({
   links,
   performer: () => Promise.resolve(performer),
   hasPage: () => true,
+  recognize: createRecognizer,
 });
 
 const tag = document.currentScript;

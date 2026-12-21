@@ -90,6 +90,22 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
+        },
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
@@ -221,6 +237,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "journeyId": {
           "type": "string",
@@ -404,6 +436,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "journeyId": {
           "type": "string",
@@ -595,6 +643,22 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
+        },
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
@@ -770,6 +834,22 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
+        },
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
@@ -860,6 +940,25 @@
           },
           "additionalProperties": {},
           "description": "The fields the journey's goal names, from the response that met it. Nothing else of the response."
+        },
+        "agentSignals": {
+          "maxItems": 9,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "webmcp_call",
+              "agent_user_agent",
+              "webdriver",
+              "automation_globals",
+              "headless_user_agent",
+              "untrusted_events",
+              "no_pointer_movement",
+              "instant_fill",
+              "machine_typing"
+            ]
+          },
+          "description": "The signals that had fired in the visit by the end of the run."
         }
       },
       "required": [
@@ -967,6 +1066,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "journeyId": {
           "type": "string",
@@ -1126,6 +1241,22 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
+        },
         "name": {
           "anyOf": [
             {
@@ -1240,6 +1371,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "journeyId": {
           "type": "string",
@@ -1358,6 +1505,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "runId": {
           "type": "string",
@@ -1522,6 +1685,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "runId": {
           "type": "string",
@@ -1703,6 +1882,22 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
+        },
         "journeyId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
@@ -1858,6 +2053,22 @@
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
         },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
+        },
         "reason": {
           "type": "string",
           "enum": [
@@ -1971,6 +2182,22 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The variant of an experiment the visit is in, when there is one."
+        },
+        "agent": {
+          "type": "string",
+          "enum": [
+            "signed",
+            "declared",
+            "likely_agent",
+            "human"
+          ],
+          "description": "Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate."
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The agent's own name for itself, from its user agent, when it gives one."
         },
         "journeyId": {
           "type": "string",

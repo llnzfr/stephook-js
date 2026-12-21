@@ -1,12 +1,13 @@
 [
   {
-    "name": "Loaded by every page with a journey (the browser entry, the observer and, with a site key, the beacon)",
+    "name": "Loaded by every page with a journey (the browser entry, the observer, what tells agents from people and, with a site key, the beacon)",
     "path": [
       "dist/browser.js",
       "dist/observer-*.js",
       "dist/markers-*.js",
       "dist/path-*.js",
-      "dist/beacon-*.js"
+      "dist/beacon-*.js",
+      "dist/agent-*.js"
     ],
     "limit": "20 kB",
     "gzip": true

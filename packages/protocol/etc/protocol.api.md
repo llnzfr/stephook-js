@@ -10,6 +10,18 @@ export type Adapter = (typeof adapters)[number];
 // @public
 export const adapters: readonly ["webmcp", "url"];
 
+// @public (undocumented)
+export type AgentClass = (typeof agentClasses)[number];
+
+// @public
+export const agentClasses: readonly ["signed", "declared", "likely_agent", "human"];
+
+// @public (undocumented)
+export type AgentSignal = (typeof agentSignals)[number];
+
+// @public
+export const agentSignals: readonly ["webmcp_call", "agent_user_agent", "webdriver", "automation_globals", "headless_user_agent", "untrusted_events", "no_pointer_movement", "instant_fill", "machine_typing"];
+
 // @public
 export type AnyEvent = EventMap[EventType];
 
@@ -237,6 +249,8 @@ export interface EventBatch {
 
 // @public
 export interface EventEnvelope {
+    agent?: AgentClass;
+    agentName?: string;
     at: number;
     // (undocumented)
     bundleVersion?: number;
@@ -785,6 +799,7 @@ export const runChannels: readonly ["page", "webmcp", "url", "bot", "test"];
 
 // @public
 export type RunEndedEvent = EventEnvelope & OfOptionalStep<OfRun & {
+    agentSignals?: AgentSignal[];
     errorKind?: StepErrorKind;
     goal: RunGoal;
     marker?: string;

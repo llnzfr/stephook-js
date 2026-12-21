@@ -4,6 +4,7 @@ import { createBundleClient } from '../src/bundle';
 import { createBundleKeys, signBundle } from '../src/bundle/sign';
 import { createStephook } from '../src/shell';
 import type { Parts } from '../src/seams';
+import type { Recognizer } from '../src/agent';
 import { fakes, file, killed, omit, quote, settle } from './fakes';
 
 const claim = {
@@ -500,6 +501,57 @@ describe('events', () => {
       { type: 'other' },
       { type: 'transition', stepId: 'share' },
     ]);
+  });
+});
+
+describe('who the visitor is taken to be', () => {
+  /** A recognizer that says the same for every event, and keeps what it heard. */
+  function recognizer() {
+    const heard: string[] = [];
+    const fake: Recognizer = {
+      read: () => ({ agent: 'declared', name: 'Some-Agent', signals: ['agent_user_agent'] }),
+      stamp: (event) => {
+        heard.push(event.type);
+        return { agent: 'declared', agentName: 'Some-Agent' };
+      },
+      note: () => {},
+      subscribe: () => () => {},
+    };
+    return { fake, heard };
+  }
+
+  it('is on every event once what tells has loaded, and it hears each event', async () => {
+    const { parts, observed } = fakes();
+    const { fake, heard } = recognizer();
+    const stephook = createStephook({ ...parts, recognize: () => Promise.resolve(fake) });
+    const events: SentEvent[] = [];
+    stephook.on('event', (event) => events.push(event as never));
+    stephook.init({ journeys: [quote] });
+    const { emit } = observed.get('get-quote')!;
+    emit({ type: 'transition', stepId: 'zip' });
+    await settle();
+    emit({ type: 'transition', stepId: 'share' });
+    expect(events[0]).not.toHaveProperty('agent');
+    expect(events[1]).toMatchObject({ agent: 'declared', agentName: 'Some-Agent' });
+    expect(heard).toEqual(['transition']);
+  });
+
+  it('is left out without a recognizer, and one that fails to load is reported', async () => {
+    const { parts, observed } = fakes();
+    const stephook = createStephook({
+      ...parts,
+      recognize: () => Promise.reject(new TypeError('offline')),
+    });
+    const events: SentEvent[] = [];
+    stephook.on('event', (event) => events.push(event as never));
+    stephook.init({ journeys: [quote] });
+    await settle();
+    observed.get('get-quote')!.emit({ type: 'transition', stepId: 'zip' });
+    expect(events).toMatchObject([
+      { type: 'sdk_error', during: 'agent', thrown: 'TypeError' },
+      { type: 'transition' },
+    ]);
+    expect(events[1]).not.toHaveProperty('agent');
   });
 });
 
