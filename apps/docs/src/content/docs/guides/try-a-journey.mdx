@@ -1,0 +1,61 @@
+---
+title: Try a journey, from first run to CI
+description: Watch a journey run on your page, check your markers, test it in Playwright, try it with your own agent, and keep it in CI.
+draft: true
+sidebar:
+  order: 3
+---
+
+import { Code } from '@astrojs/starlight/components';
+import pullAndServe from '../../../samples/try-pull-and-serve.sh?raw';
+import checkIt from '../../../samples/try-check.sh?raw';
+import testAJourney from '../../../samples/test-a-journey.ts?raw';
+
+This page follows one journey from the first time you see it run to a test on every pull request. It
+uses the quote journey from [the example](/examples/get-quote/). Your product team writes the
+journey in StepHook. You pull it, and you never edit it in your repository.
+
+## 1. Watch it run on your page
+
+Pull the journeys and serve them on your machine:
+
+<Code code={pullAndServe} lang="sh" />
+
+Add [the dev overlay](/cli/dev-overlay/) next to the SDK, in development only. Open your page and
+press the **StepHook** button. It lists the journey, the markers the page has and the ones it is
+missing. Fill the form yourself and the overlay follows the run, step by step. Or press **Run**,
+and it does the steps for you up to the site's own confirmation, where it waits for you.
+
+## 2. Check your markers
+
+<Code code={checkIt} lang="sh" />
+
+[The check](/cli/check/) reads the pulled file and your source, and fails when a journey that is
+live uses a marker your code no longer has. Fix the findings before you write a test, because a
+missing marker is the most common reason a journey stops.
+
+## 3. Write a Playwright test
+
+[The testing helper](/sdk/testing/) runs a journey by its id, answers the confirmation the way a
+person does, and lets you assert how the run ended.
+
+<Code code={testAJourney} lang="ts" title="test-a-journey.ts" />
+
+Run it with the rest of your end-to-end tests. To run the draft your product team is still working
+on, before it is published, follow [Test journeys in CI](/guides/test-in-ci/).
+
+## 4. Try it with your own agent
+
+The overlay's **Copy prompt** button writes a prompt for a coding agent on your machine. It points
+the agent at the journey's brief, link or tool, with arguments, and always tells it to stop at the
+confirmation. Paste it into the agent you use and watch the run in the overlay.
+
+How an agent behaves is up to the agent. A run that works once tells you the page and the journey
+work together; it doesn't tell you how other agents will do. If you use WebMCP, Google's
+`webmcp-evals` can run a set of prompts against the page's tools.
+
+## 5. Keep it in CI
+
+Put the pull, the check and the test in your pull request checks, as
+[Test journeys in CI](/guides/test-in-ci/) shows. When the journey is published, your product team
+sees how runs end in StepHook.
