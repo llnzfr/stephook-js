@@ -198,6 +198,18 @@ export const DEFINITIONS = {
       network: 'StepHook, and your site with `--url`',
     },
   },
+  mcp: {
+    summary: 'Run a local MCP server for your coding agent',
+    usage: 'stephook mcp',
+    description:
+      "Starts a local MCP server over stdin and stdout, so a coding agent can do StepHook's setup with you: sign in, link a site, register markers, save journeys and catalogs as drafts, pull them and check them. It runs the same code as the commands here. Nothing it does publishes: a person does that in the dashboard. Your agent starts it: see [the MCP server](/cli/mcp/).",
+    touches: {
+      reads: 'stephook.config.ts, .stephook/bundle.json and the files git tracks',
+      writes:
+        'stephook.config.ts and .stephook/bundle.json, only when your agent links a site or pulls the draft',
+      network: 'StepHook',
+    },
+  },
   whoami: {
     summary: 'Show who the CLI acts as',
     usage: 'stephook whoami',

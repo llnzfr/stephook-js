@@ -23,7 +23,9 @@ export {
   BUNDLE_SCHEMA_ID,
   bundleSchema,
   settingsSchema,
+  validateCatalog,
   type BundleValidation,
+  type CatalogValidation,
 } from './bundle';
 export {
   buildEventJsonSchema,

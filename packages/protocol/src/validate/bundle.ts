@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BRIEF_SUMMARY_MAX, BRIEF_TITLE_MAX, checkBrief } from '../brief';
-import type { SiteBundle } from '../bundle';
+import type { Catalog, SiteBundle } from '../bundle';
 import type { JourneyData } from '../journey';
 import { linkShapes, type Settings } from '../settings';
 import { stepId, walkSteps } from '../walk';
@@ -175,6 +175,16 @@ function explain(issue: z.core.$ZodIssue): ValidationError {
     return { path, message: 'Use a string of text.' };
   }
   return { path, message: `${issue.message}.` };
+}
+
+export type CatalogValidation =
+  { ok: true; catalog: Catalog } | { ok: false; errors: ValidationError[] };
+
+/** Checks one catalog on its own, as a tool that saves catalogs one at a time does. */
+export function validateCatalog(value: unknown): CatalogValidation {
+  const result = catalogSchema.safeParse(value);
+  if (result.success) return { ok: true, catalog: result.data };
+  return { ok: false, errors: result.error.issues.map(explain) };
 }
 
 /** The first of each value that appears twice. */

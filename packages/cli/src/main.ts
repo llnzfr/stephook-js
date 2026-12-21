@@ -8,6 +8,7 @@ import { doctor } from './commands/doctor';
 import { init } from './commands/init';
 import { link } from './commands/link';
 import { login } from './commands/login';
+import { mcp } from './commands/mcp';
 import { pull } from './commands/pull';
 import { register } from './commands/register';
 import { CliError, type Context } from './context';
@@ -47,6 +48,7 @@ const RUN: Record<CommandName, Run> = {
     }),
   doctor: (ctx, values, _positionals, version) =>
     doctor(ctx, version, values.url as string | undefined),
+  mcp: (ctx, _values, _positionals, version) => mcp(ctx, version),
   whoami: (ctx) => whoami(ctx),
   logout: (ctx) => logout(ctx),
 };

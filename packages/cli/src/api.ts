@@ -63,13 +63,23 @@ export function mask(token: string): string {
 
 export interface Client {
   get<T>(path: string): Promise<T>;
-  send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>;
+  send<T>(
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<T>;
 }
 
 /** Calls `/api/v1` with a bearer token. */
 export function client(ctx: Context, cred: Credential): Client {
   const base = `${origin(ctx)}/api/v1`;
-  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+  const call = async <T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ): Promise<T> => {
     let response: Response;
     try {
       response = await ctx.fetch(`${base}${path}`, {
@@ -78,6 +88,7 @@ export function client(ctx: Context, cred: Credential): Client {
           authorization: `Bearer ${cred.token}`,
           accept: 'application/json',
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...extra,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
@@ -111,7 +122,7 @@ export function client(ctx: Context, cred: Credential): Client {
   };
   return {
     get: (path) => call('GET', path),
-    send: (method, path, body) => call(method, path, body),
+    send: (method, path, body, headers) => call(method, path, body, headers),
   };
 }
 

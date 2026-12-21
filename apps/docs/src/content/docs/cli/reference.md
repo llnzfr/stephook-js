@@ -32,6 +32,7 @@ Every command takes `--help` (`-h`). `stephook --version` prints the version.
 | [`dev`](#dev)           | Serve the pulled journeys and briefs on this machine.         |
 | [`brief`](#brief)       | Print a brief as the site serves it, or list the briefs.      |
 | [`doctor`](#doctor)     | Show what is set up, for you or an issue report.              |
+| [`mcp`](#mcp)           | Run a local MCP server for your coding agent.                 |
 | [`whoami`](#whoami)     | Show who the CLI acts as.                                     |
 | [`logout`](#logout)     | Remove the token that login saved on this machine.            |
 
@@ -178,6 +179,18 @@ stephook doctor [--url <site>]
 | Reads                                        | Writes  | Network                              |
 | -------------------------------------------- | ------- | ------------------------------------ |
 | stephook.config.ts and .stephook/bundle.json | Nothing | StepHook, and your site with `--url` |
+
+## `mcp`
+
+Starts a local MCP server over stdin and stdout, so a coding agent can do StepHook's setup with you: sign in, link a site, register markers, save journeys and catalogs as drafts, pull them and check them. It runs the same code as the commands here. Nothing it does publishes: a person does that in the dashboard. Your agent starts it: see [the MCP server](/cli/mcp/).
+
+```sh
+stephook mcp
+```
+
+| Reads                                                              | Writes                                                                                             | Network  |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | -------- |
+| stephook.config.ts, .stephook/bundle.json and the files git tracks | stephook.config.ts and .stephook/bundle.json, only when your agent links a site or pulls the draft | StepHook |
 
 ## `whoami`
 
