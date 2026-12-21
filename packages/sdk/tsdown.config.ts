@@ -9,6 +9,7 @@ export default defineConfig([
     entry: {
       index: 'src/index.ts',
       browser: 'src/browser.ts',
+      dev: 'src/dev.ts',
       server: 'src/server.ts',
       sign: 'src/bundle/sign.ts',
     },
