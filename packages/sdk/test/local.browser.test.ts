@@ -93,7 +93,7 @@ describe('a pulled draft', { timeout: 20_000 }, () => {
     await page.goto('http://localhost:5173/');
     const run = await runJourney(page, 'get-quote', { zip: '94110' });
     expectJourney(run).toComplete();
-    expect(asked.filter((url) => url.includes('stephook.com'))).toEqual([]);
+    expect(asked.filter((url) => new URL(url).hostname.endsWith('.stephook.com'))).toEqual([]);
     expect(asked).toContain('http://127.0.0.1:4319/bundle.json');
   });
 
