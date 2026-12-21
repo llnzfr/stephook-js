@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { BRIEF_SUMMARY_MAX, BRIEF_TITLE_MAX, checkBrief } from '../brief';
 import type { Catalog, SiteBundle } from '../bundle';
 import type { JourneyData } from '../journey';
+import { agentClasses } from '../event';
 import { linkShapes, type Settings } from '../settings';
 import { stepId, walkSteps } from '../walk';
 import type { ValidationError } from './rules';
@@ -24,6 +25,58 @@ function described<T extends z.ZodType>(schema: T, description: string): T {
 
 const journeyId = journeySchema.shape.id;
 
+const variantId = described(z.string().regex(NAME).max(64), 'A variant id.');
+
+const targetingRule = z.strictObject({
+  id: described(z.string().regex(NAME).max(64), "Unique in the journey's rules. Events carry it."),
+  agent: described(
+    z.enum(agentClasses),
+    'The class of visitor it matches: signed, declared, likely_agent or human. An estimate.',
+  ),
+  name: described(
+    z.string().min(1).max(64),
+    'For signed and declared: only the agent with this name.',
+  ).optional(),
+  enabled: described(z.boolean(), 'Whether the journey is offered to the visitors it matches.'),
+  variant: described(variantId, 'The variant whose description they read.').optional(),
+});
+
+/** What the shape alone can't say about a journey's rules and variants. */
+function checkTargeting(
+  set: {
+    variants?: Record<string, unknown> | undefined;
+    targeting?: readonly z.infer<typeof targetingRule>[] | undefined;
+  },
+  context: z.core.$RefinementCtx,
+) {
+  const ids = new Set<string>();
+  set.targeting?.forEach((rule, index) => {
+    const path = ['targeting', index];
+    if (ids.has(rule.id)) {
+      context.addIssue({
+        code: 'custom',
+        path: [...path, 'id'],
+        message: `Another rule has the id "${rule.id}"`,
+      });
+    }
+    ids.add(rule.id);
+    if (rule.name !== undefined && rule.agent !== 'signed' && rule.agent !== 'declared') {
+      context.addIssue({
+        code: 'custom',
+        path: [...path, 'name'],
+        message: 'Only a signed or declared agent has a name to match',
+      });
+    }
+    if (rule.variant !== undefined && !Object.hasOwn(set.variants ?? {}, rule.variant)) {
+      context.addIssue({
+        code: 'custom',
+        path: [...path, 'variant'],
+        message: `The journey's settings have no variant "${rule.variant}"`,
+      });
+    }
+  });
+}
+
 /** The settings in a bundle. */
 export const settingsSchema = z.strictObject({
   links: described(
@@ -33,18 +86,28 @@ export const settingsSchema = z.strictObject({
   journeys: described(
     z.record(
       journeyId,
-      z.strictObject({
-        enabled: described(z.boolean(), 'false switches the journey off.').optional(),
-        expose: journeySchema.shape.expose,
-        tool: described(
-          z.strictObject({ name: toolName.optional(), description: toolDescription.optional() }),
-          "Replaces either field of the journey's tool. The only text settings change.",
-        ).optional(),
-        confirm: described(
-          z.record(z.string().regex(NAME), z.strictObject({ required: z.boolean().optional() })),
-          'By step id: whether the user must confirm.',
-        ).optional(),
-      }),
+      z
+        .strictObject({
+          enabled: described(z.boolean(), 'false switches the journey off.').optional(),
+          expose: journeySchema.shape.expose,
+          tool: described(
+            z.strictObject({ name: toolName.optional(), description: toolDescription.optional() }),
+            "Replaces either field of the journey's tool. The only text settings change.",
+          ).optional(),
+          confirm: described(
+            z.record(z.string().regex(NAME), z.strictObject({ required: z.boolean().optional() })),
+            'By step id: whether the user must confirm.',
+          ).optional(),
+          variants: described(
+            z.record(variantId, z.strictObject({ description: toolDescription })),
+            "Other descriptions of the journey's tool, by variant id, for a targeting rule to give. The name never varies.",
+          ).optional(),
+          targeting: described(
+            z.array(targetingRule).max(32),
+            "Who agents' ways in offer the journey to. The first rule that matches the visitor decides; with none, enabled does. Kill switches come first.",
+          ).optional(),
+        })
+        .superRefine(checkTargeting),
     ),
     'By journey id.',
   ),

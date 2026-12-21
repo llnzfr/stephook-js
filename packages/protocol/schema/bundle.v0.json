@@ -384,6 +384,76 @@
                   "additionalProperties": false
                 },
                 "description": "By step id: whether the user must confirm."
+              },
+              "variants": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9-]*$",
+                  "description": "The variant whose description they read."
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "$ref": "#/$defs/toolDescription"
+                    }
+                  },
+                  "required": [
+                    "description"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Other descriptions of the journey's tool, by variant id, for a targeting rule to give. The name never varies."
+              },
+              "targeting": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "description": "Unique in the journey's rules. Events carry it."
+                    },
+                    "agent": {
+                      "type": "string",
+                      "enum": [
+                        "signed",
+                        "declared",
+                        "likely_agent",
+                        "human"
+                      ],
+                      "description": "The class of visitor it matches: signed, declared, likely_agent or human. An estimate."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "For signed and declared: only the agent with this name."
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Whether the journey is offered to the visitors it matches."
+                    },
+                    "variant": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "description": "The variant whose description they read."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "agent",
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who agents' ways in offer the journey to. The first rule that matches the visitor decides; with none, enabled does. Kill switches come first."
               }
             },
             "additionalProperties": false

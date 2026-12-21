@@ -39,6 +39,7 @@ It also has these fields.
 | `personId`      | When it applies | Text, at most 128 characters                  | The page's own analytics id for the person, when its code gives one.                                                               |
 | `intent`        | When it applies | An intent                                     | The journey's intent, on an event about a journey.                                                                                 |
 | `variant`       | When it applies | Text, at most 64 characters                   | The variant of an experiment the visit is in, when there is one.                                                                   |
+| `rule`          | When it applies | Text, at most 64 characters                   | On an event about a journey: the id of the targeting rule that matched the visitor.                                                |
 | `agent`         | When it applies | `signed`, `declared`, `likely_agent`, `human` | Who the SDK takes the visitor to be: signed, declared, likely_agent or human. An estimate.                                         |
 | `agentName`     | When it applies | Text, at most 64 characters                   | The agent's own name for itself, from its user agent, when it gives one.                                                           |
 

@@ -154,10 +154,18 @@ export function createStephook(parts: Parts): Stephook {
     sdkVersion,
     install: parts.install ?? 'npm',
     ...ids,
-    intent:
-      event.journeyId === undefined ? undefined : registry.get(event.journeyId)?.journey.intent,
+    ...ofJourney(event.journeyId),
   }));
   const { guard, report } = bus;
+  /** What an event about a journey says: its intent, and the rule that matched the visitor. */
+  function ofJourney(id: string | undefined) {
+    const entry = id === undefined ? undefined : registry.get(id);
+    if (!entry) return {};
+    const rule = entry.resolver.rule();
+    return { intent: entry.journey.intent, rule: rule?.id, variant: rule?.variant };
+  }
+  /** Settles once the visitor's class is known, or could not be. */
+  let recognized: Promise<unknown> = Promise.resolve();
   const loading = new Map<Adapter, Promise<AgentAdapter | undefined>>();
   let options: InitOptions | undefined;
   let bundle: BundleClient | undefined;
@@ -177,13 +185,15 @@ export function createStephook(parts: Parts): Stephook {
     variant: (key: string) => guard('variant', () => parts.variant?.(key)),
     bundle: () => guard('bundle.get', () => bundle?.get()),
     halted: () => guard('bundle.halted', () => bundle?.halted()),
+    visitor: () => recognizer?.read(),
   };
 
   /** Loads an adapter once, however many journeys need it. */
   const load = (name: Adapter) => {
     let adapter = loading.get(name);
     if (adapter === undefined) {
-      adapter = Promise.resolve()
+      // No agent is offered a journey before the rules know who the visitor is.
+      adapter = recognized
         .then(() => parts.adapters[name]?.())
         .catch((error: unknown) => {
           report(`${name}.load`, error);
@@ -376,7 +386,7 @@ export function createStephook(parts: Parts): Stephook {
     const entry = link && registry.get(link.journey);
     if (link === undefined || options === undefined || !entry?.ready) return;
     const { id } = entry.journey;
-    if (entry.resolver.stopped()) return ignoreLink('turned_off', id);
+    if (!entry.resolver.offered()) return ignoreLink('turned_off', id);
     if (!entry.resolver.expose().value.includes('url')) return ignoreLink('not_exposed', id);
     const adapter = [...(entry.attachment?.tool?.adapters ?? [])].find(({ open }) => open);
     if (adapter === undefined) return;
@@ -470,7 +480,7 @@ export function createStephook(parts: Parts): Stephook {
     for (const entry of running) {
       const { resolver } = entry;
       const expose = resolver.expose().value;
-      if (expose.length === 0) continue;
+      if (expose.length === 0 || !resolver.offered()) continue;
       const { id } = entry.journey;
       const name = resolver.tool('name').value;
       const missing = [
@@ -641,10 +651,16 @@ export function createStephook(parts: Parts): Stephook {
         const { siteKey, bundleUrl, journeys = [], debug } = options;
         if (parts.recognize) {
           const { recognize } = parts;
-          Promise.resolve()
+          recognized = Promise.resolve()
             .then(recognize)
             .then((made) => {
               recognizer = made;
+              // A visitor taken for someone else is offered what the rules give them now.
+              made.subscribe(() => {
+                apply();
+                for (const entry of [...registry.values()]) notify(entry);
+              });
+              apply();
             })
             .catch((error: unknown) => report('agent', error));
         }

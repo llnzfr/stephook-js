@@ -130,6 +130,8 @@ export interface EventEnvelope {
   channel?: RunChannel;
   /** The variant of an experiment the visit is in, when there is one. */
   variant?: string;
+  /** On an event about a journey: the id of the targeting rule that matched the visitor. */
+  rule?: string;
   /** Who the SDK takes the visitor to be, when the page tells. An estimate: see `AgentClass`. */
   agent?: AgentClass;
   /** The agent's own name for itself, from its user agent, when it gives one. */
