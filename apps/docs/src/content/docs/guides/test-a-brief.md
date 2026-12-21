@@ -82,7 +82,7 @@ Read its own documentation for the configuration file.
 
 ## In GitHub Actions
 
-The example has a workflow that runs only when you start it by hand, so a missing key never turns
+The example has a GitHub Actions job that runs only when you start it by hand, so a missing key never turns
 a pull request red. Copy it, add your key as a secret, and keep it out of your required checks.
 
 ## Which agents were tried
