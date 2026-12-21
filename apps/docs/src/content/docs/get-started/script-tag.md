@@ -6,9 +6,18 @@ sidebar:
   order: 3.5
 ---
 
-Use this if your pages are plain HTML, or a template, with no bundler. It needs no install.
+Use this if your pages are plain HTML, or a template, with no bundler. It needs no install. The
+whole page takes about ten minutes. Every snippet on it comes from the
+[plain HTML example](https://github.com/stephook/stephook-js/tree/main/examples/html), which the
+repository's tests run.
 
-## 1. Add the script tag
+## 1. Get a site key
+
+Run `npx stephook login` once on any machine with Node. It opens StepHook in your browser, where you
+sign in or sign up for the free tier, and it prints your site key. [Sign in, link and pull](/cli/sign-in/)
+has the detail.
+
+## 2. Add the script tag
 
 Load the build from jsDelivr, which serves it from the npm package. Pin a version and add its hash, so
 the browser refuses any file that differs from the one you checked. Put it at the end of `<body>`,
@@ -38,7 +47,7 @@ In development, add `data-debug` to the tag to see each step error in the consol
 `data-bundle-url` points the script at `stephook dev` on another port, on a page on your machine
 only. You can also follow every event with `window.stephook.on('event', console.log)`.
 
-## 2. Mark your elements
+## 3. Mark your elements
 
 ```html
 <input data-stephook-key="book-date" type="date" />
@@ -47,16 +56,22 @@ only. You can also follow every event with `window.stephook.on('event', console.
 
 Put the key on the control itself. [Markers](/sdk/markers/) lists what each kind of step can use.
 
-## 3. Get a site key
+Then tell StepHook which keys your pages have, so your product team can build on them. With Node:
 
-Run `npx stephook login` once on any machine with Node. It opens StepHook in your browser, where you
-sign in or sign up for the free tier, and it prints your site key. Put the key in `data-site-key`.
-[Sign in, link and pull](/cli/sign-in/) has the detail.
+```sh
+npx stephook link
+npx stephook register
+```
 
-## 4. Build the journey, then open it by a link
+With no Node tooling, add each key by hand on the Elements page of the dashboard instead. Either
+way, a journey can only use a key that is registered, and `data-stephook-key` stays the only thing
+your page says about it.
 
-Your product team builds the journey from your markers in the StepHook dashboard and publishes it.
-Then a link opens your page with the journey's values filled in, as far as the first `confirm`:
+## 4. Build the journey
+
+Your product team builds the journey in the StepHook dashboard from those elements, gives it its
+start page, and publishes it. Nothing about the journey goes into your pages. Once it is published,
+a link opens your page with the journey's values filled in, as far as the first `confirm`:
 
 ```text
 https://shop.example/book#sh.journey=book-table&sh.book-date=2027-03-01
@@ -64,3 +79,29 @@ https://shop.example/book#sh.journey=book-table&sh.book-date=2027-03-01
 
 [Links to a journey](/sdk/links/) says what a link can and cannot do. If a journey offers WebMCP to
 agents and the browser has none yet, [Install](/get-started/install/) shows the polyfill tag.
+
+## 5. Serve a brief
+
+A brief is a short page on your own domain that tells an agent which link to make. If your site has
+any server, add one route that calls `brief()` from `@stephook/sdk/server`:
+[Serve your briefs](/sdk/serve-briefs/) has it for each framework. A fully static host has no
+function to run, so it rewrites the brief path to StepHook instead. That page has the rewrite for
+Netlify, Vercel and CloudFront, and says why it must be a rewrite, not a redirect.
+
+## 6. Try it with an agent
+
+Give your agent the address of the brief, such as `https://shop.example/steps/book`, and a request
+("book me a table for two on 1 March"). The agent reads the brief and gives you a link. Open it: the
+page fills in and stops at your own confirm button, which only you press.
+
+To watch the run, listen on the page. The script sets `window.stephook`, so add this right after the
+tag, and look in the browser console:
+
+```html
+<script>
+  stephook.on('event', (event) => console.log(event.type, event));
+</script>
+```
+
+You see `link_performed`, then `confirm` when you answer it, then `run_ended`. [Events](/sdk/events/)
+lists them all. To try the link with no agent, paste the link into the address bar yourself.
