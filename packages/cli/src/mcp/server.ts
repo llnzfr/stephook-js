@@ -20,6 +20,7 @@ import {
 } from '../api';
 import type { Environment, Me } from '../api';
 import { whoami } from '../commands/account';
+import { llmsReport } from '../commands/brief';
 import { check } from '../commands/check';
 import { link } from '../commands/link';
 import { pollDeviceGrant, saveSignIn, startDeviceGrant, type DeviceGrant } from '../commands/login';
@@ -35,7 +36,7 @@ export const LOGIN_WAIT_MS = 45_000;
 
 /** What the server says about itself, once, when a client connects. */
 export const INSTRUCTIONS =
-  'StepHook publishes journeys over a website for agents. This server helps you set a site up with its developer: sign in, link the site, find and register its `data-stephook-key` markers, save journeys and catalogs as drafts for a person to review, pull them and check them. It never publishes: a person does that in the dashboard. Call `context` first.';
+  "StepHook publishes journeys over a website for agents. This server helps you set a site up with its developer: sign in, link the site, find and register its `data-stephook-key` markers, save journeys and catalogs as drafts for a person to review, pull them, check them, and keep the site's llms.txt in step with its briefs. It never publishes: a person does that in the dashboard. Call `context` first.";
 
 type Result = CallToolResult | InputRequiredResult;
 
@@ -449,6 +450,27 @@ export function createServer(ctx: Context, version: string): McpServer {
       );
       return json({ passed: code === 0, ...(JSON.parse(printed) as Record<string, unknown>) });
     }),
+  );
+
+  server.registerTool(
+    'llms_txt',
+    {
+      title: "Bring the site's llms.txt in step with its briefs",
+      description:
+        "Returns one line for each brief the site serves, to keep in the site's llms.txt, and for each llms.txt in this project the lines that are missing, out of date or link to a brief the site no longer serves. Read `guidance` before you edit: propose the edit to the developer, change only these lines and keep every other line as it is. Reads the pulled file and the project; writes no file and needs no network.",
+      inputSchema: z.object({
+        file: z
+          .string()
+          .optional()
+          .describe('Read this bundle file instead of .stephook/bundle.json.'),
+        host: z
+          .string()
+          .optional()
+          .describe("The host the lines link to. The default is the site's first allowed host."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    tool(async ({ file, host }) => json({ ...(await llmsReport(ctx, { file, host })) })),
   );
 
   return server;

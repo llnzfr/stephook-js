@@ -156,9 +156,9 @@ export const DEFINITIONS = {
   },
   brief: {
     summary: 'Print a brief as the site serves it, or list the briefs',
-    usage: 'stephook brief [slug] [--file <path>] [--host <host>]',
+    usage: 'stephook brief [slug] [--file <path>] [--host <host>] [--llms]',
     description:
-      'Prints one brief exactly as your site serves it to an agent. Without a slug, it lists the briefs in the file.',
+      "Prints one brief exactly as your site serves it to an agent. Without a slug, it lists the briefs in the file, or with `--llms` the lines to keep in your site's llms.txt.",
     arguments: [{ name: 'slug', description: 'Which brief to print.' }],
     options: {
       file: {
@@ -171,6 +171,11 @@ export const DEFINITIONS = {
         value: 'host',
         description:
           "The host and port your site runs on, such as `localhost:5173`. The briefs' links go there. The default is the first allowed host.",
+      },
+      llms: {
+        type: 'boolean',
+        description:
+          'Print a line for each brief the site serves, to add to your llms.txt by hand. `stephook check` says when the file and the briefs differ.',
       },
     },
     touches: {

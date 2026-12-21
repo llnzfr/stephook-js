@@ -147,18 +147,19 @@ stephook dev [--file <path>] [--port <number>] [--host <host>]
 
 ## `brief`
 
-Prints one brief exactly as your site serves it to an agent. Without a slug, it lists the briefs in the file.
+Prints one brief exactly as your site serves it to an agent. Without a slug, it lists the briefs in the file, or with `--llms` the lines to keep in your site's llms.txt.
 
 ```sh
-stephook brief [slug] [--file <path>] [--host <host>]
+stephook brief [slug] [--file <path>] [--host <host>] [--llms]
 ```
 
 - `slug`: Which brief to print.
 
-| Flag     | Takes    | What it does                                                                                                                      |
-| -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `--file` | `<path>` | Read this file instead of `.stephook/bundle.json`.                                                                                |
-| `--host` | `<host>` | The host and port your site runs on, such as `localhost:5173`. The briefs' links go there. The default is the first allowed host. |
+| Flag     | Takes    | What it does                                                                                                                             |
+| -------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--file` | `<path>` | Read this file instead of `.stephook/bundle.json`.                                                                                       |
+| `--host` | `<host>` | The host and port your site runs on, such as `localhost:5173`. The briefs' links go there. The default is the first allowed host.        |
+| `--llms` | No value | Print a line for each brief the site serves, to add to your llms.txt by hand. `stephook check` says when the file and the briefs differ. |
 
 | Reads                 | Writes  | Network |
 | --------------------- | ------- | ------- |
@@ -221,18 +222,22 @@ stephook logout
 Each check has an id and a level. A level of `error` makes `check` exit with 1. Change a level, or
 turn a check `off`, under `checks` in `stephook.config.ts`.
 
-| Check                       | Level | Finds                                                                               |
-| --------------------------- | ----- | ----------------------------------------------------------------------------------- |
-| `bundle-invalid`            | error | A journey, catalog, brief or setting in the file is not valid.                      |
-| `bundle-advice`             | warn  | Something in the file is valid but worth fixing.                                    |
-| `marker-missing`            | error | A live journey or catalog uses a data-stephook-key that is not in the source.       |
-| `draft-marker-missing`      | warn  | A draft or switched-off journey uses a data-stephook-key that is not in the source. |
-| `marker-unused`             | warn  | A data-stephook-key in the source that no journey or catalog uses.                  |
-| `value-on-field`            | warn  | data-stephook-value on a form field, where the value is what the user types.        |
-| `value-personal`            | warn  | A data-stephook-value that looks like an email address or a long number.            |
-| `link-secret-field`         | error | A journey offered by link takes a password, payment detail or one-time code.        |
-| `link-click-before-confirm` | warn  | A journey offered by link clicks something before its first confirm.                |
-| `link-hash-routing`         | warn  | The site routes with #, but settings say links are written as fragments.            |
+| Check                       | Level | Finds                                                                                 |
+| --------------------------- | ----- | ------------------------------------------------------------------------------------- |
+| `bundle-invalid`            | error | A journey, catalog, brief or setting in the file is not valid.                        |
+| `bundle-advice`             | warn  | Something in the file is valid but worth fixing.                                      |
+| `marker-missing`            | error | A live journey or catalog uses a data-stephook-key that is not in the source.         |
+| `draft-marker-missing`      | warn  | A draft or switched-off journey uses a data-stephook-key that is not in the source.   |
+| `marker-unused`             | warn  | A data-stephook-key in the source that no journey or catalog uses.                    |
+| `value-on-field`            | warn  | data-stephook-value on a form field, where the value is what the user types.          |
+| `value-personal`            | warn  | A data-stephook-value that looks like an email address or a long number.              |
+| `link-secret-field`         | error | A journey offered by link takes a password, payment detail or one-time code.          |
+| `link-click-before-confirm` | warn  | A journey offered by link clicks something before its first confirm.                  |
+| `link-hash-routing`         | warn  | The site routes with #, but settings say links are written as fragments.              |
+| `llms-missing`              | warn  | The site serves a brief that its llms.txt does not link to.                           |
+| `llms-outdated`             | warn  | A line of llms.txt links to a brief but doesn't match its title or summary.           |
+| `llms-gone`                 | warn  | A line of llms.txt links to a brief the site does not serve.                          |
+| `llms-secret-argument`      | error | llms.txt has a journey link that carries a password, payment detail or one-time code. |
 
 ## Exit codes
 

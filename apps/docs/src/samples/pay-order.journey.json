@@ -1,0 +1,22 @@
+{
+  "id": "pay-order",
+  "title": "Pay for an order",
+  "intent": "pay.order",
+  "start": "/checkout",
+  "goal": {
+    "start": { "marker": "checkout-form" },
+    "done": { "marker": "order-paid" }
+  },
+  "steps": [
+    {
+      "choose": "delivery-speed",
+      "schema": {
+        "type": "string",
+        "enum": ["standard", "express"],
+        "description": "How fast to deliver"
+      }
+    },
+    { "confirm": "review-order", "level": "passkey" },
+    { "confirm": "pay-button", "level": "out-of-band", "approved": "approved-in-app" }
+  ]
+}

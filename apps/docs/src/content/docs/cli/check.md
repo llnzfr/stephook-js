@@ -38,6 +38,14 @@ CI after a pull:
 | `link-secret-field`         | error | A journey offered by link that fills a password, payment or one-time-code field. A link never carries one. |
 | `link-click-before-confirm` | warn  | A journey offered by link that clicks before its first confirm. Check the click can't submit anything.     |
 | `link-hash-routing`         | warn  | Your site seems to route with `#`, but your settings write links to journeys as fragments.                 |
+| `llms-missing`              | warn  | Your site serves a brief that your `llms.txt` doesn't link to. The fix gives the line to add.              |
+| `llms-outdated`             | warn  | A line of `llms.txt` links to a brief but doesn't match its title or summary.                              |
+| `llms-gone`                 | warn  | A line of `llms.txt` links to a brief your site no longer serves.                                          |
+| `llms-secret-argument`      | error | A journey link in `llms.txt` that carries a password, card number or one-time code.                        |
+
+The `llms-` checks read each file named `llms.txt` in your repository, and only when there is one.
+They look only at lines that link to your briefs, so the rest of the file is yours. See
+[List your briefs in llms.txt](/guides/llms-txt/).
 
 The search for markers is the one [`register`](/cli/register/#how-the-search-works) uses: plain
 text, the same in any framework, over the files git tracks. A key must be written out in full.
