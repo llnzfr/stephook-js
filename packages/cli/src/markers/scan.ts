@@ -76,6 +76,8 @@ export interface ScanResult {
   valuesOnFields: Place[];
   /** Signs that the site routes with `#`. */
   hashRouting: Place[];
+  /** Every file named `llms.txt`, with its path from `base` and its text. */
+  llmsTxt: { file: string; text: string }[];
 }
 
 const VALUE_LITERAL =
@@ -189,6 +191,7 @@ export async function scanMarkers(root: string): Promise<ScanResult> {
     values: [],
     valuesOnFields: [],
     hashRouting: [],
+    llmsTxt: [],
   };
   let searched = 0;
   for (const file of files) {
@@ -196,6 +199,9 @@ export async function scanMarkers(root: string): Promise<ScanResult> {
     if (text === undefined) continue;
     searched += 1;
     const source = relative(base, join(root, file)).split(sep).join('/');
+    if (source === 'llms.txt' || source.endsWith('/llms.txt')) {
+      result.llmsTxt.push({ file: source, text });
+    }
     if (text.includes('data-stephook-key')) {
       for (const { key, repeats, secret, line } of keysInText(text)) {
         const entry = keys.get(key) ?? {
