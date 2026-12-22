@@ -30,8 +30,8 @@ export interface JourneySettings {
   /** By step id: whether the user must confirm. */
   confirm?: Record<string, { required?: boolean }>;
   /**
-   * Other descriptions of the journey's tool, by variant id, for a targeting rule to give. A
-   * variant changes the description only: the tool's name stays the same for every visitor.
+   * Other descriptions of the journey's tool, by variant id, for a targeting rule or an experiment
+   * to give. A variant changes the description only: the tool's name stays the same for every visitor.
    */
   variants?: Record<string, { description: string }>;
   /**
@@ -40,6 +40,20 @@ export interface JourneySettings {
    * The observer records runs whatever a rule says.
    */
   targeting?: readonly TargetingRule[];
+  /** Tries descriptions against each other: each visit reads one of them. */
+  experiment?: Experiment;
+}
+
+/**
+ * An experiment on the description of a journey's tool. Each visit is given one of the variants at
+ * random, evenly, and keeps it. It comes before a targeting rule's variant, and changes nothing
+ * about who is offered the journey. Links and briefs always use the published description.
+ */
+export interface Experiment {
+  /** Two to four ids from the journey's `variants`. The first is the one the others are held against. */
+  variants: readonly string[];
+  /** Only the agents that give one of these names take part. Without it, every visit does. */
+  agents?: readonly string[];
 }
 
 /** One targeting rule. Who the visitor is taken to be is an estimate: see `AgentClass`. */

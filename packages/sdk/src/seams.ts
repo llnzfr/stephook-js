@@ -165,8 +165,6 @@ export interface Parts {
   performer?: () => Promise<Performer>;
   /** Called only with a site key or a local bundle, so without them nothing is fetched. */
   createBundle: (options: BundleOptions) => BundleClient;
-  /** This visit's experiment variant of a tool's text, by `<journey id>.tool.name` or `.description`. */
-  variant?: (key: string) => string | undefined;
   /** How the SDK got onto the page. Defaults to `npm`. */
   install?: Install;
   /**

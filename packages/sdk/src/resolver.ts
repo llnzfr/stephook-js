@@ -19,10 +19,12 @@ export type ToolText = 'name' | 'description';
 
 export interface Resolver {
   /**
-   * The visit's experiment variant, then the matching rule's variant (descriptions only), then
-   * settings, then the journey's own. `undefined` if none has one.
+   * For the description, the visit's experiment variant, then the matching rule's variant. Then,
+   * for either field, settings, then the journey's own. `undefined` if none has one.
    */
   tool(field: ToolText): Resolved<string | undefined>;
+  /** The id of the variant whose description the visit reads, if any. */
+  variant(): string | undefined;
   /** The first targeting rule that matches the visitor, if any. */
   rule(): TargetingRule | undefined;
   /** Whether agents' ways in offer the journey to this visitor. Never when it is stopped. */
@@ -38,8 +40,8 @@ export interface Resolver {
 }
 
 export interface Layers {
-  /** This visit's experiment variant, by key: `<journey id>.tool.name` or `.tool.description`. */
-  variant: (key: string) => string | undefined;
+  /** Draws one of an experiment's variants for this visit. The same one each time it is asked. */
+  draw: (journeyId: string, variants: readonly string[]) => string | undefined;
   /** The site bundle in use: its settings, and what it stops. */
   bundle: () => SiteBundle | undefined;
   /** Whether every journey is stopped, whatever the bundle says. */
@@ -76,6 +78,25 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
         )
       : undefined;
   };
+  /** The variant this visit reads, from the journey's experiment or else from the matching rule. */
+  const variant = () => {
+    const { experiment, variants } = settings() ?? {};
+    const read = (id: string | undefined, source: 'variant' | 'rule') => {
+      const value: unknown = id && own(variants, id)?.description;
+      return typeof value === 'string' ? { id, value, source } : undefined;
+    };
+    // As with the rules, nothing here is trusted.
+    const ids: unknown = experiment?.variants;
+    const agents: unknown = experiment?.agents ?? [layers.visitor?.()?.name];
+    const drawn =
+      Array.isArray(ids) &&
+      ids.length > 0 &&
+      Array.isArray(agents) &&
+      agents.includes(layers.visitor?.()?.name) &&
+      ids.every((id: string) => read(id, 'variant')) &&
+      read(layers.draw(journey.id, ids as string[]), 'variant');
+    return drawn || read(rule()?.variant, 'rule');
+  };
   const stopped = () => {
     const bundle = layers.bundle();
     if (layers.halted?.()) return true;
@@ -86,11 +107,8 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
 
   return {
     tool(field) {
-      const variant = layers.variant(`${journey.id}.tool.${field}`);
-      if (variant !== undefined) return { value: variant, source: 'variant' };
-      const id = rule()?.variant;
-      const text = field === 'description' && id ? own(settings()?.variants, id) : undefined;
-      if (typeof text?.description === 'string') return { value: text.description, source: 'rule' };
+      const given = field === 'description' ? variant() : undefined;
+      if (given) return { value: given.value, source: given.source };
       const set = settings()?.tool?.[field];
       if (set !== undefined) return { value: set, source: 'settings' };
       return { value: journey.tool?.[field], source: 'default' };
@@ -109,6 +127,7 @@ export function createResolver(journey: JourneyData, layers: Layers): Resolver {
       return { value: confirms.get(step) ?? true, source: 'default' };
     },
     rule,
+    variant: () => variant()?.id,
     offered: () => !stopped() && (rule()?.enabled ?? true),
     stopped,
   };
