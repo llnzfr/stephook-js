@@ -128,6 +128,11 @@ A name that can't be a journey ID is counted on its own line and never kept, so 
 carried by mistake ends up in your results. Only links are counted: when an agent looks for an
 action through WebMCP and doesn't find one, the page isn't told, so StepHook can't see it.
 
+## Where agents struggle
+
+The Results page also ranks journeys by how much worse each is doing than it did, with where the
+trouble happens and what to try. See [When agents struggle](/product-teams/when-agents-struggle/).
+
 ## Reading a failed run
 
 Below the journeys, **Runs that went wrong** lists the newest 200 runs from the last 30 days that

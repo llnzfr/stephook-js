@@ -2,7 +2,7 @@
 title: Members and roles
 description: Invite colleagues to your organization, choose what each may do, and remove someone who leaves.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 An organization is your team in StepHook. Its members share its sites. Only an admin can see and

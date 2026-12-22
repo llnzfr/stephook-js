@@ -2,7 +2,7 @@
 title: Send runs to PostHog or Amplitude
 description: Send each finished run of a journey to your own PostHog or Amplitude project, joined to the visit it belongs to.
 sidebar:
-  order: 11
+  order: 12
 ---
 
 StepHook can send each finished run of a journey to your PostHog or Amplitude project. You see
