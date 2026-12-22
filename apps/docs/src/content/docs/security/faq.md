@@ -47,7 +47,9 @@ only, and never sets traps. Your own firewall stays in charge of who may reach y
 values in it. See [data collected](/security/data/).
 
 **Does the SDK set cookies?** No. It keeps the state of a run in the tab's `sessionStorage` and a
-copy of your bundle in `localStorage`, and sends neither anywhere.
+copy of your bundle in `localStorage`, and sends neither anywhere. While a journey has an
+experiment, `sessionStorage` also keeps the ID of the description the visit was given. Events carry
+that ID, which is the same for everyone who reads the description.
 
 **Does StepHook store IP addresses?** Events are stored without them. The firewall in front of
 event ingest sees the address of each request, to limit how many one address may send.

@@ -63,8 +63,8 @@ phrases that try to steer an agent. [Brief format](/reference/briefs/) lists the
 ## How to tell it worked
 
 Publish the new wording, then compare the action's completion and partial fills before and after,
-version against version. The feedback loop guide will show where. An experiment can try two wordings
-against each other.
+version against version, in [your results](/product-teams/results/). To try two wordings at the same
+time, [run an experiment](/product-teams/run-an-experiment/).
 
 For more on wording, see the guidance in the
 [WebMCP proposal](https://github.com/webmachinelearning/webmcp) on naming and describing what an agent can call.
