@@ -65,6 +65,17 @@ The rest needs nothing from you:
 - Each signature names its algorithm, and the SDK ignores one it has no key for. We can add another
   algorithm to bundles later without breaking your site.
 
+## Check a file yourself
+
+`@stephook/sdk/sign` exports the checks a page runs, for tests and tools. `verifyBundle(file)`
+takes the file as served, parsed from JSON, and answers with the signed text (`{ payload }`) or
+with why the file was rejected (`{ rejected: 'bad_signature' }`).
+`verifyFlags(file)` does the same for [StepHook's own switch](/security/kill-switches/#stephooks-own-switch).
+Without a second argument, both use the keys inside the SDK.
+
+An ES256 signature is the 64 bytes `r || s` in base64url. The same signature in DER is rejected as
+`bad_signature`.
+
 ## In development
 
 `stephook dev` serves a bundle from your own machine, and nobody signs it. The SDK uses it only
