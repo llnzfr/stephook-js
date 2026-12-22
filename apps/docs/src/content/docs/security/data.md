@@ -46,6 +46,10 @@ A run that a [link](/sdk/links/) started also keeps the link's values that a lat
 to fill, until the link is done. A value for a password, payment or one-time-code field is never
 kept, and never filled.
 
+While a journey has an experiment, the tab's `sessionStorage` also keeps the id of the description
+the visit was given, so an agent reads the same words on every page. It is the description's id,
+the same for everyone who reads it, and says nothing about the visitor.
+
 ## What never leaves the page
 
 - **What a person types.** The SDK doesn't record it. A site's own error message can quote it, so

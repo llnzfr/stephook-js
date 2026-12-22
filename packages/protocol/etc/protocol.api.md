@@ -329,6 +329,12 @@ export type ExitEvent = Exclude<StepEvent['type'], 'error' | 'seen' | 'activity'
 export type Exits = Partial<Record<ExitEvent, string>>;
 
 // @public
+export interface Experiment {
+    agents?: readonly string[];
+    variants: readonly string[];
+}
+
+// @public
 export type FatalStepErrorKind = Exclude<StepErrorKind, 'rejected'>;
 
 // @public (undocumented)
@@ -591,6 +597,7 @@ export interface JourneySettings {
         required?: boolean;
     }>;
     enabled?: boolean;
+    experiment?: Experiment;
     expose?: readonly Adapter[];
     targeting?: readonly TargetingRule[];
     tool?: {
