@@ -458,8 +458,10 @@ starts it: `createBundleClient(options)`, then `get`, `subscribe`, `source`, `ve
 - **For tests.** `@stephook/sdk/sign` makes keys (`createBundleKeys`) and signs a bundle
   (`signBundle`), on Node 24.7 or later.
 
-StepHook's own public keys are not in the SDK yet, so a bundle from StepHook is rejected as
-`unknown_key` for now.
+StepHook's own public keys are in the SDK, ES256 and ML-DSA-65: the ones that sign today and the
+next, and a second list with the keys for the global flag. A bundle signed by any other key is
+rejected as `unknown_key`. Pass `publicKeys` only for a bundle that someone else signed, such as one
+made in a test.
 
 ### Post-quantum ready
 

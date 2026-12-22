@@ -17,8 +17,8 @@ journeys do.
   SHA-256) and with ML-DSA-65, a post-quantum algorithm.
 - Every browser checks ES256. A browser that supports ML-DSA-65 checks that too, and then both must
   be valid.
-- The public keys ship inside the SDK. There is no address to fetch keys from, so there is none to
-  attack.
+- The public keys ship inside the SDK, for both algorithms: the keys in use and the ones that will
+  follow them. There is no address to fetch keys from, so there is none to attack.
 - The browser's own Web Crypto does the checks. The SDK ships no cryptography code of its own.
 - The bundle names its site, so a bundle signed for another site is rejected.
 - Each release has a higher number than the last. The SDK rejects a bundle older than the one it
@@ -60,6 +60,8 @@ JavaScript version of ML-DSA-65 instead.
 
 The rest needs nothing from you:
 
+- The SDK already holds the ML-DSA-65 keys, so no later release has to add them. They make the
+  script tag about 7 kB larger. In the npm build they load only when a bundle arrives.
 - When a browser adds ML-DSA-65, the SDK you already have starts to require it there.
 - Once all the browsers we support have it, an SDK release will require both signatures everywhere.
 - Each signature names its algorithm, and the SDK ignores one it has no key for. We can add another
