@@ -458,14 +458,10 @@ starts it: `createBundleClient(options)`, then `get`, `subscribe`, `source`, `ve
 - **For tests.** `@stephook/sdk/sign` makes keys (`createBundleKeys`) and signs a bundle
   (`signBundle`), on Node 24.7 or later.
 
-StepHook's own ES256 public keys are in the SDK, the one that signs today and the next, and a
-second list holds the key for the global flag. A bundle signed by any other key is rejected as
-`unknown_key`. Pass `publicKeys` only for a bundle that someone else signed, such as one made in a
-test.
-
-StepHook's ML-DSA-65 keys are not in the SDK yet, so with StepHook's own keys every browser checks
-ES256 alone. Each of those keys is 1,952 bytes that can't be compressed, and the size limits have
-no room for them yet. A page that passes ML-DSA-65 keys in `publicKeys` gets the check below.
+StepHook's own public keys are in the SDK, ES256 and ML-DSA-65: the ones that sign today and the
+next, and a second list with the keys for the global flag. A bundle signed by any other key is
+rejected as `unknown_key`. Pass `publicKeys` only for a bundle that someone else signed, such as one
+made in a test.
 
 ### Post-quantum ready
 
@@ -475,8 +471,7 @@ is the only check, so a quantum computer that can forge ES256 could forge a bund
 
 `bundleVerifiers` in `src/bundle/verify.ts` maps each `alg` to the code that checks it:
 
-- With an ML-DSA-65 key among its keys, a browser that gains ML-DSA-65 starts to require it by
-  itself, with no new release.
+- A browser that gains ML-DSA-65 starts to require it by itself, with no new release.
 - Once every browser has it, a release removes its `isSupported`, and ML-DSA-65 is required
   everywhere. Bundles already carry both signatures, so nothing else changes.
 - Another algorithm is another entry. A signature that an SDK has no key for is ignored, so bundles

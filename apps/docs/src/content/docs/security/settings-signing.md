@@ -15,10 +15,10 @@ journeys do.
 
 - StepHook signs the exact bytes of the bundle twice: with ES256 (ECDSA on the P-256 curve with
   SHA-256) and with ML-DSA-65, a post-quantum algorithm.
-- Every browser checks ES256. The SDK does not check the ML-DSA-65 signature yet: see
-  [Post-quantum ready](#post-quantum-ready).
-- The public keys ship inside the SDK: StepHook's ES256 key in use and the one that will follow it.
-  There is no address to fetch keys from, so there is none to attack.
+- Every browser checks ES256. A browser that supports ML-DSA-65 checks that too, and then both must
+  be valid.
+- The public keys ship inside the SDK, for both algorithms: the keys in use and the ones that will
+  follow them. There is no address to fetch keys from, so there is none to attack.
 - The browser's own Web Crypto does the checks. The SDK ships no cryptography code of its own.
 - The bundle names its site, so a bundle signed for another site is rejected.
 - Each release has a higher number than the last. The SDK rejects a bundle older than the one it
@@ -54,20 +54,16 @@ that address answers.
 ES256 is secure against today's computers, but a large enough quantum computer could forge its
 signatures. ML-DSA-65 is designed to resist one, so every bundle carries that signature as well.
 
-**The SDK does not check that signature yet.** It checks a signature only for an algorithm it
-holds a key for, and today it holds StepHook's ES256 keys alone. An ML-DSA-65 public key is 1,952
-bytes that can't be compressed, and the SDK's size limit has no room for them yet. So today ES256
-is the only check for every visitor.
-
-When the keys are added, the check will protect only visitors whose browser can run it. As of
-December 2026, Chrome and Edge can, and Firefox and Safari can't. We don't send the others a
+**It protects only visitors whose browser can check it.** As of December 2026, Chrome and Edge
+can, and Firefox and Safari can't. For those visitors, ES256 is the only check. We don't send them a
 JavaScript version of ML-DSA-65 instead.
 
-What stays true:
+The rest needs nothing from you:
 
-- Bundles already carry both signatures, so an SDK release that adds the ML-DSA-65 keys needs no
-  change to what StepHook serves or to your site.
-- With those keys, a browser that supports ML-DSA-65 requires both signatures to be valid.
+- The SDK already holds the ML-DSA-65 keys, so no later release has to add them. They make the
+  script tag about 7 kB larger. In the npm build they load only when a bundle arrives.
+- When a browser adds ML-DSA-65, the SDK you already have starts to require it there.
+- Once all the browsers we support have it, an SDK release will require both signatures everywhere.
 - Each signature names its algorithm, and the SDK ignores one it has no key for. We can add another
   algorithm to bundles later without breaking your site.
 
