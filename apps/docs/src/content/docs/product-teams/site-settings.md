@@ -12,7 +12,7 @@ organization can read it. Only an admin can change it, and only an admin sees th
 
 - **Name** is how the site appears in StepHook.
 - **Brief prefix** is the path your briefs are served under. The default is `/steps`. If you
-  change it, ask your developers to [serve your briefs](/sdk/serve-briefs/) there too. The address of
+  change it, ask your developers to serve your briefs there too. The address of
   every published brief changes, so anything that links to the old address needs the new one. The
   page says so before you save.
 - **Region** is where your data is kept. It was chosen when your organization was created and does
