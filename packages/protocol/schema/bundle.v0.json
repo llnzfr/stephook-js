@@ -413,7 +413,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "Other descriptions of the journey's tool, by variant id, for a targeting rule to give. The name never varies."
+                "description": "Other descriptions of the journey's tool, by variant id, for a targeting rule or an experiment to give. The name never varies."
               },
               "targeting": {
                 "maxItems": 32,
@@ -462,6 +462,39 @@
                   "additionalProperties": false
                 },
                 "description": "Who agents' ways in offer the journey to. The first rule that matches the visitor decides; with none, enabled does. Kill switches come first."
+              },
+              "experiment": {
+                "type": "object",
+                "properties": {
+                  "variants": {
+                    "minItems": 2,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "description": "The variant whose description they read."
+                    },
+                    "description": "Ids from the journey's variants. Each visit is given one at random and keeps it."
+                  },
+                  "agents": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "description": "Only the agents that give one of these names take part. Without it, every visit does."
+                  }
+                },
+                "required": [
+                  "variants"
+                ],
+                "additionalProperties": false,
+                "description": "Tries descriptions of the journey's tool against each other. Links and briefs always use the published one."
               }
             },
             "additionalProperties": false

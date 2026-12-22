@@ -5,7 +5,8 @@ sidebar:
   order: 4
 ---
 
-This page is being written. The section below describes targeting by agent.
+This page is being written. The sections below describe targeting by agent and
+experiments.
 
 ## Targeting by agent
 
@@ -82,3 +83,37 @@ change a brief.
 When the visitor's class changes during a visit, for example once input arrives in a machine-like
 way, the SDK applies the rules again: it takes away a tool a rule now switches off, and offers one
 a rule now switches on.
+
+## Experiments
+
+An experiment tries descriptions of a journey's tool against each other. Each visit reads one of
+them, and its events say which.
+
+```json
+{
+  "journeys": {
+    "get-quote": {
+      "variants": {
+        "quote-a": { "description": "Get a car insurance quote." },
+        "quote-b": { "description": "Get a car insurance quote from a ZIP code and a car." }
+      },
+      "experiment": { "variants": ["quote-a", "quote-b"], "agents": ["Example-Agent"] }
+    }
+  }
+}
+```
+
+| Field      | Holds                                | What it does                                                                      |
+| ---------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `variants` | Two to four ids from `variants`      | The descriptions to try. The first is the one the others are compared with.       |
+| `agents`   | Up to 32 names, or leave the key out | Only agents that give one of these names take part. Without it, every visit does. |
+
+- **Assignment.** The SDK picks a variant at random, evenly, the first time a visit needs one. It
+  keeps the variant's id in the tab's `sessionStorage`, so an agent reads the same words on the
+  next page. Nothing identifies the visitor. Where storage is blocked, each page picks again.
+- **Reach.** Only agents that use the WebMCP action read a variant. Links and briefs always use the
+  published description. The tool's name never varies.
+- **Who is offered the journey** doesn't change: targeting rules and kill switches still decide.
+- **Older SDKs** ignore an experiment and use the published description. The SDK needs version 0.5.0
+  or later.
+- An experiment the SDK can't read, such as one that names a variant that isn't there, is ignored.

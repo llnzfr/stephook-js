@@ -12,6 +12,7 @@ import type { Recognizer } from './agent';
 import type { Run } from './engine';
 import { createEventBus, type EventHandler, type StephookEvent } from './events';
 import type { CallResult, PerformErrorKind, PerformResult } from './perform/result';
+import { createDraw } from './experiment';
 import { createResolver, type Resolver } from './resolver';
 import type {
   AgentAdapter,
@@ -162,12 +163,12 @@ export function createStephook(parts: Parts): Stephook {
     ...ofJourney(event.journeyId),
   }));
   const { guard, report } = bus;
-  /** What an event about a journey says: its intent, and the rule that matched the visitor. */
+  /** What an event about a journey says: its intent, the visitor's rule, and the variant they read. */
   function ofJourney(id: string | undefined) {
     const entry = id === undefined ? undefined : registry.get(id);
     if (!entry) return {};
-    const rule = entry.resolver.rule();
-    return { intent: entry.journey.intent, rule: rule?.id, variant: rule?.variant };
+    const { journey, resolver } = entry;
+    return { intent: journey.intent, rule: resolver.rule()?.id, variant: resolver.variant() };
   }
   /** Settles once the visitor's class is known, or could not be. */
   let recognized: Promise<unknown> = Promise.resolve();
@@ -189,7 +190,7 @@ export function createStephook(parts: Parts): Stephook {
   const watchers = new Set<() => void>();
 
   const layers = {
-    variant: (key: string) => guard('variant', () => parts.variant?.(key)),
+    draw: createDraw(),
     bundle: () => guard('bundle.get', () => bundle?.get()),
     halted: () => guard('bundle.halted', () => bundle?.halted()),
     visitor: () => recognizer?.read(),
