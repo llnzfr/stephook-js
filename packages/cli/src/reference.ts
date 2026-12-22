@@ -9,3 +9,6 @@ export const reference = {
   environment: ENVIRONMENT,
   checks: CHECKS,
 };
+
+// The guided setup's text, for the docs page that offers it to copy.
+export { SETUP_GUIDE, SETUP_GUIDE_VERSION } from './setup-guide';

@@ -1,0 +1,70 @@
+---
+title: Set up StepHook with your coding agent
+description: One prompt takes your coding agent, with you, from sign-in to markers in your source, journeys saved as drafts, Playwright tests and a CI job.
+sidebar:
+  order: 1
+---
+
+import { Code } from '@astrojs/starlight/components';
+import setupPrompt from '../../../samples/setup-prompt.md?raw';
+
+Your coding agent already reads your source, and that is where StepHook's markers go. So the
+quickest way to set a site up is to let the agent do it with you. You answer its questions, and it
+does the typing.
+
+## What you end up with
+
+- `data-stephook-key` markers in your source, on the fields and buttons the journeys use. Nothing a
+  visitor sees changes.
+- Journeys in StepHook as drafts, switched off, for your product team to review.
+- A Playwright test for each journey, passing against your app on `localhost`.
+- A CI job that pulls the draft, checks your markers and runs the tests.
+
+Nothing is live at the end. A person opens each draft in StepHook, switches it on and publishes it.
+The agent has no way to do that.
+
+## Before you start
+
+Add [the StepHook MCP server](/cli/mcp/) to your agent, and start the agent in your project's
+folder. The server gives the agent the tools the steps below call.
+
+## Start it
+
+Say "set up StepHook" to your agent. The server offers the steps as a prompt named `setup`, and as
+a tool named `setup_guide` for agents that don't show prompts.
+
+If your agent finds neither, paste the text yourself. It is the same text:
+
+<Code code={setupPrompt} lang="md" title="Set up StepHook" wrap />
+
+## What the agent asks you
+
+It asks at every choice and waits for your answer:
+
+- to approve the sign-in in your browser;
+- which site to use, or the name and host of a new one;
+- which of the journeys it proposes to set up. It proposes at most five;
+- to look at the markers it added before it goes on;
+- whether to add Playwright, if your project doesn't have it;
+- which CI to add the job to, if it can't tell.
+
+## What only you do
+
+Make a site token with scope `read` in StepHook and save it as the secret `STEPHOOK_TOKEN` in your
+CI. The agent never makes, sees or stores a token.
+
+## What the agent never does
+
+- Change what a visitor sees, or how a page works.
+- Put an internal id or personal data in a marker, or a password, payment details or a one-time
+  code in a link, a journey or a test.
+- Publish, switch a journey on, or change one that is already published.
+- Commit a pulled file. `.stephook/` is in your `.gitignore`.
+
+These rules are in the text it follows, and the server has no tool that publishes. Read the changes
+before you commit them, as you would any your agent makes.
+
+## After it
+
+- [Test journeys in CI](/guides/test-in-ci/) explains the test and the job it wrote.
+- [Build a journey](/product-teams/build-a-journey/) is where your product team picks the drafts up.
