@@ -485,6 +485,10 @@ export const bundleSchema: z.ZodObject<{
                 name: z.ZodOptional<z.ZodString>;
                 variant: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>>;
+            experiment: z.ZodOptional<z.ZodObject<{
+                agents: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                variants: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
     killed: z.ZodObject<{
@@ -11735,6 +11739,10 @@ export const settingsSchema: z.ZodObject<{
             name: z.ZodOptional<z.ZodString>;
             variant: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
+        experiment: z.ZodOptional<z.ZodObject<{
+            agents: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            variants: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 
@@ -11772,11 +11780,11 @@ export type ValidationResult = {
 
 // Warnings were encountered during analysis:
 //
-// dist/validate.d.ts:506:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:515:3 - (ae-forgotten-export) The symbol "Catalog" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11695:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11702:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11713:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:514:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:523:3 - (ae-forgotten-export) The symbol "Catalog" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11703:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11710:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11721:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

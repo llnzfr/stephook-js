@@ -41,14 +41,39 @@ const targetingRule = z.strictObject({
   variant: described(variantId, 'The variant whose description they read.').optional(),
 });
 
-/** What the shape alone can't say about a journey's rules and variants. */
+const experiment = z.strictObject({
+  variants: described(
+    z.array(variantId).min(2).max(4),
+    "Ids from the journey's variants. Each visit is given one at random and keeps it.",
+  ),
+  agents: described(
+    z.array(z.string().min(1).max(64)).min(1).max(32),
+    'Only the agents that give one of these names take part. Without it, every visit does.',
+  ).optional(),
+});
+
+/** What the shape alone can't say about a journey's rules, experiment and variants. */
 function checkTargeting(
   set: {
     variants?: Record<string, unknown> | undefined;
     targeting?: readonly z.infer<typeof targetingRule>[] | undefined;
+    experiment?: z.infer<typeof experiment> | undefined;
   },
   context: z.core.$RefinementCtx,
 ) {
+  set.experiment?.variants.forEach((id, index, all) => {
+    const path = ['experiment', 'variants', index];
+    if (all.indexOf(id) !== index) {
+      context.addIssue({ code: 'custom', path, message: `"${id}" is in the experiment twice` });
+    }
+    if (!Object.hasOwn(set.variants ?? {}, id)) {
+      context.addIssue({
+        code: 'custom',
+        path,
+        message: `The journey's settings have no variant "${id}"`,
+      });
+    }
+  });
   const ids = new Set<string>();
   set.targeting?.forEach((rule, index) => {
     const path = ['targeting', index];
@@ -100,11 +125,15 @@ export const settingsSchema = z.strictObject({
           ).optional(),
           variants: described(
             z.record(variantId, z.strictObject({ description: toolDescription })),
-            "Other descriptions of the journey's tool, by variant id, for a targeting rule to give. The name never varies.",
+            "Other descriptions of the journey's tool, by variant id, for a targeting rule or an experiment to give. The name never varies.",
           ).optional(),
           targeting: described(
             z.array(targetingRule).max(32),
             "Who agents' ways in offer the journey to. The first rule that matches the visitor decides; with none, enabled does. Kill switches come first.",
+          ).optional(),
+          experiment: described(
+            experiment,
+            "Tries descriptions of the journey's tool against each other. Links and briefs always use the published one.",
           ).optional(),
         })
         .superRefine(checkTargeting),
