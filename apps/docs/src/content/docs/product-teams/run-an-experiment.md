@@ -1,6 +1,8 @@
 ---
 title: Run an experiment
 description: Try other wordings of an action's description, learn which one agents do better with, and keep the one you pick.
+# Published with the Experiments page of the dashboard.
+draft: true
 sidebar:
   order: 9
 ---
