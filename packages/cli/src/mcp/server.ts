@@ -31,6 +31,7 @@ import { register } from '../commands/register';
 import { isSiteKey, loadProject } from '../config';
 import { CliError, type Context } from '../context';
 import { AGENT_DRAFT_KINDS, saveDraft } from '../drafts';
+import { SETUP_GUIDE, SETUP_GUIDE_VERSION } from '../setup-guide';
 import { sitesWithEnvironments } from '../site';
 
 /** How long one `login` call waits for the person to approve, before it asks to be called again. */
@@ -38,7 +39,7 @@ export const LOGIN_WAIT_MS = 45_000;
 
 /** What the server says about itself, once, when a client connects. */
 export const INSTRUCTIONS =
-  "StepHook publishes journeys over a website for agents. This server helps you set a site up with its developer: sign in, link the site, find and register its `data-stephook-key` markers, save journeys and catalogs as drafts for a person to review, pull them, check them, and keep the site's llms.txt in step with its briefs. It never publishes: a person does that in the dashboard. Call `context` first.";
+  "StepHook publishes journeys over a website for agents. This server helps you set a site up with its developer: sign in, link the site, find and register its `data-stephook-key` markers, save journeys and catalogs as drafts for a person to review, pull them, check them, and keep the site's llms.txt in step with its briefs. It never publishes: a person does that in the dashboard. Call `context` first. To set a site up from the start, follow the `setup` prompt, or call `setup_guide` for the same text.";
 
 type Result = CallToolResult | InputRequiredResult;
 
@@ -116,7 +117,7 @@ const answered = (extra: ServerContext, key: string) =>
 export function createServer(ctx: Context, version: string): McpServer {
   const server = new McpServer(
     { name: 'stephook', title: 'StepHook', version },
-    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
+    { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS },
   );
   let pending: (DeviceGrant & { id: string }) | undefined;
 
@@ -494,6 +495,30 @@ export function createServer(ctx: Context, version: string): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     tool(async ({ file, host }) => json({ ...(await llmsReport(ctx, { file, host })) })),
+  );
+
+  // The guided setup, twice: as a prompt for clients that show prompts, and as a tool for those
+  // that don't. Both return the same text.
+  server.registerPrompt(
+    'setup',
+    {
+      title: 'Set up StepHook in this project',
+      description:
+        'Walks you and your coding agent from sign-in to markers in your source, journeys saved as drafts, Playwright tests and a CI job. It publishes nothing.',
+    },
+    () => ({ messages: [{ role: 'user', content: { type: 'text', text: SETUP_GUIDE } }] }),
+  );
+
+  server.registerTool(
+    'setup_guide',
+    {
+      title: 'How to set up StepHook in this project',
+      description:
+        'Returns the steps to set StepHook up in this project with its developer: sign in, link a site, propose journeys, add markers, save drafts, test them and add a CI job. Call it when the developer asks you to set up StepHook, and follow it step by step. Reads nothing and changes nothing.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    tool(async () => text(SETUP_GUIDE, { version: SETUP_GUIDE_VERSION })),
   );
 
   return server;

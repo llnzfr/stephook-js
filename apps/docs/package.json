@@ -15,6 +15,7 @@
     "events": "node scripts/build-events.mjs",
     "journey-format": "node scripts/build-journey-format.mjs",
     "cli-reference": "node scripts/build-cli-reference.mjs",
+    "setup-prompt": "node scripts/build-setup-prompt.mjs",
     "predev": "node scripts/build-changelog.mjs",
     "prebuild": "node scripts/build-changelog.mjs",
     "pretypecheck": "node scripts/build-changelog.mjs"

@@ -54,11 +54,18 @@ use StepHook's staging, set `STEPHOOK_API_URL` in the entry's `env`, as for the 
 | `save_draft`  | Checks a journey or catalog, then saves it to your site's draft for a person to review. Takes `kind` (`journey` or `catalog`) and `document`. |                 |
 | `pull_drafts` | Writes the draft, every journey on, to `.stephook/bundle.json`, and returns the file and how many journeys, catalogs and briefs it holds.     | `pull --drafts` |
 | `check`       | Checks the pulled journeys against the markers in your code.                                                                                  | `check`         |
+| `setup_guide` | Returns the steps of [the guided setup](/guides/set-up-with-your-agent/), the same text as the `setup` prompt.                                |                 |
 | `llms_txt`    | Returns a line per brief for your `llms.txt`, and how each `llms.txt` in your project differs.                                                | `brief --llms`  |
 
 There is no tool to publish, roll back, switch a journey off, delete anything, or make a token.
 Those stay with people in the dashboard. The server writes files only through `link` and
 `pull_drafts`, as the CLI does.
+
+## The guided setup
+
+The server offers one prompt, `setup`: the steps that take your agent, with you, from sign-in to
+journeys saved as drafts, tests and a CI job. Agents that don't show prompts get the same text from
+the `setup_guide` tool. See [Set up StepHook with your coding agent](/guides/set-up-with-your-agent/).
 
 ## Signing in
 

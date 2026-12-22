@@ -22,3 +22,8 @@ export const CLI_REFERENCE = new URL('../../../packages/cli/dist/reference.js', 
 export const CLI_REFERENCE_PAGE = fileURLToPath(
   new URL('../src/content/docs/cli/reference.md', import.meta.url),
 );
+
+/** The guided setup's text (from the built CLI), and the copy of it the docs offer to copy. */
+export const SETUP_PROMPT_SAMPLE = fileURLToPath(
+  new URL('../src/samples/setup-prompt.md', import.meta.url),
+);
