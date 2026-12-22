@@ -107,6 +107,7 @@ const ENVELOPE = [
   'at',
   'schemaVersion',
   'eventId',
+  'pageVisitId',
   'source',
   'sdkVersion',
   'install',

@@ -60,3 +60,7 @@ batches, so your product team can see how journeys go. Without one, it sends not
 Events hold no value a user typed. Where something was thrown, your handler gets the error itself,
 and StepHook gets only its name. To join runs with your own analytics, give the SDK the ids you
 already use with `identify({ sessionId, personId })`: never a name or an email address.
+
+Every event also carries a `pageVisitId`: a random id the SDK makes once for each load of a page.
+It says which events came from the same visit to a page, so that a journey started twice on one
+page can be told from two visits. It is not stored in the browser and names nobody.

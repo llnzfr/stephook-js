@@ -35,6 +35,7 @@ It also has these fields.
 | `source`        | Always          | `stephook`, `saved`, `local`, `defaults`      | Where the bundle in use came from: StepHook on this page, the copy saved on an earlier page, a local file in development, or none. |
 | `sdkVersion`    | Always          | Text, at most 32 characters                   | The version of the SDK on the page.                                                                                                |
 | `install`       | Always          | `npm`, `script`                               | How the SDK got onto the page.                                                                                                     |
+| `pageVisitId`   | When it applies | Text, at most 64 characters                   | Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody.         |
 | `sessionId`     | When it applies | Text, at most 128 characters                  | The page's own analytics id for the visit, when its code gives one.                                                                |
 | `personId`      | When it applies | Text, at most 128 characters                  | The page's own analytics id for the person, when its code gives one.                                                               |
 | `intent`        | When it applies | An intent                                     | The journey's intent, on an event about a journey.                                                                                 |

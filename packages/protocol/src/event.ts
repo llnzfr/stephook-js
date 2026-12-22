@@ -118,6 +118,12 @@ export interface EventEnvelope {
   source: BundleSource;
   sdkVersion: string;
   install: Install;
+  /**
+   * Random, made by the SDK once for each load of a page and the same on every event from that
+   * load. It says which events came from one visit to a page, and nothing about the person: it is
+   * never stored in the browser, so the next page load has another.
+   */
+  pageVisitId?: string;
   /** The page's own analytics ids, when its code gives them, to join results with its analytics. */
   sessionId?: string;
   personId?: string;

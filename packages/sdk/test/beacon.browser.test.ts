@@ -154,6 +154,9 @@ describe('events on their way to StepHook', { timeout: 20_000 }, () => {
       });
     }
     expect(new Set(events.map(({ eventId }) => eventId)).size).toBe(events.length);
+    // One id for the page load, on every event.
+    expect(new Set(events.map(({ pageVisitId }) => pageVisitId)).size).toBe(1);
+    expect(events[0]?.pageVisitId).toMatch(/^[\w-]{8,64}$/);
     // What the visitor typed and what the page showed are in none of it.
     expect(text).not.toContain('94110');
     expect(text).not.toContain('$40');
