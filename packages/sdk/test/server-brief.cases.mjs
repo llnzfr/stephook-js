@@ -265,6 +265,7 @@ export const cases = {
   }) {
     const stops = [
       { killed: { site: false, journeys: ['book'] } },
+      { killed: { site: true, journeys: [] } },
       { settings: { journeys: { book: { enabled: false } } } },
     ];
     await get('/steps/book');

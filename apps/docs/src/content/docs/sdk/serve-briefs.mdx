@@ -88,7 +88,9 @@ On Amazon S3 behind CloudFront, add `cdn.stephook.com` as a second origin and a 
 changes the path from `/steps/<slug>` to `/v1/<site key>/briefs/<slug>`. S3 on its own can only
 redirect, so it needs CloudFront in front of it.
 
-A rewrite serves whatever StepHook's address answers. It keeps no copy of its own, so while StepHook
+A rewrite serves whatever StepHook's address answers: the same text `brief()` writes, with links to
+your site's first allowed host, and `404` within a minute once the brief is removed or its journeys
+are stopped. It keeps no copy of its own, so while StepHook
 can't be reached, the brief can't be read. It also checks no signature: your host passes the text
 on as it gets it. The `brief()` function does check, so prefer it wherever your host can run a
 function, such as an edge function.
@@ -122,8 +124,8 @@ function, such as an edge function.
   good bundle until that bundle's time is over. A server that has just started has no copy, and
   answers `502` until StepHook is back.
 - **A brief stops being served** the next time StepHook is asked, within a minute, once it is
-  removed or every journey it names is stopped or switched off. A journey that is stopped is left
-  out of a brief that names others.
+  removed or every journey it names is stopped or switched off, or the whole site is stopped. A
+  journey that is stopped is left out of a brief that names others.
 - **Its links go to the host the request came to** when that is one of your site's allowed hosts,
   and to the first allowed host otherwise.
 - **The text is served as plain text,** with `X-Content-Type-Options: nosniff`, so a browser shows
