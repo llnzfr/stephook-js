@@ -535,6 +535,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -918,6 +919,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -1321,6 +1323,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -1730,6 +1733,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -2134,6 +2138,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -2554,6 +2559,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -2934,6 +2940,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -3308,6 +3315,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -3690,6 +3698,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -4094,6 +4103,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -4506,6 +4516,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -4898,6 +4909,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -5280,6 +5292,7 @@ export const eventBatchSchema: z.ZodObject<{
             npm: "npm";
             script: "script";
         }>;
+        pageVisitId: z.ZodOptional<z.ZodString>;
         personId: z.ZodOptional<z.ZodString>;
         sessionId: z.ZodOptional<z.ZodString>;
         intent: z.ZodOptional<z.ZodEnum<{
@@ -5660,6 +5673,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -6043,6 +6057,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -6446,6 +6461,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -6855,6 +6871,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -7259,6 +7276,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -7679,6 +7697,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -8059,6 +8078,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -8433,6 +8453,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -8815,6 +8836,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -9219,6 +9241,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -9631,6 +9654,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -10023,6 +10047,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -10405,6 +10430,7 @@ export const eventSchema: z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
         npm: "npm";
         script: "script";
     }>;
+    pageVisitId: z.ZodOptional<z.ZodString>;
     personId: z.ZodOptional<z.ZodString>;
     sessionId: z.ZodOptional<z.ZodString>;
     intent: z.ZodOptional<z.ZodEnum<{
@@ -11748,9 +11774,9 @@ export type ValidationResult = {
 //
 // dist/validate.d.ts:506:3 - (ae-forgotten-export) The symbol "SiteBundle" needs to be exported by the entry point validate.d.ts
 // dist/validate.d.ts:515:3 - (ae-forgotten-export) The symbol "Catalog" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11669:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11676:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
-// dist/validate.d.ts:11687:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11695:3 - (ae-forgotten-export) The symbol "AnyEvent" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11702:3 - (ae-forgotten-export) The symbol "EventBatch" needs to be exported by the entry point validate.d.ts
+// dist/validate.d.ts:11713:3 - (ae-forgotten-export) The symbol "JourneyData" needs to be exported by the entry point validate.d.ts
 
 // (No @packageDocumentation comment for this package)
 

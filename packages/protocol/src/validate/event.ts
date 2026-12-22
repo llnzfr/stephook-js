@@ -73,6 +73,10 @@ const envelope = {
   ),
   sdkVersion: described(label(32), 'The version of the SDK on the page.'),
   install: described(z.enum(installs), 'How the SDK got onto the page.'),
+  pageVisitId: described(
+    label(64),
+    'Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody.',
+  ).optional(),
   sessionId: described(
     label(128),
     "The page's own analytics id for the visit, when its code gives one.",

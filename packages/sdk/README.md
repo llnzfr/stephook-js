@@ -410,6 +410,8 @@ check every event they hear against it too.
   own ids. A handler only listens: what it throws is reported once as an `sdk_error`.
 - **`stephook.identify({ sessionId, personId })`** gives the ids your own analytics uses, so results
   can be joined with it. Each is a string of at most 128 characters. Never a name or an address.
+- **`pageVisitId`** is on every event: a random id made once for each load of a page and kept
+  nowhere. It says which events came from one visit to a page, and nothing about the person.
 - **What was thrown** is on `sdk_error` and `connection` as `error`, for handlers on the page only.
   It can hold anything, so StepHook receives its name alone, as `thrown`.
 - **The beacon** (`src/beacon.ts`) exists only with a site key. It sends events as

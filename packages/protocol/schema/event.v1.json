@@ -68,6 +68,12 @@
           ],
           "description": "How the SDK got onto the page."
         },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
+        },
         "sessionId": {
           "type": "string",
           "minLength": 1,
@@ -221,6 +227,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",
@@ -426,6 +438,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",
@@ -639,6 +657,12 @@
           ],
           "description": "How the SDK got onto the page."
         },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
+        },
         "sessionId": {
           "type": "string",
           "minLength": 1,
@@ -835,6 +859,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",
@@ -1075,6 +1105,12 @@
           ],
           "description": "How the SDK got onto the page."
         },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
+        },
         "sessionId": {
           "type": "string",
           "minLength": 1,
@@ -1255,6 +1291,12 @@
           ],
           "description": "How the SDK got onto the page."
         },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
+        },
         "sessionId": {
           "type": "string",
           "minLength": 1,
@@ -1391,6 +1433,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",
@@ -1531,6 +1579,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",
@@ -1717,6 +1771,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",
@@ -1920,6 +1980,12 @@
           ],
           "description": "How the SDK got onto the page."
         },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
+        },
         "sessionId": {
           "type": "string",
           "minLength": 1,
@@ -2097,6 +2163,12 @@
           ],
           "description": "How the SDK got onto the page."
         },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
+        },
         "sessionId": {
           "type": "string",
           "minLength": 1,
@@ -2232,6 +2304,12 @@
             "script"
           ],
           "description": "How the SDK got onto the page."
+        },
+        "pageVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Random, one per load of a page and the same on every event from that load. It is not kept in the browser and names nobody."
         },
         "sessionId": {
           "type": "string",

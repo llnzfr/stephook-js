@@ -143,6 +143,8 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${String(Math.random
 export function createStephook(parts: Parts): Stephook {
   const registry = new Map<string, Registered>();
   let ids: { sessionId?: string | undefined; personId?: string | undefined } = {};
+  // One per load of the page, kept nowhere: it ties the events of one visit to a page together.
+  const pageVisitId = newId();
   let recognizer: Recognizer | undefined;
   // The bus leaves out what is not there.
   const bus = createEventBus((event) => ({
@@ -155,6 +157,7 @@ export function createStephook(parts: Parts): Stephook {
     source: bundle?.source ?? 'defaults',
     sdkVersion,
     install: parts.install ?? 'npm',
+    pageVisitId,
     ...ids,
     ...ofJourney(event.journeyId),
   }));
@@ -602,7 +605,7 @@ export function createStephook(parts: Parts): Stephook {
   const add = (journey: JourneyData): (() => void) => {
     const entry = guard('register', () => {
       if (registry.has(journey.id)) {
-        throw new Error(`A journey with the id "${journey.id}" is already registered.`);
+        throw new Error(`The journey "${journey.id}" is already registered.`);
       }
       const added: Registered = {
         journey,

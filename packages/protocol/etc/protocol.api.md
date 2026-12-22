@@ -265,6 +265,7 @@ export interface EventEnvelope {
     journeyId?: string;
     // (undocumented)
     journeyVersion?: string;
+    pageVisitId?: string;
     // (undocumented)
     personId?: string;
     rule?: string;
