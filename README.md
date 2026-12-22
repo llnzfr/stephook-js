@@ -17,6 +17,11 @@ The open-source packages for StepHook. Nothing is released yet.
 
 The docs site is in [`apps/docs`](apps/docs).
 
+## Support
+
+[Browsers and agents](https://docs.stephook.com/reference/browsers-and-agents/) says what is tested,
+how long a version is supported and how deprecations are announced.
+
 ## Working here
 
 Needs Node 26 (see `.nvmrc`) and pnpm.
