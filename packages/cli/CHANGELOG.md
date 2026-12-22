@@ -1,5 +1,83 @@
 # stephook
 
+## 0.3.0
+
+### Minor Changes
+
+- [#96](https://github.com/stephook/stephook-js/pull/96) [`36f6aa5`](https://github.com/stephook/stephook-js/commit/36f6aa5d4c77036193af40e0b34c507ba5586285) Thanks [@spandrelsys](https://github.com/spandrelsys)! - The CLI looks and reads better at a terminal. Its questions now come from @clack/prompts, bundled
+  into the CLI, so `npx stephook` still installs one package. Questions are menus you pick from with the arrow keys
+  (`link`, and `stephook` with no command), yes-or-no takes one key, and text questions show their
+  default. Output has colour, ✔ ▲ ✖ marks, spinners while it waits, and `CREATE` and `UPDATE` lines for
+  the files it writes. `--help` groups the commands, a command's `--help` lists its flags, and a typo
+  gets a "did you mean". `check` puts errors first and wraps to the terminal. `login` takes `--name`
+  and `--host` for the first site, so it needs no question in a script.
+
+  Nothing changes off a terminal: no question in CI, in a pipe or with `TERM=dumb`, no colour with
+  `NO_COLOR` or in a pipe, and spinners only on stderr.
+
+- [#101](https://github.com/stephook/stephook-js/pull/101) [`08c40f8`](https://github.com/stephook/stephook-js/commit/08c40f88af64e471cbb15c5692f6f9dd78655685) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Add `stephook telemetry` (`status`, `enable`, `disable`) and the opt-out anonymous usage telemetry
+  behind it: a one-time notice, `STEPHOOK_TELEMETRY_DISABLED` and `DO_NOT_TRACK`, off in CI. This
+  release sends nothing yet: no telemetry destination is set.
+
+- [#113](https://github.com/stephook/stephook-js/pull/113) [`37ed180`](https://github.com/stephook/stephook-js/commit/37ed1804d5f2d723087906ad327b2d40f83c7faf) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `stephook mcp` now offers the guided setup: one text that takes a coding agent, with its developer, from sign-in to markers in the source, journeys saved as drafts, Playwright tests and a CI job. It is the MCP prompt `setup`, and the same text from the new tool `setup_guide` for agents that don't show prompts. It publishes nothing: a person reviews each draft, switches it on and publishes it.
+
+- [#92](https://github.com/stephook/stephook-js/pull/92) [`9af9c5a`](https://github.com/stephook/stephook-js/commit/9af9c5a893b1911abf9309f20c71ea65087bf3ce) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Keep your site's `llms.txt` in step with your briefs.
+
+  - `stephook brief --llms` prints one line per brief the site serves: its title, its address on your
+    site and its summary, ready to add to `llms.txt` by hand.
+  - The MCP server has a read-only `llms_txt` tool. Ask your coding agent to "update my llms.txt for
+    StepHook": it gets the lines and how each `llms.txt` in the project differs from them, and is told
+    to change only those lines.
+  - `stephook check` warns when `llms.txt` is missing a brief, has an out-of-date line or links to a
+    brief the site no longer serves (`llms-missing`, `llms-outdated`, `llms-gone`), and fails when a
+    journey link in it carries a password, card number or one-time code (`llms-secret-argument`).
+
+- [#83](https://github.com/stephook/stephook-js/pull/83) [`8858d1b`](https://github.com/stephook/stephook-js/commit/8858d1b5e8f160e908cbe64ceca9885297f15fce) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Test a draft locally and in CI with no change to your app.
+
+  - With a site key, the SDK on a page on your own machine first asks `http://127.0.0.1:4319/bundle.json`,
+    where `stephook dev` serves the pulled file. If it answers, that bundle runs unsigned and StepHook
+    is asked for nothing; if not, the site's signed bundle loads as usual. Other hosts never ask there.
+  - `serveLocalBundle(page)` in `@stephook/sdk/testing` serves the pulled file at that address in a
+    Playwright test, so a CI run against the app on `localhost` runs drafts with no dev server.
+  - `stephook pull --drafts` writes the draft with every journey switched on.
+
+- [#85](https://github.com/stephook/stephook-js/pull/85) [`8c5f5c6`](https://github.com/stephook/stephook-js/commit/8c5f5c6f036a403a03191ffa068ce3fc6098c7f7) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `stephook mcp` runs a local MCP server so a coding agent can set StepHook up with you: sign in, list and add sites, link one, read the journey format and the site's elements and journeys, register markers, save journeys and catalogs as drafts, pull the draft and check it. Each tool runs the CLI's own code, none publishes, and no tool result carries a token. `@stephook/protocol/validate` gains `validateCatalog`.
+
+### Patch Changes
+
+- [#103](https://github.com/stephook/stephook-js/pull/103) [`60b73a9`](https://github.com/stephook/stephook-js/commit/60b73a92c577497d19284f417ac6cce17e472265) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Security hardening from the December review. `stephook dev` answers only requests that name this machine (`localhost`, `127.0.0.1` or `[::1]`), so a page using DNS rebinding can't read the pulled bundle. The config search stops at the home folder and never runs a `stephook.config.ts` from a folder another user owns, such as `/tmp`. `stephook login` refuses a sign-in address on another origin than StepHook's, and opens addresses without a shell on Windows. Names and messages from StepHook are printed without control characters. On macOS the keychain is reached through `/usr/bin/security` by its full path.
+
+- [#88](https://github.com/stephook/stephook-js/pull/88) [`2fa836c`](https://github.com/stephook/stephook-js/commit/2fa836cda3fa0d606f59f0d6f95490ead7d62f73) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `stephook.config.ts` loads with no Node warning in a project whose `package.json` has no
+  `"type"`. The CLI now tells Node the config is an ES module, so there is nothing to reparse.
+
+- [#104](https://github.com/stephook/stephook-js/pull/104) [`7556042`](https://github.com/stephook/stephook-js/commit/7556042a73e916d11f9993358fdfcbaaa834d51f) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Fixes from the developer path review:
+
+  - `stephook link` treats one site with production and staging as one site: it links production
+    without a prompt, asks "Which environment?" in a terminal, and lists each `name environment key`
+    when it can't ask.
+  - `stephook doctor` warns about a placeholder site key such as `YOUR_SITE_KEY`, or a key other
+    than the linked one, in your source; says "Nothing is broken; N things still to set up"; and is
+    listed under "Set up".
+  - `stephook init` prints the exact script tag and SRI hash for the SDK release it knows, says the
+    config is for the CLI only, and says a site with no server can leave briefs for later.
+  - `stephook dev` no longer tells you to change your code on the default port.
+  - The SDK warns on the console when the site key is not one, such as a placeholder.
+  - The dev overlay shows the journeys as soon as the bundle loads, and calls a link "link".
+  - `runJourney` and `openJourneyLink` find an SDK the page imported from npm: no
+    `window.stephook` line in your app.
+  - The script tag reads `data-debug` and `data-bundle-url`.
+  - In debug mode, a link that does nothing says why on the console.
+  - MCP `pull_drafts` returns the file and its counts; `save_draft` no longer gives `"step":
+"undefined"`.
+  - A brief shows a field's pattern in a code span with its backslashes as written.
+  - Messages say "offered by link" instead of "exposed to url", and a bundle's missing field is
+    "Missing "field"." as for a journey.
+
+- [#116](https://github.com/stephook/stephook-js/pull/116) [`c83f6d0`](https://github.com/stephook/stephook-js/commit/c83f6d001982be0090dda85bc7318179915e30da) Thanks [@spandrelsys](https://github.com/spandrelsys)! - The setup guide for coding agents asks for a site token with scope `drafts` for the CI job. A `read`
+  token now pulls only what is published, and `stephook pull --drafts` needs `drafts` or `publish`. A
+  sign-in from `stephook login` lasts 30 days and can no longer do what only an admin does in the
+  dashboard, apart from adding a site.
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,75 @@
 # @stephook/sdk
 
+## 0.4.0
+
+### Minor Changes
+
+- [#91](https://github.com/stephook/stephook-js/pull/91) [`3e70a6a`](https://github.com/stephook/stephook-js/commit/3e70a6a415420c6617faa1828ba77d3c64882fd3) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Every event says who the SDK takes the visitor to be: `agent` is `signed`, `declared`, `likely_agent` or `human`, with `agentName` when an agent names itself in its user agent. `run_ended` lists the signals behind it in `agentSignals`. The SDK reads only signals the browser gives anyway (automation flags, the user agent, a call to a journey's tool, and how input arrives), sets no trap and keeps no typed value. It is an estimate: only `webmcp` runs are an exact count of agents. The code that tells loads as its own chunk.
+
+- [#94](https://github.com/stephook/stephook-js/pull/94) [`185a9a5`](https://github.com/stephook/stephook-js/commit/185a9a559ee32b095599e0eed35a1626cf349acb) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Targeting by agent. A journey's settings may carry `targeting`, an ordered list of rules that match a visitor's class (and, for `signed` and `declared`, an agent's name) and say whether agents' ways in offer the journey, and `variants`, other descriptions of its tool for a rule to give. Kill switches come first, then the first matching rule, then the journey's own settings. A rule never changes the tool's name, a step or a confirmation, and the observer records runs whatever a rule says. Events about a journey carry the `rule` that matched and its `variant`. The SDK waits to offer tools until it knows who the visitor is, and applies the rules again when that changes.
+
+- [#87](https://github.com/stephook/stephook-js/pull/87) [`75e24cb`](https://github.com/stephook/stephook-js/commit/75e24cbbcc2fe74afe76c3ce42549e3080f4ebd6) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `@stephook/sdk/dev` adds the development overlay: on a page on this machine it lists the registered journeys and the briefs that name them, flags markers the page lacks, outlines markers in its own layer, follows each run, runs a journey through `perform` on the `test` channel up to the site's own confirmation, and copies a prompt, a link or a brief for a coding agent. Nothing else in the SDK imports it.
+
+- [#102](https://github.com/stephook/stephook-js/pull/102) [`1bd0ffd`](https://github.com/stephook/stephook-js/commit/1bd0ffde7e14b7260fa7ec2dcbc4728d984e0d6b) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Security fixes from the December review. A link now presses only links to another page of the site (an `<a href>` on the page's origin, outside a form); at any other button, such as Review, Next or Search, the link stops as it does at a confirmation and the user presses it, so a link from another site can't press the site's buttons. `openJourneyLink` reports that button as `stoppedAt`. Settings and journeys can no longer make a `passkey` or `out-of-band` confirmation optional: validation refuses it and the SDK ignores it. A response goal's `report` sends only single values (text cut to 128 characters), at most 8, and only from the site's own hosts. Validation warns when a `pay.` or `account` journey offered by link has only an `ask` confirmation. A link never fills a field whose name or id says it takes a card number, CVV, IBAN or sort code. Link values kept for a later page are dropped after 10 minutes. A schema `pattern` is tried only on values up to 1,024 characters. `brief()` treats an answer over 64 KB as no answer. The SDK checks that a bundle's `allowedHosts` is a list.
+
+- [#83](https://github.com/stephook/stephook-js/pull/83) [`8858d1b`](https://github.com/stephook/stephook-js/commit/8858d1b5e8f160e908cbe64ceca9885297f15fce) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Test a draft locally and in CI with no change to your app.
+
+  - With a site key, the SDK on a page on your own machine first asks `http://127.0.0.1:4319/bundle.json`,
+    where `stephook dev` serves the pulled file. If it answers, that bundle runs unsigned and StepHook
+    is asked for nothing; if not, the site's signed bundle loads as usual. Other hosts never ask there.
+  - `serveLocalBundle(page)` in `@stephook/sdk/testing` serves the pulled file at that address in a
+    Playwright test, so a CI run against the app on `localhost` runs drafts with no dev server.
+  - `stephook pull --drafts` writes the draft with every journey switched on.
+
+- [#105](https://github.com/stephook/stephook-js/pull/105) [`fd41903`](https://github.com/stephook/stephook-js/commit/fd419037f4ffb347251bc407b06c674e3432022b) Thanks [@spandrelsys](https://github.com/spandrelsys)! - A local bundle can name an `ingest` address on the same machine, such as `http://127.0.0.1:3031/v1/events`.
+  A page with a site key then sends its events there, as a published page sends them to StepHook, so a
+  test can cover the whole way from the page to event ingest. Any other address in a local bundle is
+  ignored, as before: nobody signed it.
+
+- [#117](https://github.com/stephook/stephook-js/pull/117) [`4087c13`](https://github.com/stephook/stephook-js/commit/4087c13cfb982c6a103a11cca432e18ff8b4fa88) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Every event carries `pageVisitId`: a random id the SDK makes once for each load of a page, the same on every event from that load. It says which events came from one visit to a page, so that a journey started again on the same page can be told from a second visit. It is not stored in the browser, so the next page load has another, and it says nothing about the person. The field is optional in the format, so events from older SDKs stay valid.
+
+- [#111](https://github.com/stephook/stephook-js/pull/111) [`575f552`](https://github.com/stephook/stephook-js/commit/575f552e91b79e94a5125418ebc8cd4863b5b4fc) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `brief()` from `@stephook/sdk/server` now serves only what StepHook signed (from the December security review). It fetches the site's signed bundle in place of a brief's text, checks its signatures, site key, the time it is signed for and its version as a page does, and writes the brief from it with `renderBrief`. A bundle that fails a check is ignored, and the last good one is used until its time is over. Links go to the host the request came to when the site lists it, and to the site's first host otherwise. It needs a runtime with Web Crypto. An `endpoint` on your own machine, as `stephook dev` has, still serves a brief's text unsigned; any other endpoint must serve a signed bundle. New option `publicKeys`, for tests.
+
+- [#110](https://github.com/stephook/stephook-js/pull/110) [`9fe8a43`](https://github.com/stephook/stephook-js/commit/9fe8a43e6a6e1c346daf27be0480071a9c5a0cd9) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Two fixes from the December security review, so that whoever can change what StepHook's CDN serves can't undo a stop. A signed bundle now carries `expiresAt`, the time it is signed until: the SDK uses no signed bundle past that time or without one, fetched or saved, and a page left open past it runs no journey until a new bundle arrives. An expired bundle is reported as `rollback`. A local bundle needs no `expiresAt`. StepHook's global flag, `flags.json`, is now signed as a bundle is, with keys of its own, and has a `version` that only goes up: the SDK ignores a flag file nobody signed and one older than the last it saw, and keeps the answer it had.
+
+- [#112](https://github.com/stephook/stephook-js/pull/112) [`4834d01`](https://github.com/stephook/stephook-js/commit/4834d013b2a94fe5c41271fb713e7961a7f3589d) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `@stephook/sdk/sign` now also exports `verifyBundle` and `verifyFlags`, the checks a page runs on a signed bundle and on the global flag, so whoever signs can test that a page accepts what they write. An ES256 signature is the 64 bytes `r || s`; the same signature in DER, as AWS KMS returns it, is rejected as `bad_signature`.
+
+### Patch Changes
+
+- [#104](https://github.com/stephook/stephook-js/pull/104) [`7556042`](https://github.com/stephook/stephook-js/commit/7556042a73e916d11f9993358fdfcbaaa834d51f) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Fixes from the developer path review:
+
+  - `stephook link` treats one site with production and staging as one site: it links production
+    without a prompt, asks "Which environment?" in a terminal, and lists each `name environment key`
+    when it can't ask.
+  - `stephook doctor` warns about a placeholder site key such as `YOUR_SITE_KEY`, or a key other
+    than the linked one, in your source; says "Nothing is broken; N things still to set up"; and is
+    listed under "Set up".
+  - `stephook init` prints the exact script tag and SRI hash for the SDK release it knows, says the
+    config is for the CLI only, and says a site with no server can leave briefs for later.
+  - `stephook dev` no longer tells you to change your code on the default port.
+  - The SDK warns on the console when the site key is not one, such as a placeholder.
+  - The dev overlay shows the journeys as soon as the bundle loads, and calls a link "link".
+  - `runJourney` and `openJourneyLink` find an SDK the page imported from npm: no
+    `window.stephook` line in your app.
+  - The script tag reads `data-debug` and `data-bundle-url`.
+  - In debug mode, a link that does nothing says why on the console.
+  - MCP `pull_drafts` returns the file and its counts; `save_draft` no longer gives `"step":
+"undefined"`.
+  - A brief shows a field's pattern in a code span with its backslashes as written.
+  - Messages say "offered by link" instead of "exposed to url", and a bundle's missing field is
+    "Missing "field"." as for a journey.
+
+- [#95](https://github.com/stephook/stephook-js/pull/95) [`ce27496`](https://github.com/stephook/stephook-js/commit/ce27496c41d65e0e2a6c5c4b4133955042176848) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `openJourneyLink` in `@stephook/sdk/testing` now looks only at the linked journey's events. A run of another journey that ends while the link opens, such as one the person finished just before, no longer fails the check.
+
+- [#107](https://github.com/stephook/stephook-js/pull/107) [`520e65f`](https://github.com/stephook/stephook-js/commit/520e65fdf3d168c28b1b698cb81b253fd46acb7c) Thanks [@spandrelsys](https://github.com/spandrelsys)! - A confirmation answered as soon as it opens is now counted. When a click opened a dialog and the
+  dialog was answered and closed within about 50 ms, the run stayed at the click until it timed out.
+
+- [#107](https://github.com/stephook/stephook-js/pull/107) [`520e65f`](https://github.com/stephook/stephook-js/commit/520e65fdf3d168c28b1b698cb81b253fd46acb7c) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Events are sent as a run ends and at most five seconds after they happen, not only when a batch fills
+  or the page is left. On a site with a service worker that answers only some requests, such as most
+  caching workers, Chromium drops a request made as the visitor leaves, and the visit's events were lost.
+- Updated dependencies [[`3e70a6a`](https://github.com/stephook/stephook-js/commit/3e70a6a415420c6617faa1828ba77d3c64882fd3), [`185a9a5`](https://github.com/stephook/stephook-js/commit/185a9a559ee32b095599e0eed35a1626cf349acb), [`7556042`](https://github.com/stephook/stephook-js/commit/7556042a73e916d11f9993358fdfcbaaa834d51f), [`1bd0ffd`](https://github.com/stephook/stephook-js/commit/1bd0ffde7e14b7260fa7ec2dcbc4728d984e0d6b), [`8c5f5c6`](https://github.com/stephook/stephook-js/commit/8c5f5c6f036a403a03191ffa068ce3fc6098c7f7), [`4087c13`](https://github.com/stephook/stephook-js/commit/4087c13cfb982c6a103a11cca432e18ff8b4fa88), [`9fe8a43`](https://github.com/stephook/stephook-js/commit/9fe8a43e6a6e1c346daf27be0480071a9c5a0cd9)]:
+  - @stephook/protocol@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
