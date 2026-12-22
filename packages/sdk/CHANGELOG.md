@@ -1,5 +1,27 @@
 # @stephook/sdk
 
+## 0.5.0
+
+### Minor Changes
+
+- [#120](https://github.com/stephook/stephook-js/pull/120) [`711c820`](https://github.com/stephook/stephook-js/commit/711c820262a73f21e284dd849e5200d2aa3fdfef) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Experiments: a journey's settings can try two to four descriptions of its tool against each other. The SDK gives each visit one of them at random and keeps it for the visit, and events carry its id as `variant`.
+
+- [#119](https://github.com/stephook/stephook-js/pull/119) [`726f857`](https://github.com/stephook/stephook-js/commit/726f8574f0dd34c6894633a8e6f352e7d3aced4f) Thanks [@spandrelsys](https://github.com/spandrelsys)! - The SDK now holds StepHook's own public keys, ES256 and ML-DSA-65: the keys that sign site bundles
+  today, the next ones, and the keys that sign the global flag. Until now both lists were empty, so
+  every bundle StepHook served was refused as `unknown_key` and every flag file was unreadable. A
+  browser that supports ML-DSA-65 checks the post-quantum signature as well as ES256, with no later
+  release needed. Pages that pass their own `publicKeys` are not affected.
+
+  An ML-DSA-65 key is 1,952 bytes that don't compress, so the script tag grows by about 7 kB and its
+  size limit moves from 25 kB to 33 kB. In the npm build the keys are in the part that loads when a
+  bundle arrives, so what every page with a journey loads is unchanged.
+
+### Patch Changes
+
+- [#125](https://github.com/stephook/stephook-js/pull/125) [`931dcf3`](https://github.com/stephook/stephook-js/commit/931dcf38a398a011e74630d0b7654ab46d0ee473) Thanks [@spandrelsys](https://github.com/spandrelsys)! - `brief()` answers `404` for every brief of a site that is stopped as a whole. It already did for a brief whose journeys are each stopped or switched off.
+- Updated dependencies [[`711c820`](https://github.com/stephook/stephook-js/commit/711c820262a73f21e284dd849e5200d2aa3fdfef)]:
+  - @stephook/protocol@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

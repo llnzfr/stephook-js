@@ -1,5 +1,11 @@
 # @stephook/protocol
 
+## 0.5.0
+
+### Minor Changes
+
+- [#120](https://github.com/stephook/stephook-js/pull/120) [`711c820`](https://github.com/stephook/stephook-js/commit/711c820262a73f21e284dd849e5200d2aa3fdfef) Thanks [@spandrelsys](https://github.com/spandrelsys)! - Experiments: a journey's settings can try two to four descriptions of its tool against each other. The SDK gives each visit one of them at random and keeps it for the visit, and events carry its id as `variant`.
+
 ## 0.4.0
 
 ### Minor Changes
