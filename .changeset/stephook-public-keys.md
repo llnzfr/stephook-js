@@ -7,4 +7,4 @@ next one, and the key that signs the global flag. Until now both lists were empt
 StepHook served was refused as `unknown_key` and every flag file was unreadable. Pages that pass
 their own `publicKeys` are not affected. The ML-DSA-65 keys are not in this release: a signature of
 an algorithm the SDK holds no key for is ignored, so they can be added later without a change to
-what is served. The script tag's size limit moves from 25 kB to 25.5 kB to hold the keys.
+what is served. The script tag's size limit moves from 25 kB to 25.5 kB to hold the keys. The bundle signing page says what is checked today.
