@@ -146,6 +146,7 @@ function write(bundle: SiteBundle, slug: string, asked: string): string | undefi
     if (!brief || host === undefined) return undefined;
     const { settings, killed } = bundle;
     const off = (id: string) =>
+      killed.site ||
       killed.journeys.includes(id) ||
       (Object.hasOwn(settings.journeys, id) && settings.journeys[id]?.enabled === false);
     const journeys = brief.journeys.filter((id) => !off(id));
