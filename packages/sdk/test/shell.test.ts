@@ -673,6 +673,29 @@ describe('targeting by agent', () => {
   });
 });
 
+describe('an experiment', () => {
+  it('gives one variant to the tool and to every event about the journey', async () => {
+    const { parts, driven, observed } = fakes(
+      file({
+        'get-quote': {
+          variants: { a: { description: 'From a' }, b: { description: 'From b' } },
+          experiment: { variants: ['a', 'b'] },
+        },
+      }),
+    );
+    const stephook = createStephook(parts);
+    const events: SentEvent[] = [];
+    stephook.on('event', (event) => events.push(event as never));
+    stephook.init({ siteKey, journeys: [quote] });
+    await settle();
+    await settle();
+    const description = driven.get('get-quote')!.toolDescription();
+    observed.get('get-quote')!.emit({ type: 'transition', stepId: 'zip' });
+    expect(description).toMatch(/^From [ab]$/);
+    expect(events.at(-1)).toMatchObject({ variant: description.slice(-1) });
+  });
+});
+
 describe('an error never reaches the page', () => {
   const boom = () => {
     throw new Error('boom');

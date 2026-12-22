@@ -212,7 +212,34 @@ describe('validateBundle', () => {
     expect(matches(targeted)).toBe(true);
   });
 
+  it('takes an experiment on the variants', () => {
+    const tried = settings({
+      variants: { a: { description: 'Buy it' }, b: { description: 'Buy the policy' } },
+      experiment: { variants: ['a', 'b'], agents: ['Some-Agent'] },
+    });
+    expect(validateBundle(tried)).toEqual({ ok: true, bundle: tried, warnings: [] });
+    expect(matches(tried)).toBe(true);
+  });
+
   it.each<[string, JourneySettings, string, RegExp]>([
+    [
+      'an experiment with one variant',
+      { variants: { a: { description: 'Buy it' } }, experiment: { variants: ['a'] } },
+      '$.settings.journeys.buy-policy.experiment.variants',
+      /./,
+    ],
+    [
+      'an experiment with a variant twice',
+      { variants: { a: { description: 'Buy it' } }, experiment: { variants: ['a', 'a'] } },
+      '$.settings.journeys.buy-policy.experiment.variants[1]',
+      /twice/,
+    ],
+    [
+      'an experiment on a variant the settings lack',
+      { variants: { a: { description: 'Buy it' } }, experiment: { variants: ['a', 'b'] } },
+      '$.settings.journeys.buy-policy.experiment.variants[1]',
+      /no variant "b"/,
+    ],
     [
       'two rules with one id',
       {

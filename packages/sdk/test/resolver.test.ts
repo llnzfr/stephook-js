@@ -1,4 +1,4 @@
-import type { JourneyData, SiteBundle } from '@stephook/protocol';
+import type { Experiment, JourneyData, SiteBundle } from '@stephook/protocol';
 import { describe, expect, it } from 'vitest';
 import type { Recognition } from '../src/agent';
 import { createResolver } from '../src/resolver';
@@ -6,22 +6,28 @@ import { file, killed, omit, quote } from './fakes';
 
 const journey = quote as JourneyData;
 
-function resolver(bundle?: SiteBundle, variants: Record<string, string> = {}) {
-  return createResolver(journey, {
-    bundle: () => bundle,
-    variant: (name) => new Map(Object.entries(variants)).get(name),
-  });
+/** Always the last variant. */
+const draw = (_: string, variants: readonly string[]) => variants.at(-1);
+
+function resolver(bundle?: SiteBundle) {
+  return createResolver(journey, { bundle: () => bundle, draw });
 }
 
 describe('the resolver', () => {
   const settings = file({ 'get-quote': { tool: { description: 'From settings' } } });
 
-  it('takes the variant, then settings, then the tool text in the journey', () => {
-    const variant = { 'get-quote.tool.description': 'From the variant' };
-    expect(resolver(settings, variant).tool('description')).toEqual({
-      value: 'From the variant',
-      source: 'variant',
+  it("takes the experiment's variant, then settings, then the tool text in the journey", () => {
+    const tried = file({
+      'get-quote': {
+        tool: { name: 'quote_me', description: 'From settings' },
+        variants: { a: { description: 'From a' }, b: { description: 'From b' } },
+        experiment: { variants: ['a', 'b'] },
+      },
     });
+    expect(resolver(tried).tool('description')).toEqual({ value: 'From b', source: 'variant' });
+    expect(resolver(tried).variant()).toBe('b');
+    expect(resolver(tried).tool('name')).toEqual({ value: 'quote_me', source: 'settings' });
+    expect(resolver(settings).variant()).toBeUndefined();
     expect(resolver(settings).tool('description')).toEqual({
       value: 'From settings',
       source: 'settings',
@@ -38,7 +44,7 @@ describe('the resolver', () => {
 
   // Never made from the id or the title, so neither can rename a tool.
   it('has no tool name or description when neither the journey nor settings give one', () => {
-    const layers = { bundle: () => undefined, variant: () => undefined };
+    const layers = { bundle: () => undefined, draw };
     const bare = omit(journey, 'tool');
     const untitled = createResolver({ ...bare, title: 'Get a price' }, layers);
     expect(untitled.tool('name')).toEqual({ value: undefined, source: 'default' });
@@ -49,7 +55,7 @@ describe('the resolver', () => {
     expect(resolver().expose()).toEqual({ value: ['webmcp'], source: 'default' });
     const hidden = file({ 'get-quote': { expose: [] } });
     expect(resolver(hidden).expose()).toEqual({ value: [], source: 'settings' });
-    const layers = { bundle: () => undefined, variant: () => undefined };
+    const layers = { bundle: () => undefined, draw };
     const observed = omit(journey, 'expose');
     expect(createResolver(observed, layers).expose()).toEqual({ value: [], source: 'default' });
   });
@@ -62,7 +68,7 @@ describe('the resolver', () => {
   });
 
   it('never lets settings make a passkey or out-of-band confirmation optional', () => {
-    const layers = (bundle: SiteBundle) => ({ bundle: () => bundle, variant: () => undefined });
+    const layers = (bundle: SiteBundle) => ({ bundle: () => bundle, draw });
     for (const level of ['passkey', 'out-of-band'] as const) {
       const held = {
         ...journey,
@@ -98,7 +104,7 @@ describe('the resolver', () => {
       { ...journey, id: 'constructor' },
       {
         bundle: () => file(),
-        variant: () => undefined,
+        draw,
       },
     );
     expect(odd.stopped()).toBe(false);
@@ -123,14 +129,10 @@ describe('targeting by agent', () => {
   });
   const both = file(targeting.settings.journeys, killed);
 
-  function as(
-    bundle: SiteBundle | undefined,
-    visitor?: Recognition,
-    variants: Record<string, string> = {},
-  ) {
+  function as(bundle: SiteBundle | undefined, visitor?: Recognition) {
     const it = createResolver(journey, {
       bundle: () => bundle,
-      variant: (name) => variants[name],
+      draw,
       visitor: () => visitor,
     });
     return {
@@ -145,6 +147,19 @@ describe('targeting by agent', () => {
     ...(name && { name }),
     signals: [],
   });
+  /** The rules above, with an experiment. */
+  const withExperiment = (experiment: Experiment) =>
+    file({
+      'get-quote': {
+        ...targeting.settings.journeys['get-quote'],
+        variants: {
+          short: { description: 'Quote, short' },
+          a: { description: 'From a' },
+          b: { description: 'From b' },
+        },
+        experiment,
+      },
+    });
   const plain = { value: 'Get a quote', source: 'default' };
   const short = { value: 'Quote, short', source: 'rule' };
 
@@ -220,23 +235,43 @@ describe('targeting by agent', () => {
   });
 
   it("puts an experiment's variant before the rule's, and never varies the name", () => {
-    const experiment = { 'get-quote.tool.description': 'From the experiment' };
-    expect(as(targeting, visitor('declared', 'Some-Agent'), experiment).description).toEqual({
-      value: 'From the experiment',
-      source: 'variant',
-    });
+    const tried = withExperiment({ variants: ['a', 'b'] });
     const it = createResolver(journey, {
-      bundle: () => targeting,
-      variant: () => undefined,
+      bundle: () => tried,
+      draw,
       visitor: () => visitor('declared', 'Some-Agent'),
     });
+    expect(it.tool('description')).toEqual({ value: 'From b', source: 'variant' });
+    expect(it.variant()).toBe('b');
     expect(it.tool('name')).toEqual({ value: 'get_quote', source: 'default' });
+  });
+
+  it('gives an experiment only to the agents it names', () => {
+    const tried = withExperiment({ variants: ['a', 'b'], agents: ['Some-Agent'] });
+    const from = (who?: Recognition) => as(tried, who).description.source;
+    expect(from(visitor('declared', 'Some-Agent'))).toBe('variant');
+    expect(from(visitor('declared', 'Other'))).toBe('default');
+    expect(from(visitor('human'))).toBe('default');
+    expect(from(undefined)).toBe('default');
+  });
+
+  it('leaves out an experiment it can not read', () => {
+    for (const experiment of [
+      { variants: ['a', 'gone'] },
+      { variants: [] },
+      { variants: 'ab' },
+      { variants: ['a', 'b'], agents: 'Some-Agent' },
+      null,
+    ]) {
+      const tried = withExperiment(experiment as never);
+      expect(as(tried, visitor('signed')).description).toEqual(plain);
+    }
   });
 
   it('never changes whether a confirmation is required', () => {
     const it = createResolver(journey, {
       bundle: () => targeting,
-      variant: () => undefined,
+      draw,
       visitor: () => visitor('likely_agent'),
     });
     expect(it.confirmRequired('share')).toEqual({ value: true, source: 'default' });
