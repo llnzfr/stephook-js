@@ -17,8 +17,13 @@ These always arrive, because you can't use StepHook without them:
 
 ## Notices
 
-A notice is an email StepHook sends on its own. Today there is one: an email to an organization's
-admins and editors when an action on their site has started to fail for agents.
+A notice is an email StepHook sends on its own. Today these are notices:
+
+- An email to an organization's admins and editors when a journey on their site has left its usual
+  range for a day, and one more when it is back. See
+  [Alerts](/product-teams/when-agents-struggle/#alerts).
+- An email to admins when StepHook stops sending runs to a destination that kept failing. See
+  [Send runs to PostHog or Amplitude](/product-teams/send-runs/).
 
 Notices are on until you turn them off. The choice is yours alone, and it applies in every
 organization you are a member of.

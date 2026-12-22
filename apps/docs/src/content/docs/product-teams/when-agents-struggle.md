@@ -1,6 +1,6 @@
 ---
 title: When agents struggle
-description: Learn which journeys are going worse than they did, where runs stop, and what to change.
+description: Learn which journeys are going worse than they did, where runs stop, what to change, and when StepHook emails you about it.
 sidebar:
   order: 9
 ---
@@ -49,6 +49,73 @@ Choose **Open** on a row. You see:
 Choose another **sign of trouble** to look at the same journey a different way, or a **version**
 to look at one version's runs. The earlier numbers always cover every version, so a new version is
 measured against how the journey did before it.
+
+## Alerts
+
+You don't have to keep looking. Once a day StepHook checks every journey, and emails the
+organization's admins and editors when one has left its usual range. You get **one email when it
+starts** and **one when it is over**, and none in between.
+
+### When an alert opens
+
+StepHook looks at a journey's last full day and compares it with the same journey over the 14 days
+before. An alert opens for a sign of trouble when all of these are true:
+
+- The day had **at least 30 runs**.
+- The 14 days before had **at least 100 runs**, so there is a usual level to compare with.
+- The day's level is **at least twice** the usual level.
+- The day's level is **at least 10 percentage points above** the usual level.
+
+For example, a journey that usually has errors in 2% of runs and had them in 40% of 50 runs
+yesterday opens an alert. A journey that went from 1% to 3% does not, and neither does a journey
+with 12 runs yesterday, whatever happened in them.
+
+Days are counted in UTC. The check runs once a day, in the early morning UTC, so an alert tells
+you about a day that has ended. It is not a live warning.
+
+The rule is the same for every site and every journey. It covers the first seven
+[signs of trouble](#the-signs-of-trouble): errors, loops, abandonment, declined, off-path, wrong
+outcome and workaround. Runs of every kind count together, except test runs.
+
+### What the email says
+
+- The journey, the site and the sign of trouble, with its definition.
+- The day's number against the usual one, with the counts, such as "40% of runs (20 of 50)"
+  against "2% of runs (14 of 700)".
+- Where most of it happened, when the sign of trouble points to a step.
+- Whether most runs moved to another version just before. That tells you when it started. It is
+  not proof that the version caused it.
+- A link to the site's Results.
+
+### While an alert is open
+
+Each journey has at most one open alert for each sign of trouble. More bad days send nothing more.
+The alert keeps being measured against the usual level from before it opened, so a bad week does
+not become the new normal.
+
+On the Results page, **Alerts** lists what is open: the count on the day it opened, the usual
+level, the count on the last day checked, the place and the version change. In the journey list,
+a journey with an open alert is marked **Alert open**.
+
+### When an alert closes
+
+- **Back in its usual range.** After two days in a row that had enough runs and were back in
+  range, the alert closes and you get the second email.
+- **Too few runs to tell.** If the journey has fewer than 30 runs a day for 14 days, the alert
+  closes and the email says so.
+- **Alerts were turned off.** The alert closes with no email.
+
+Closed alerts stay under **Closed in the last 30 days**.
+
+### Turn alerts off
+
+- **For a whole site:** an admin opens **Settings** and chooses **Turn alerts off** under
+  **Alerts**. Nothing is checked for that site until an admin turns them on again. Results still
+  show where agents struggle.
+- **For yourself:** alert emails are notices. To stop every notice sent to you, see
+  [Email from StepHook](/product-teams/email/#turn-notices-off).
+
+There is no setting for the numbers in the rule, and none for one journey or one sign of trouble.
 
 ## The signs of trouble
 
@@ -140,3 +207,5 @@ to it.
 - It does not record what anyone typed or saw. The signs are worked out from which steps ran and
   how each run ended.
 - It does not count a journey that was started again on the same page visit as a loop yet.
+- An alert is not a live warning, and not every failed run sends one. A quiet journey, with fewer
+  than 30 runs in a day, never opens an alert: look at its rows in the list instead.

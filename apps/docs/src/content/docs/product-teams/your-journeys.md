@@ -14,7 +14,8 @@ Open a site and choose **Journeys**.
 ## What each row shows
 
 - **Journey**: its title and ID. Choose the title to open the journey.
-- **State**: where it stands for agents. See the next section.
+- **State**: where it stands for agents. See the next section. **Alert open** under it means the journey
+  has left its usual range: see [Alerts](/product-teams/when-agents-struggle/#alerts).
 - **Action name**: the name agents see.
 - **What it does**: the kind of task, such as "Check quote". A kind StepHook doesn't know is
   marked "not a known kind"; **Check** reports it.
