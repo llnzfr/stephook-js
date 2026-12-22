@@ -14,6 +14,7 @@ export const emptyBundle = (site: string, rest: Partial<SiteBundle> = {}): SiteB
   version: 1,
   configHash: '0'.repeat(64),
   publishedAt: '2027-01-01T00:00:00Z',
+  expiresAt: '2999-01-01T00:00:00Z',
   // The host that the browser tests serve their pages from.
   allowedHosts: ['shop.example'],
   journeys: [],
@@ -33,11 +34,13 @@ export const bundleUrl = (site: string) => `${CDN}/${site}/bundle.json`;
 
 export async function createSigner() {
   const { publicKeys, signingKeys } = await createBundleKeys('test');
+  const flag = await createBundleKeys('test-flag');
   const keys: Plugin = {
     name: 'test-keys',
     load: (id) =>
       id.replaceAll('\\', '/').endsWith('/src/bundle/keys.ts')
-        ? `export const stephookKeys = ${JSON.stringify(publicKeys)};`
+        ? `export const stephookKeys = ${JSON.stringify(publicKeys)};
+           export const stephookFlagKeys = ${JSON.stringify(flag.publicKeys)};`
         : null,
   };
   return {
@@ -46,6 +49,9 @@ export async function createSigner() {
     /** The body StepHook would serve for the bundle. */
     sign: async (bundle: unknown) =>
       JSON.stringify(await signBundle(JSON.stringify(bundle), signingKeys)),
+    /** The body StepHook would serve for its global flag. */
+    signFlag: async (flags: unknown) =>
+      JSON.stringify(await signBundle(JSON.stringify(flags), flag.signingKeys)),
   };
 }
 
