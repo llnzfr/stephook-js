@@ -75,6 +75,32 @@ A rollback publishes earlier content again. Runs after a rollback carry that con
 they count towards the version it restored, and the chart marks the change as "Back to" that
 version.
 
+## Which agents run your journeys
+
+The Results page shows, under **Which agents run your journeys**, how many runs agents did and how
+far they got. A journey's **Results** tab shows the same for that journey. Every number here is an
+estimate: telling an agent from a person is a judgement the SDK makes, and StepHook can't recognise
+every agent.
+
+- **Agents**: every run counted as an agent's. The rows below it add up to it.
+- **Says it is …**: runs whose agent said it was one, by the name it gave. The name is the agent's
+  own word, and nobody checks it. StepHook matches it to a short list: ChatGPT, Claude, Copilot,
+  Gemini, Manus, Mistral and Perplexity. Any other name is counted as **another agent**, and its
+  text never appears in your results. An agent that calls an action through WebMCP often gives no
+  name.
+- **Unrecognised, likely an agent**: runs that behaved like an agent's and didn't say which.
+- **Known only by the way in**: runs with no judgement that came in by a link, WebMCP or your
+  site's own code.
+- **People**: runs the SDK judged to be a person's.
+- **On the page, not told apart**: runs on the page with no judgement. They could be people or
+  agents.
+
+A row appears only when it has runs. **Completed** and **Goal met** are shares of that row's runs.
+
+Below it, the Results page lists **How much of each journey agents do**. A journey's tab charts the
+share of its runs that agents did over time, with a line for each version, and gives each version's
+share for the whole period. A point with fewer than 20 runs is left out.
+
 ## Agents and people on the goal
 
 A journey's **Results** tab compares, under **Agents and people on the goal**, how often agents and
