@@ -131,13 +131,19 @@ missing on that page or the page changed: ask a developer to put the marker back
 
 ### Loops
 
-Runs in which the site refused a value at the same step more than twice. One or two refusals are a
-normal correction and are not counted. Counted out of all runs. It points to the step. A run is
-counted once, at the first step where it happened.
+Runs in which the site refused a value at the same step more than twice, and runs that started the
+journey again, more than twice in one visit to a page with none of the earlier tries completed.
+Fewer tries are a normal correction and are not counted. Counted out of all runs. It points to the
+step. A run is counted once, at the first step where it happened.
+
+A run that started the journey again is shown at the step where the try before it stopped: that
+step is what sent the agent back to the beginning. Starting again is counted only for pages on
+`@stephook/sdk` 0.4.0 or later, which is the first to say which runs belong to one visit to a page.
 
 **What to try.** The agent keeps sending a value the page will not take. Say what the field accepts
 in the action's description, or give the argument a stricter type or a list of choices, so the
-first try is right.
+first try is right. Where the agent started again, open the failed runs at that step to see what
+stopped the tries before.
 
 ### Abandonment
 
@@ -206,6 +212,5 @@ to it.
 - It does not change anything for you. Every suggestion is for a person to weigh.
 - It does not record what anyone typed or saw. The signs are worked out from which steps ran and
   how each run ended.
-- It does not count a journey that was started again on the same page visit as a loop yet.
 - An alert is not a live warning, and not every failed run sends one. A quiet journey, with fewer
   than 30 runs in a day, never opens an alert: look at its rows in the list instead.
