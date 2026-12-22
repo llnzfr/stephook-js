@@ -2,7 +2,7 @@
 title: Site settings
 description: Name your site, copy its site key, choose the hosts it runs on, install the SDK, make tokens for your build, and send runs to PostHog or Amplitude.
 sidebar:
-  order: 10
+  order: 11
 ---
 
 Each site has a **Site settings** page. Open a site and choose **Site settings**. Anyone in your

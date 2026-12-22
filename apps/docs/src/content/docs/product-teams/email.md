@@ -2,7 +2,7 @@
 title: Email from StepHook
 description: Which emails StepHook sends, how to turn notices off, and how to tell that an email is really from StepHook.
 sidebar:
-  order: 12
+  order: 13
 ---
 
 StepHook sends two kinds of email. You can turn one of them off.
