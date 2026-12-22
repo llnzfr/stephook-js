@@ -59,6 +59,13 @@ in your code.
 Each token in the list shows its scope, when it was created and when it was last used. Choose
 **Revoke** and confirm to stop one. It stops working within a minute.
 
+## Alerts
+
+StepHook emails admins and editors when a journey leaves its usual range for a day. An admin can
+choose **Turn alerts off** to stop that for the whole site, and **Turn alerts on** to start it
+again. Turning alerts off closes any open alert without an email. See
+[Alerts](/product-teams/when-agents-struggle/#alerts) for the rule.
+
 ## Send runs to PostHog or Amplitude
 
 An admin can have StepHook send each finished run to your PostHog or Amplitude project. See
