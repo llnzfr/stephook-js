@@ -15,7 +15,7 @@ The line under the site's name says where it stands:
 | State             | What it means                                        |
 | ----------------- | ---------------------------------------------------- |
 | Not published yet | Agents can't use anything on this site.              |
-| Live              | Agents can use the journeys of the release it names. |
+| Live              | Agents can use the journeys of the version it names. |
 | Paused            | The published settings pause every journey.          |
 | Killed            | Someone switched the whole site off.                 |
 
@@ -27,7 +27,7 @@ Until the first publish, the page lists the steps that are left:
 2. The developer runs `stephook register`, which lists those elements in the dashboard.
 3. You build the first journey from them, with its action name and description.
 4. An admin adds the website's host, under **Site settings**.
-5. You publish. Publishing comes with the **Releases** page; until then, journeys stay drafts.
+5. You [publish](/product-teams/publish/) on the **Releases** page.
 
 The page keeps up with the site: a step that is done goes away. Choose **Show finished steps** to see
 it again.
@@ -35,8 +35,8 @@ it again.
 ## Journeys a coding agent drafted
 
 If a coding agent drafted journeys for you, the page says so until the first publish, and the third
-step changes: read each journey, then switch on the ones you want. A new journey from a coding agent
-stays off until a person switches it on.
+step changes: read each journey, then switch on the ones you want. A journey a coding agent adds or
+changes stays off until a person switches it on.
 
 ## What the site holds
 

@@ -71,7 +71,7 @@ difference, so give a new version enough runs before you judge it.
 
 ### Rollbacks
 
-A rollback publishes earlier content again. Runs after a rollback carry that content's version, so
+A [rollback](/product-teams/publish/#go-back-to-an-earlier-version) publishes earlier content again. Runs after a rollback carry that content's version, so
 they count towards the version it restored, and the chart marks the change as "Back to" that
 version.
 

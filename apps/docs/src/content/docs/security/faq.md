@@ -57,6 +57,9 @@ event ingest sees the address of each request, to limit how many one address may
 **How long are events kept?** Raw events are deleted after 90 days. See
 [data collected](/security/data/).
 
+**Can we delete our data?** Yes. An admin can delete a site or the whole organization in the dashboard.
+See [deleting your data](/security/data/#deleting-your-data).
+
 **Where is our data?** In the region your organization chose at sign-up. See
 [regions and subprocessors](/security/regions/).
 
