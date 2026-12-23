@@ -160,6 +160,10 @@ opens, such as `/quote`. **Check** reports a link journey without one, and one t
 something, such as an order or a cancellation, without a confirmation, because a link always
 stops at the first confirmation.
 
+Set a **Start page** for a journey offered through **WebMCP** too. Agents then see the action only on
+that page, and until a run they started is over. Without one they see it on every page of your site,
+also where it can't start.
+
 ## Save and check
 
 **Save** keeps your work in the draft. A draft can be unfinished, and nothing in it reaches agents.
