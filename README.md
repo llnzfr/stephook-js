@@ -120,11 +120,11 @@ part is experimental.
 
 ## Packages
 
-| Package                                   | What it is                                                                 |
-| ----------------------------------------- | -------------------------------------------------------------------------- |
-| [`@stephook/sdk`](packages/sdk)           | Runs journeys on your page, serves briefs from your server and tests both. |
-| [`stephook`](packages/cli)                | The command line: set up, register markers, check them in CI.              |
-| [`@stephook/protocol`](packages/protocol) | The journey format: types, JSON Schema and validator.                      |
+| Package                                   | What it is                                                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| [`@stephook/sdk`](packages/sdk)           | Runs journeys on your page, serves briefs from your server, tests journeys. |
+| [`stephook`](packages/cli)                | The command line: set up, register markers, check them in CI.               |
+| [`@stephook/protocol`](packages/protocol) | The journey format: types, JSON Schema and validator.                       |
 
 The docs site is in [`apps/docs`](apps/docs).
 
