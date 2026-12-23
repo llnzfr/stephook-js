@@ -42,7 +42,7 @@ site is killed or paused, the page says so above the list.
 
 A journey your developer's coding agent saved through the StepHook MCP is marked **Drafted by a
 coding agent** until someone on your team edits it. A coding agent can only add drafts. It can't
-publish, delete, or change anything already published. A journey it adds is switched off, so it is
+publish, delete, or change anything already published. A journey it adds or changes is switched off, so it is
 also marked **Off**: it goes live switched off until someone turns it on in its
 [settings](/product-teams/journey-settings/).
 

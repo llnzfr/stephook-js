@@ -35,8 +35,8 @@ it again.
 ## Journeys a coding agent drafted
 
 If a coding agent drafted journeys for you, the page says so until the first publish, and the third
-step changes: read each journey, then switch on the ones you want. A new journey from a coding agent
-stays off until a person switches it on.
+step changes: read each journey, then switch on the ones you want. A journey a coding agent adds or
+changes stays off until a person switches it on.
 
 ## What the site holds
 

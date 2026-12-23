@@ -30,19 +30,20 @@ Two rules always hold:
 2. Enter their email address and choose a role.
 3. Choose **Send invitation**.
 
-They get an email that names you and your organization. To accept, they sign in to StepHook with
-that email address, or sign up with it if they are new. There is nothing else to click, and nobody
-with a different address can use the invitation, even if the email is forwarded.
+They get an email that names you and your organization. They sign in to StepHook with that email
+address, or sign up with it if they are new. The dashboard then shows the invitation, and they choose
+**Join** or **Decline**. Nobody with a different address can use the invitation, even if the email is
+forwarded.
 
 An invitation lasts seven days. After that it is marked as run out and lets nobody in. Choose
 **Send again** to give it another seven days, or **Cancel** to withdraw it. You can also change the
 role of an invitation before it is accepted.
 
 If the page says the email could not be sent, the invitation still stands. Tell the person to sign
-in with that address, or send it again later.
+in with that address and choose **Join**, or send it again later.
 
-Someone who already uses StepHook in another organization keeps that one. After accepting, they
-are in yours, and they can move between the two with the organization switch at the top of the
+Everyone also has an organization of their own, or the one they were in before, and keeps it. After
+joining, they are in yours, and they can move between the two with the organization switch at the top of the
 dashboard.
 
 ## Change a role
@@ -59,6 +60,12 @@ Choose **Remove** in their row and confirm. Within five minutes:
 
 Site tokens they created keep working, because a site token belongs to the site and not to the
 person. Revoke those in the site's settings if they should stop too.
+
+## Leave an organization
+
+Open **Account** at the top right, choose **Your account**, then **Leave**. You lose access to the
+organization's sites, and your command-line sign-ins for it end. Only an admin can invite you back.
+The only admin can't leave until someone else is an admin.
 
 ## The member limit
 

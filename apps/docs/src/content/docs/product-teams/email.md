@@ -32,7 +32,7 @@ organization you are a member of.
 
 Either way works at once.
 
-- **In the dashboard:** open **Account** at the top right, choose **Email preferences**, and clear
+- **In the dashboard:** open **Account** at the top right, choose **Your account**, and clear
   **Email me notices**.
 - **From any notice:** choose **Stop these emails** at the bottom of the email and confirm on the
   page that opens. Most mail programs also show their own **Unsubscribe** button beside the
