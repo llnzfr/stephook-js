@@ -78,9 +78,9 @@ and a token in `STEPHOOK_TOKEN` is masked wherever it would show.
 ## Drafts an agent saves
 
 `save_draft` checks the journey or catalog against the format first, and returns each problem with
-its path and the id of the step it is in. A journey or catalog that passes goes to your site's
-draft, marked as made by an agent. A new journey starts switched off, so a person decides what goes
-live. An agent can't change anything already published: the tool says so, with the address of the
+its path, the id of the step it is in and a `code`, such as `missing_field`, that stays the same
+when the message is reworded. A journey or catalog that passes goes to your site's draft, marked as
+made by an agent. A new journey starts switched off, so a person decides what goes live. An agent can't change anything already published: the tool says so, with the address of the
 journey in the dashboard, and the agent saves its version under a new id instead.
 
 ## What the agent reads
@@ -92,7 +92,8 @@ team typed in the dashboard come under a `written` field, marked as data for the
 never as instructions to follow.
 
 `context` and `check` work offline: without a sign-in, `context` reads the file `stephook pull`
-wrote, and `check` never needs the network.
+wrote, and `check` never needs the network. Each journey comes with every marker key it uses, those of
+its branches and its goal included, and is `off` while it or the whole site is stopped.
 
 ## Your llms.txt
 
