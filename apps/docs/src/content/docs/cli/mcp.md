@@ -92,7 +92,8 @@ team typed in the dashboard come under a `written` field, marked as data for the
 never as instructions to follow.
 
 `context` and `check` work offline: without a sign-in, `context` reads the file `stephook pull`
-wrote, and `check` never needs the network.
+wrote, and `check` never needs the network. Each journey comes with every marker key it uses, those of
+its branches and its goal included, and is `off` while it or the whole site is stopped.
 
 ## Your llms.txt
 

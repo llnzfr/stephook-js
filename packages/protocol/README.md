@@ -120,6 +120,18 @@ A tool name is never made from the id or the title.
 - `stepId(step)`: the step's `id`, or its key.
 - `JourneyEventIdentity`: the fields that say which journey, version, run and step an event is about.
 
+## Rules about a journey
+
+A page, a server and the CLI go by the same rules, so each is written here once.
+
+- `isStopped(bundle, journeyId)`: whether the site or the journey is stopped, or settings switch it off.
+- `exposeOf(journey, settings)`: the adapters it is offered through, after settings.
+- `isSecret(schema)`: whether an argument is a secret, which a link and a brief never carry.
+- `markersOf(journey)`: every marker key it uses, with the step that names it. The goal's have none.
+- `isLoopback(host)` and `originOf(host)`: whether a host is the reader's own machine, and the origin
+  its links use.
+- `kindsOf(step)` and `locatorOf(step)`: a step's kind, and the key and value it names its element by.
+
 ## Arguments
 
 `collectArgs(journey)` gathers every `fill` and `choose` into one JSON Schema object, keyed by step
