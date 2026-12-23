@@ -2,7 +2,7 @@
  * The PostHog project's key. It is public: it can only send events. While it
  * is empty nothing is loaded, sent or stored.
  */
-export const posthogKey = '';
+export const posthogKey = 'phc_BCny4fNRzzicURtTxYXfHbbzEo6h7uxW6rGx52oEmA65';
 
 /** PostHog, through our own distributions. */
 export const posthogPath = '/ph';
