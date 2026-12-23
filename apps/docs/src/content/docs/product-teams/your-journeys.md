@@ -80,7 +80,8 @@ marked **New** or **Changed**, and a line above the diagram counts them. A journ
 published yet has no live version, and one taken out of the draft has only its live version.
 
 To switch a journey off, choose its ways in, or say which confirmations a run must pass, use the
-**Settings** tab. See [Journey settings](/product-teams/journey-settings/).
+**Settings** tab. See [Journey settings](/product-teams/journey-settings/). To stop one within about a
+minute, without a publish, use its [kill switch](/product-teams/publish/#stop-an-action-or-everything).
 
 ## Catalogs
 

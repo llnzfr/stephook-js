@@ -18,7 +18,8 @@ After a save the page says "Saved as a draft. Publish to make it live." and link
 
 **Agents can use this journey** is on unless someone turns it off. Off takes the action away from
 every agent at the next publish, whatever the other settings say. The journey stays in the draft,
-and the journey list shows it as **Switched off** once published.
+and the journey list shows it as **Switched off** once published. To stop an action right away, use its
+[kill switch](/product-teams/publish/#stop-an-action-or-everything) instead.
 
 ## Ways in
 
