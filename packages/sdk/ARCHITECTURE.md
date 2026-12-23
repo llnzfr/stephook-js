@@ -256,6 +256,12 @@ run ends `abandoned` as stale, once. A run kept by another version of the journe
 `reason: 'journey_changed'`. An entry that can't be read is dropped, and nothing is thrown. What is
 saved holds no value anyone typed, and it is removed when the run ends.
 
+A click or a confirmation often is what loads the next page, before this one could see its effect. It
+is saved with the run, and counts on the next page only if the address changed or its element is
+gone: a reload, or a form the site sent back, approves nothing. The run is saved on every `pagehide`,
+also when the browser keeps the page in its back-forward cache. A page that comes back from there
+drops what it remembers and goes on from what was saved.
+
 A `waitFor` with `{ url }` is done when the visitor is on that page. A call performed on one page is
 rejoined by a call with the same arguments on the next.
 
@@ -266,6 +272,11 @@ Not yet: markers inside a shadow root or an iframe are not found.
 `src/adapters/webmcp` offers each journey to agents as one [WebMCP](https://webmachinelearning.github.io/webmcp/)
 tool. It is its own chunk, loaded when a journey exposes it.
 
+- **The tool is there where it can do something.** With a `start`, it is offered on that page, and on
+  any other while a run is active, a call is being answered or an agent is owed a result
+  (`RunKeep.owed`: it was told to call again once the user has confirmed). `src/adapters/route.ts`
+  hears of route changes from the browser's Navigation API, or looks at the address where there is
+  none. It never wraps `history`. Coming back to the page raises no second `connection` event.
 - **The tool is the page.** A call fills, chooses and clicks the marked elements, one step at a
   time, with the events a person's input fires. It uses a control only when a person could: not while
   it is missing, hidden, disabled or covered. It never calls the site's API or code, and never

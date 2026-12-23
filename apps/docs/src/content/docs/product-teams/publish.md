@@ -12,6 +12,9 @@ goes wrong. None of it needs a release of your website.
 Everyone on your team can see the page. Publishing, going back and switching off take an
 [editor or an admin](/product-teams/members/).
 
+If your site has a [staging environment](/product-teams/environments/), choose which one you are
+looking at under **Environment**. Everything on the page is about that one.
+
 ## See what is live
 
 The top of the page shows the version agents get now, who released it and when. If anything has been
