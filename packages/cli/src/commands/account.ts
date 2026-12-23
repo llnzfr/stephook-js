@@ -1,18 +1,49 @@
 import { client, DEFAULT_ORIGIN, mask, origin, requireCredential, type Me } from '../api';
 import type { Context } from '../context';
+import { postAuth } from './login';
 import { clean, MARK, paint } from '../ui';
 
-export async function logout(ctx: Context): Promise<void> {
+/** The longest `logout` waits for StepHook, so signing out offline doesn't hang. */
+export const REVOKE_TIMEOUT_MS = 10_000;
+
+/** Ends the token on StepHook's side (RFC 7009). False when StepHook didn't confirm it. */
+async function revoke(ctx: Context, token: string): Promise<boolean> {
+  const signal = AbortSignal.timeout(REVOKE_TIMEOUT_MS);
+  try {
+    return (await postAuth(ctx, '/token/revoke', { token }, signal)).ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ends the saved sign-in: the token stops working, then the copy here goes. The copy goes even when
+ * StepHook can't be reached, because a person who signs out of a machine wants it off the machine;
+ * the exit code and the message then say that the token still works.
+ */
+export async function logout(ctx: Context): Promise<number> {
   const p = paint(ctx);
-  const removed = await ctx.credentials.delete(origin(ctx));
-  ctx.out(
-    removed
-      ? `${p.green(MARK.ok)} Signed out: the token saved here is removed.`
-      : `${p.blue(MARK.info)} Not signed in here.`,
-  );
+  const at = origin(ctx);
+  const token = await ctx.credentials.get(at);
+  const revoked = token !== undefined && (await revoke(ctx, token));
+  const removed = await ctx.credentials.delete(at);
+  let code = 0;
+  if (token === undefined && !removed) {
+    ctx.out(`${p.blue(MARK.info)} Not signed in here.`);
+  } else if (revoked) {
+    ctx.out(
+      `${p.green(MARK.ok)} Signed out: the token is cancelled and removed from this machine.`,
+    );
+  } else {
+    ctx.err(
+      `${p.yellow(MARK.warn)} The token is removed from this machine, but StepHook did not confirm that it is cancelled. It may work until it expires. To end it now, open ${at}, then Account, and sign out this command line.`,
+    );
+    code = 1;
+  }
   if (ctx.env.STEPHOOK_TOKEN) {
     ctx.out(`${p.yellow(MARK.warn)} STEPHOOK_TOKEN is still set in this shell.`);
   }
+  return code;
 }
 
 export async function whoami(ctx: Context): Promise<void> {

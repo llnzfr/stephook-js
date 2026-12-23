@@ -271,14 +271,14 @@ export const DEFINITIONS = {
   },
   logout: {
     group: 'Account',
-    summary: 'Remove the token that login saved on this machine',
+    summary: 'Cancel the token that login saved, and remove it',
     usage: 'stephook logout',
     description:
-      'Removes the token that `login` saved on this machine. It leaves `STEPHOOK_TOKEN` alone, because that is set outside the CLI.',
+      'Cancels the token that `login` saved, so it stops working, and removes it from this machine. If StepHook cannot be reached, it still removes the token here, says that the token was not cancelled and exits with 1. It leaves `STEPHOOK_TOKEN` alone, because that is set outside the CLI.',
     touches: {
       reads: 'Nothing in your project',
       writes: 'Removes the saved token',
-      network: 'None',
+      network: 'StepHook',
     },
   },
 } as const satisfies Record<string, CommandDefinition>;
