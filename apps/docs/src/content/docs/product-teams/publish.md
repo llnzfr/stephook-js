@@ -42,6 +42,9 @@ Advice under **Worth a look** doesn't stop a publish.
 A publish covers the whole site, so it also puts live what your colleagues changed in the draft. It
 never switches something back on that was killed.
 
+You only ever publish what you were shown. If a colleague saves while you are reading, StepHook
+doesn't publish, and shows you the new changes to review.
+
 ## Go back to an earlier version
 
 1. Find the version under **History** and choose **Go back…**. To see what is in it first, open the
