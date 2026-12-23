@@ -1,7 +1,6 @@
 ---
 title: Journey format
 description: Every field of a journey, and of each kind of step.
-draft: true
 sidebar:
   order: 1
 ---

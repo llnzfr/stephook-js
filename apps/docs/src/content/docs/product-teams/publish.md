@@ -29,6 +29,8 @@ Two numbers appear on the page:
 
 ## Publish your draft
 
+![The Releases page before a first publish: what would go live, and the Publish button](../../../assets/dashboard/releases-publish.png)
+
 1. Open **Releases** and read **What a publish would change**. It compares your draft with what is
    live, journey by journey, and shows each field before and after.
 2. Fix anything under **to fix before you can publish**. Each problem names the journey and the step
@@ -67,6 +69,8 @@ Use a **kill switch** when an action is doing harm and can't wait for a fix.
 
 1. Under **Kill switches**, find the action, or **The whole site**.
 2. Choose **Switch off…**, read what will happen, and confirm.
+
+![The Releases page of a live site: version 1 is live, and each action has a Switch off button](../../../assets/dashboard/releases-live.png)
 
 Within about a minute:
 

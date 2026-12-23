@@ -31,4 +31,4 @@ pnpm --filter @stephook/docs dev        # drafts included
 ## Generated reference
 
 - **API reference** (`/api/`): `starlight-typedoc` writes it from the built types of `@stephook/sdk` (each entry point) and `@stephook/protocol` while the site builds. The pages are not committed. Build the packages first (`pnpm build` does).
-- **Events** and **Journey format**: generated from the published JSON Schemas and committed. A test fails when a page is out of date; run `pnpm --filter @stephook/docs events` or `journey-format`.
+- **Events**, **Intents** and **Journey format**: generated from the published JSON Schemas and committed. A test fails when a page is out of date; run `pnpm --filter @stephook/docs events`, `intents` or `journey-format`.

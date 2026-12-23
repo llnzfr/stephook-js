@@ -8,6 +8,8 @@ sidebar:
 Each site has a **Site settings** page. Open a site and choose **Site settings**. Anyone in your
 organization can read it. Only an admin can change it, and only an admin sees the tokens.
 
+![The Site settings page: the site's name, its brief prefix and its site key](../../../assets/dashboard/settings.png)
+
 ## The site
 
 - **Name** is how the site appears in StepHook.

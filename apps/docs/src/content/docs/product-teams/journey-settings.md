@@ -11,6 +11,8 @@ pass.
 
 Open a site, choose **Journeys**, open a journey and choose **Settings**.
 
+![The Settings tab of a journey: on or off, and a choice for each way in](../../../assets/dashboard/journey-settings.png)
+
 Settings are part of the draft, like the journey's steps. Saving them changes nothing on your site.
 After a save the page says "Saved as a draft. Publish to make it live." and links to **Releases**.
 

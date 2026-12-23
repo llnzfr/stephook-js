@@ -1,7 +1,6 @@
 ---
 title: Regions and subprocessors
 description: Where StepHook keeps your organization's data, what is global, and which companies process it.
-draft: true
 sidebar:
   order: 6
 ---

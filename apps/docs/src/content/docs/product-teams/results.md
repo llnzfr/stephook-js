@@ -11,6 +11,8 @@ the point is to learn what a change did.
 
 Open a site and choose **Results**.
 
+![The Results page: runs of three journeys with the share completed, declined, abandoned, failed and with the goal met](../../../assets/dashboard/results.png)
+
 ## How fresh the numbers are
 
 Results count runs that have ended. StepHook adds them up every hour, at about ten minutes past, so

@@ -1,7 +1,6 @@
 ---
 title: Journeys
 description: What a journey is, who writes it, the seven kinds of step, branches, and where a journey's arguments come from.
-draft: true
 sidebar:
   order: 1
 ---

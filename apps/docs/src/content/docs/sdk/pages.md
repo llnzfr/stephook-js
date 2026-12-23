@@ -1,7 +1,6 @@
 ---
 title: Journeys across pages
 description: How a run goes on after a page load, what is kept in the browser for it, and when a kept run ends.
-draft: true
 sidebar:
   order: 6
 ---
