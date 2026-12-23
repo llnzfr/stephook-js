@@ -82,8 +82,8 @@ confirm.
   StepHook takes no more events from it. Every admin gets an email that says who deleted it.
 - **For seven days** an admin can bring it back. It is on the **Sites** page, under **Deleted sites**:
   choose **Undo**. If the site was live, switch it back on under **Releases** when you are ready.
-- **After seven days** StepHook erases its drafts, versions, results and events for good. See
-  [what StepHook stores](/security/data/#deleting-your-data).
+- **After seven days** StepHook erases its drafts, versions, results and events for good. Backups
+  still hold them until they run out, at most 35 days later.
 
 Your own pages don't change. Remove the SDK and the `data-stephook-key` markers from your code when
 it suits you.
