@@ -62,7 +62,7 @@ chose the calls, so this says nothing about how an agent behaves.
 | Playwright MCP 0.0.88      | Each page's journey was listed and performed, and it stopped at every confirmation. The payment that ends the last journey was not made in this run. |
 
 - **A frame that loads during a call can hide the result.** Chromium then sends its debugging
-  clients an empty or failed answer before the real one. It happens without StepHook too. The
+  clients an empty or failed answer as well as the real one, and usually first. It happens without StepHook too. The
   journey itself goes on, and calling the tool again gives its state. It affected Chrome DevTools
   MCP, and not Playwright MCP or a call made in the page.
 - **When a journey loads a new page, the first call gets no result.** The page that was
