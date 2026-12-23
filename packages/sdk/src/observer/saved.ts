@@ -24,6 +24,15 @@ export interface SavedClick {
   actor?: PerformChannel | undefined;
 }
 
+/** The user's answer at a confirmation, given just before they left the page. */
+export interface SavedAnswer {
+  step: string;
+  url: string;
+  at: number;
+  trusted: boolean;
+  verdict: 'approve' | 'decline';
+}
+
 export interface SavedRun {
   runId: string;
   /** When the run started, in ms since the epoch. */
@@ -31,6 +40,7 @@ export interface SavedRun {
   snapshot: RunSnapshot;
   keep: RunKeep;
   click?: SavedClick | undefined;
+  answer?: SavedAnswer | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

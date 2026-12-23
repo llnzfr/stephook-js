@@ -40,7 +40,8 @@ operates that control, and no argument or option skips the step.
   - while the user has not answered, it gets `waiting_for_confirmation` again;
   - once the user has approved, the call goes on with the steps that follow;
   - when the run ended while the agent was away, the first call after it says how that run ended,
-    with the values it read. It does not start the task again.
+    with the values it read. It does not start the task again. This also holds when the user's answer
+    took them to another page.
 
 ## What it answers with
 
