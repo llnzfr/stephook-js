@@ -48,7 +48,7 @@ const LINGER = 1_000;
 interface Act {
   actor?: PerformChannel | undefined;
   /** The browser's own word that it was real input, not a script's. */
-  trusted: boolean;
+  isTrusted: boolean;
 }
 
 interface Click extends Act {
@@ -207,7 +207,7 @@ export function observeJourney(
       stepId: step,
       ...(state && { stepKind: state.kind }),
       // Whether the browser saw a person's own input. What drove the run is its channel.
-      ...(act && { isTrusted: act.trusted }),
+      ...(act && { isTrusted: act.isTrusted }),
     };
     if (status === 'rejected') {
       // The kind only: the site's message can quote what the person typed.
@@ -707,7 +707,7 @@ export function observeJourney(
   };
 
   const onInput = (event: Event, target: Element) => {
-    const act: Act = { actor: context.actor(), trusted: event.isTrusted };
+    const act: Act = { actor: context.actor(), isTrusted: event.isTrusted };
     if (run === undefined) {
       const starts =
         event.type !== 'focusout' &&
@@ -760,8 +760,8 @@ export function observeJourney(
         lastAnswer = undefined;
         if (verdict === 'retract') answers.delete(marker);
         else {
-          const { trusted } = act;
-          lastAnswer = { step, url: location.href, at: Date.now(), trusted, verdict };
+          const { isTrusted } = act;
+          lastAnswer = { step, url: location.href, at: Date.now(), isTrusted, verdict };
           answers.set(marker, lastAnswer);
         }
         matters = true;

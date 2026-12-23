@@ -20,7 +20,7 @@ export interface SavedClick {
   step: string;
   url: string;
   at: number;
-  trusted: boolean;
+  isTrusted: boolean;
   actor?: PerformChannel | undefined;
 }
 
@@ -29,7 +29,7 @@ export interface SavedAnswer {
   step: string;
   url: string;
   at: number;
-  trusted: boolean;
+  isTrusted: boolean;
   verdict: 'approve' | 'decline';
 }
 
