@@ -68,6 +68,9 @@ Before you add your first site, an admin accepts StepHook's [terms](https://step
 [privacy policy](https://stephook.com/privacy/) for the organization. StepHook keeps the version, the
 time and who accepted.
 
+For now, StepHook is for organizations in the United States, and in Canada outside Quebec. By
+accepting, the admin confirms that yours is one.
+
 A new organization starts with no site. Name your first site and StepHook opens its
 [page](/product-teams/your-site/), with the steps to a first journey and the site key filled in.
 

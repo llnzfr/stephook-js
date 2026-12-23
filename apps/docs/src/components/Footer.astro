@@ -3,8 +3,8 @@ import Default from '@astrojs/starlight/components/Footer.astro';
 ---
 
 <Default />
-{/* Shown once there are cookies to choose about (src/lib/analytics). */}
-<button type="button" hidden data-cookie-settings>Cookie settings</button>
+{/* Shown and named where analytics is on (src/lib/analytics). */}
+<button type="button" hidden data-analytics-switch></button>
 
 <script>
   import { startAnalytics } from '../lib/analytics';

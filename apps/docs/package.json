@@ -30,8 +30,7 @@
     "astro": "^7.4.14",
     "posthog-js": "1.467.4",
     "starlight-llms-txt": "^0.12.0",
-    "stephook": "workspace:*",
-    "vanilla-cookieconsent": "3.3.1"
+    "stephook": "workspace:*"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

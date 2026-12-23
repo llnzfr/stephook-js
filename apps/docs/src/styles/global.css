@@ -58,24 +58,3 @@ h3 {
 .site-title img {
   height: 2rem;
 }
-
-/* The cookie banner (vanilla-cookieconsent) in our colours and type. */
-#cc-main {
-  --cc-font-family: var(--sh-font-sans);
-  --cc-bg: var(--card);
-  --cc-primary-color: var(--foreground);
-  --cc-secondary-color: var(--foreground);
-  --cc-link-color: var(--accent-foreground);
-  --cc-btn-primary-bg: var(--primary);
-  --cc-btn-primary-color: var(--primary-foreground);
-  --cc-btn-primary-hover-bg: var(--primary);
-  --cc-btn-primary-hover-color: var(--primary-foreground);
-  --cc-btn-secondary-bg: var(--secondary);
-  --cc-btn-secondary-color: var(--secondary-foreground);
-  --cc-separator-border-color: var(--border);
-  --cc-cookie-category-block-bg: var(--muted);
-  --cc-cookie-category-block-border: var(--border);
-  --cc-footer-bg: var(--card);
-  --cc-footer-color: var(--foreground);
-  --cc-footer-border-color: var(--border);
-}
