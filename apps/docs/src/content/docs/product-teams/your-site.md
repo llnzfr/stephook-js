@@ -8,6 +8,8 @@ sidebar:
 Choose a site and you land on its **Overview**. It shows everything the site holds on one page, so
 you never have to open five pages to find out.
 
+![The Overview page of a live site: its state, the last 7 days of runs, its journeys and where it runs](../../../assets/dashboard/overview.png)
+
 ## The state
 
 The line under the site's name says where it stands:

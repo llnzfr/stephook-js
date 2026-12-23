@@ -8,6 +8,8 @@ sidebar:
 An organization is your team in StepHook. Its members share its sites. Only an admin can see and
 change who is in it, on the **Members** page of the dashboard.
 
+![The Members page: three people with their roles, and the form to invite someone](../../../assets/dashboard/members.png)
+
 ## Roles
 
 Each member has one role for the whole organization.

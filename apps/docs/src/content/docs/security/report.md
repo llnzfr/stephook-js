@@ -1,6 +1,5 @@
 ---
 title: Report a vulnerability
-draft: true
 description: How to report a security problem in StepHook privately, what to include, and what happens next.
 sidebar:
   order: 8

@@ -37,8 +37,7 @@ With Claude Code, one line in your project folder adds it:
 claude mcp add stephook -- npx -y stephook mcp
 ```
 
-The server works on the folder your agent starts it in, so start your agent in your project. To
-use StepHook's staging, set `STEPHOOK_API_URL` in the entry's `env`, as for the CLI.
+The server works on the folder your agent starts it in, so start your agent in your project.
 
 ## Tools
 

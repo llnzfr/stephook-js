@@ -7,6 +7,7 @@ sidebar:
 
 import { Code } from '@astrojs/starlight/components';
 import testADraft from '../../../samples/test-a-draft.ts?raw';
+import testADeployedSite from '../../../samples/test-a-deployed-site.ts?raw';
 import pullAndServe from '../../../samples/draft-pull-and-serve.sh?raw';
 import ciFile from '../../../samples/journeys-ci.yml?raw';
 
@@ -51,3 +52,20 @@ Pin the actions to a commit if your organization asks for that. Pulled files are
 the runner throws `.stephook/` away at the end of the job.
 
 To test what is published instead of the draft, drop `--drafts`.
+
+## On a deployed test site
+
+A draft runs only on the machine that pulled it, never on a deployed host. To test a site that is
+already deployed, such as `staging.example.com`, give it its own copy of your published journeys: an
+admin adds a [staging environment](/product-teams/environments/) for it, and your test site uses staging's site key.
+
+1. Publish to staging in the dashboard.
+2. In your project, run `npx stephook link` with staging's site key, then `npx stephook pull`. Pull
+   writes what the linked environment serves.
+3. Run the test against the deployed site. It needs no `serveLocalBundle`, because the page gets its
+   signed bundle from StepHook as it does for a visitor:
+
+<Code code={testADeployedSite} lang="ts" title="test-a-deployed-site.ts" />
+
+A run by `runJourney` is recorded on the `test` channel, so it isn't counted with real ones. When it
+works on staging, promote the same version to production in the dashboard.

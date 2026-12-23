@@ -11,6 +11,8 @@ The list is what your team wrote in StepHook. Nothing is read from your site's p
 
 Open a site and choose **Journeys**.
 
+![The Journeys page: three live journeys with their action names, ways in, runs and share of goals met](../../../assets/dashboard/journeys.png)
+
 ## What each row shows
 
 - **Journey**: its title and ID. Choose the title to open the journey.
@@ -67,6 +69,8 @@ Choose **Diagram** to see the journey as a picture: its start, each step in orde
 branch fans out into its cases, one for each element it waits for, and the cases join again at the
 next step. Confirmation steps have a thick border and say "Stops here for the person": an agent
 waits there for the account holder, and a link stops at the first one.
+
+![A journey's diagram, with how many runs reached each step and the step where most ended](../../../assets/dashboard/diagram.png)
 
 Select a step, or press Enter on it, to see its fields: the element, the value it fills or reads,
 its type and options, its level, whether it is required, and its longest wait. The diagram is

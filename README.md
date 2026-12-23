@@ -106,6 +106,10 @@ They also see which runs reach their goal and where the others stop, so they kno
 
 ## Learn more
 
+- [Your first journey](https://docs.stephook.com/get-started/first-journey/): the quickstart, from an
+  empty project to a link that fills your page.
+- [Journeys, catalogs and briefs](https://docs.stephook.com/get-started/concepts/): the three things
+  your product team writes.
 - [Check journeys against your code](https://docs.stephook.com/cli/check/): fail CI when a live
   journey uses a marker your code no longer has.
 - [Test a journey with Playwright](https://docs.stephook.com/sdk/testing/): no model and no network
@@ -137,6 +141,8 @@ pnpm install
 pnpm build
 pnpm test
 ```
+
+The [roadmap](ROADMAP.md) says what is planned, and what isn't.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request, and
 [SECURITY.md](SECURITY.md) to report a vulnerability.
