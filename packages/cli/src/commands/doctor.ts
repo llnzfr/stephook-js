@@ -71,9 +71,15 @@ export function robotsBlocks(robots: string, path: string): boolean {
 
 /**
  * What is set up and what isn't, for a person or an issue report. Reads only. It makes no request
- * to StepHook; with `url`, it reads that site's robots.txt.
+ * to StepHook; with `url`, it reads that site's robots.txt. With `json`, it prints the checks as a
+ * JSON array of `{ status, message }`, with no colour and nothing else on stdout.
  */
-export async function doctor(ctx: Context, version: string, url?: string): Promise<number> {
+export async function doctor(
+  ctx: Context,
+  version: string,
+  url?: string,
+  json = false,
+): Promise<number> {
   const lines: [Status, string][] = [];
   const add = (status: Status, text: string) => lines.push([status, text]);
 
@@ -201,6 +207,13 @@ export async function doctor(ctx: Context, version: string, url?: string): Promi
     }
   }
 
+  const failed = lines.filter(([status]) => status === 'fail').length;
+  if (json) {
+    // For scripts: the checks alone, with no colour, no marks and no summary line.
+    const checks = lines.map(([status, message]) => ({ status, message }));
+    ctx.out(JSON.stringify(checks, null, 2));
+    return failed ? 1 : 0;
+  }
   const p = paint(ctx);
   const marks: Record<Status, string> = {
     ok: p.green(MARK.ok),
@@ -211,7 +224,6 @@ export async function doctor(ctx: Context, version: string, url?: string): Promi
   const commands = (text: string) =>
     ctx.color ? text.replace(/`([^`]+)`/g, (_, command: string) => p.cyan(command)) : text;
   for (const [status, text] of lines) ctx.out(`${marks[status]} ${commands(text)}`);
-  const failed = lines.filter(([status]) => status === 'fail').length;
   const warned = lines.filter(([status]) => status === 'warn').length;
   ctx.out('');
   ctx.out(
