@@ -15,13 +15,20 @@ interface DeviceCode {
   interval?: number;
 }
 
-async function post(ctx: Context, path: string, body: Record<string, string>) {
+/** Sends a form to the sign-in service, as OAuth's own routes take it. */
+export async function postAuth(
+  ctx: Context,
+  path: string,
+  body: Record<string, string>,
+  signal?: AbortSignal,
+) {
   let response: Response;
   try {
     response = await ctx.fetch(`${origin(ctx)}/auth${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body).toString(),
+      ...(signal ? { signal } : {}),
     });
   } catch (error) {
     throw new CliError(`Could not reach ${origin(ctx)}: ${(error as Error).message}`);
@@ -54,7 +61,7 @@ function isOwnPage(ctx: Context, address: string): boolean {
 
 /** Starts the device authorization grant (RFC 8628): the person approves this device. */
 export async function startDeviceGrant(ctx: Context): Promise<DeviceGrant> {
-  const start = await post(ctx, '/device/code', { device_name: `stephook on ${ctx.hostname}` });
+  const start = await postAuth(ctx, '/device/code', { device_name: `stephook on ${ctx.hostname}` });
   if (!start.ok) throw new CliError('StepHook could not start a sign-in. Try again shortly.');
   const grant = start.body as unknown as DeviceCode;
   // The CLI opens these in a browser, so they must be StepHook's own sign-in pages.
@@ -84,7 +91,7 @@ export async function pollDeviceGrant(
 ): Promise<string | undefined> {
   for (let poll = 0; poll < polls && Date.now() < grant.expiresAt; poll++) {
     await ctx.sleep(grant.interval);
-    const answer = await post(ctx, '/device/token', {
+    const answer = await postAuth(ctx, '/device/token', {
       grant_type: GRANT_TYPE,
       device_code: grant.deviceCode,
     });

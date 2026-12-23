@@ -29,7 +29,7 @@ CLI uploads no journey. What it does with your project:
 | [`doctor`](/cli/init/#check-what-is-set-up) | Shows what is set up, safe to paste into an issue.                       |
 | [`mcp`](/cli/mcp/)                          | Runs a local MCP server so your coding agent can set up with you.        |
 | [`whoami`](/cli/sign-in/#who-am-i)          | Shows the organization and the credential the CLI acts with.             |
-| [`logout`](/cli/sign-in/#sign-out)          | Removes the token that `login` saved on this machine.                    |
+| [`logout`](/cli/sign-in/#sign-out)          | Cancels the token that `login` saved, and removes it.                    |
 | [`telemetry`](/cli/telemetry/)              | Says whether the CLI sends anonymous usage data, and turns it on or off. |
 
 The pull command is the only one that writes data, and pulled files are never committed. `init`
