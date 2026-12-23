@@ -35,7 +35,7 @@ Every command takes `--help` (`-h`). `stephook --version` prints the version.
 | [`mcp`](#mcp)             | Run a local MCP server for your coding agent.                 |
 | [`whoami`](#whoami)       | Show who the CLI acts as.                                     |
 | [`telemetry`](#telemetry) | See or change whether the CLI sends anonymous usage data.     |
-| [`logout`](#logout)       | Remove the token that login saved on this machine.            |
+| [`logout`](#logout)       | Cancel the token that login saved, and remove it.             |
 
 ## `init`
 
@@ -227,15 +227,15 @@ stephook telemetry [status|enable|disable]
 
 ## `logout`
 
-Removes the token that `login` saved on this machine. It leaves `STEPHOOK_TOKEN` alone, because that is set outside the CLI.
+Cancels the token that `login` saved, so it stops working, and removes it from this machine. If StepHook cannot be reached, it still removes the token here, says that the token was not cancelled and exits with 1. It leaves `STEPHOOK_TOKEN` alone, because that is set outside the CLI.
 
 ```sh
 stephook logout
 ```
 
-| Reads                   | Writes                  | Network |
-| ----------------------- | ----------------------- | ------- |
-| Nothing in your project | Removes the saved token | None    |
+| Reads                   | Writes                  | Network  |
+| ----------------------- | ----------------------- | -------- |
+| Nothing in your project | Removes the saved token | StepHook |
 
 ## Check rules
 

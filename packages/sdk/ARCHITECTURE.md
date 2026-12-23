@@ -428,7 +428,7 @@ check every event they hear against it too.
 
 `src/bundle` fetches the site's bundle and decides whether to use it. It is internal, and `init`
 starts it: `createBundleClient(options)`, then `get`, `subscribe`, `source`, `version` and
-`refresh` on the client, and `isStopped(bundle, journeyId)`.
+`refresh` on the client.
 
 - **Where it comes from.** `https://cdn.stephook.com/v1/<siteKey>/bundle.json`. A site key belongs
   to one environment of a site, so there is nothing else in the address.
