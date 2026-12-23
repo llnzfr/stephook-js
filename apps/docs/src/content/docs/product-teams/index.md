@@ -26,6 +26,8 @@ use. From then on your team decides what agents can do there, in the StepHook da
 - [Reading your results](/product-teams/results/): what a change you published did.
 - [When agents struggle](/product-teams/when-agents-struggle/): which journeys got worse, where,
   and what to try.
+- [Run an experiment](/product-teams/run-an-experiment/): try other wordings of an action's
+  description and keep the one you pick.
 - [Send runs to PostHog or Amplitude](/product-teams/send-runs/): see runs beside your own events.
 
 ## Manage your team and site
