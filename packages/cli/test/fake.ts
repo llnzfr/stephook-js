@@ -32,6 +32,9 @@ export class FakeStepHook {
   deviceName: string | undefined;
   /** Where the sign-in page is said to be. StepHook's own origin unless a test changes it. */
   verificationOrigin: string | undefined;
+  /** Tokens `/auth/token/revoke` ended, and what that route answers. */
+  revoked = new Set<string>();
+  revokeStatus = 200;
   elements = new Map<string, { key: string; inLastReport: boolean }[]>();
   /** Draft documents by `<siteId>/<kind>/<id>`, with their revision. */
   drafts = new Map<string, { body: unknown; revision: number; origin: string }>();
@@ -90,9 +93,17 @@ export class FakeStepHook {
       if (next) return this.json(400, { error: next });
       return this.json(200, { access_token: 'shu_user', token_type: 'Bearer', expires_in: 100 });
     }
+    if (path === '/auth/token/revoke' && method === 'POST') {
+      if (this.revokeStatus !== 200) return this.json(this.revokeStatus, { error: 'server_error' });
+      this.revoked.add(new URLSearchParams(body).get('token') ?? '');
+      return this.json(200, {});
+    }
     if (!path.startsWith('/api/v1/')) return this.json(404, { code: 'not_found', message: 'No' });
     const token = authorization?.replace(/^Bearer /, '');
     const siteToken = token?.startsWith('shs_') ? token.slice(4) : undefined;
+    if (this.revoked.has(token ?? '')) {
+      return this.json(401, { code: 'unauthenticated', message: 'Sign in' });
+    }
     if (token !== 'shu_user' && !this.sites.some((s) => s.id === siteToken)) {
       return this.json(401, { code: 'unauthorized', message: 'Not signed in' });
     }

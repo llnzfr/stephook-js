@@ -105,5 +105,10 @@ with which role or scope.
 npx stephook logout
 ```
 
-Removes the token saved on this machine. It doesn't sign out other machines, and doesn't change
-`STEPHOOK_TOKEN` if your shell sets it. The token itself stays valid until it expires.
+Cancels the token saved on this machine, then removes it. A cancelled token stops working within a
+minute. It doesn't sign out other machines, and doesn't change `STEPHOOK_TOKEN` if your shell sets
+it.
+
+If the CLI can't reach StepHook, it still removes the token here, says that the token was not
+cancelled and exits with 1. To end it then, or to sign out a machine you no longer have, use
+[your account page](/product-teams/signing-in/#sign-out-a-command-line).
