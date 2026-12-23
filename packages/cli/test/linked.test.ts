@@ -106,12 +106,51 @@ describe('stephook whoami and logout', () => {
     expect(result.err).toContain('stephook login');
   });
 
-  it('removes the saved token', async () => {
-    const h = await harness(new FakeStepHook());
+  it('cancels the saved token, then removes it', async () => {
+    const api = new FakeStepHook();
+    const h = await harness(api);
     h.credentials.tokens.set(ORIGIN, 'shu_user');
     const result = await h.run('logout');
-    expect(result.out).toContain('Signed out');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('Signed out: the token is cancelled');
     expect(h.credentials.tokens.size).toBe(0);
+    expect(api.revoked).toEqual(new Set(['shu_user']));
+    // The token goes in the body, where no address or log shows it, and is never printed.
+    expect(api.requests).toMatchObject([
+      { method: 'POST', path: '/auth/token/revoke', body: 'token=shu_user' },
+    ]);
+    expect(result.out + result.err).not.toContain('shu_user');
+    // A copy of it no longer works.
+    h.credentials.tokens.set(ORIGIN, 'shu_user');
+    expect((await h.run('whoami')).err).toContain('expired or was revoked');
+  });
+
+  it('removes the token and says it was not cancelled when StepHook does not confirm', async () => {
+    const refusing = new FakeStepHook();
+    refusing.revokeStatus = 500;
+    const offline = new FakeStepHook();
+    offline.fetch = async () => {
+      throw new TypeError('fetch failed');
+    };
+    for (const api of [refusing, offline]) {
+      const h = await harness(api);
+      h.credentials.tokens.set(ORIGIN, 'shu_user');
+      const result = await h.run('logout');
+      expect(result.code).toBe(1);
+      expect(result.err).toContain('did not confirm that it is cancelled');
+      expect(result.out).not.toContain('Signed out');
+      expect(h.credentials.tokens.size).toBe(0);
+    }
+  });
+
+  it('never sends STEPHOOK_TOKEN to be cancelled', async () => {
+    const api = new FakeStepHook();
+    const h = await harness(api);
+    h.env.STEPHOOK_TOKEN = 'shs_site_1';
+    const result = await h.run('logout');
+    expect(result.out).toContain('Not signed in here.');
+    expect(result.out).toContain('STEPHOOK_TOKEN is still set');
+    expect(api.requests).toEqual([]);
   });
 
   it('keeps tokens for another StepHook address apart', async () => {
