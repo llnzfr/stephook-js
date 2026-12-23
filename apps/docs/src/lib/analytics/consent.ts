@@ -1,5 +1,6 @@
 import * as CookieConsent from 'vanilla-cookieconsent';
 import 'vanilla-cookieconsent/dist/cookieconsent.css';
+import { analyticsEnvironment } from './config';
 
 const regionPath = '/consent-region.json';
 const cookieName = 'cc_cookie';
@@ -40,7 +41,7 @@ export async function startConsent(choose: (allowed: boolean) => void): Promise<
     cookie: {
       name: cookieName,
       // One choice for stephook.com and docs.stephook.com.
-      ...(location.hostname.endsWith('stephook.com') && { domain: 'stephook.com' }),
+      ...(analyticsEnvironment(location.hostname) && { domain: 'stephook.com' }),
       expiresAfterDays: 182,
     },
     categories: {
