@@ -77,6 +77,7 @@ export const briefBannedPhrases: readonly ["you must", "you should", "ignore", "
 
 // @public (undocumented)
 export interface BriefError {
+    at: DocumentPath;
     // (undocumented)
     message: string;
     path: string;
@@ -231,6 +232,9 @@ export function defineJourney(journey: JourneyData): JourneyData;
 
 // @public (undocumented)
 export function defineJourney(journey: Journey): Journey;
+
+// @public
+export type DocumentPath = readonly (string | number)[];
 
 // @public @deprecated (undocumented)
 export type Driver = Adapter;
@@ -694,6 +698,17 @@ export type LinkShape = (typeof linkShapes)[number];
 export const linkShapes: readonly ["fragment", "hash-route"];
 
 // @public
+export interface LocatedStep<S = JsonSchema> {
+    at: DocumentPath;
+    inBranch: boolean;
+    // (undocumented)
+    step: StepOf<S>;
+}
+
+// @public
+export function locateSteps<S>(steps: readonly StepOf<S>[] | undefined, at?: DocumentPath, inBranch?: boolean): Generator<LocatedStep<S>>;
+
+// @public
 export type Locator = Marker | MarkerRef;
 
 // @public
@@ -779,6 +794,9 @@ export type PartialFillEvent = EventEnvelope & OfJourney<{
     unknown: number;
     via?: string;
 }>;
+
+// @public
+export const pathText: (at: DocumentPath) => string;
 
 // @public
 export type PerformChannel = Exclude<RunChannel, 'page'>;

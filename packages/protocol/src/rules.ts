@@ -5,7 +5,7 @@
 import type { SiteBundle } from './bundle';
 import type { JourneyData, JsonSchema } from './journey';
 import type { Settings } from './settings';
-import { locatorOf, stepId, walkSteps } from './walk';
+import { locatorOf, stepId, locateSteps } from './walk';
 
 /**
  * Whether the bundle stops a journey: the whole site or the journey is stopped, or settings switch
@@ -66,21 +66,22 @@ export interface MarkerUse {
 /**
  * Every marker key a journey uses, in document order: what its steps act on, what its branches and
  * its out-of-band confirmations wait for, and what its goal looks for. A key can come up twice.
+ * It takes an unfinished draft too.
  */
 export function markersOf(journey: JourneyData): MarkerUse[] {
   const found: MarkerUse[] = [];
-  for (const step of walkSteps(journey.steps)) {
+  for (const { step } of locateSteps(journey.steps)) {
     const id = stepId(step);
     const keys = [
       locatorOf(step)?.key,
       // The element the site shows once approval arrives.
       step.approved,
-      ...(step.branch ?? []).map(({ when }) => when.marker),
+      ...(Array.isArray(step.branch) ? step.branch : []).map((each) => each?.when?.marker),
     ];
-    for (const key of keys) if (key !== undefined) found.push({ key, step: id });
+    for (const key of keys) if (typeof key === 'string') found.push({ key, step: id });
   }
-  const { start, done } = journey.goal;
-  found.push({ key: start.marker });
-  if ('marker' in done) found.push({ key: done.marker });
+  for (const end of [journey.goal?.start, journey.goal?.done]) {
+    if (typeof end?.marker === 'string') found.push({ key: end.marker });
+  }
   return found;
 }

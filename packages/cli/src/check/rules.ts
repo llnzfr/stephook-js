@@ -7,6 +7,7 @@ import {
   originOf,
   stepId,
   walkSteps,
+  type DocumentPath,
   type JourneyData,
   type SiteBundle,
 } from '@stephook/protocol';
@@ -123,8 +124,6 @@ export function forValidation(raw: Record<string, unknown>) {
   };
 }
 
-const journeyIndex = (path: string) => /^\$\.journeys\[(\d+)\]/.exec(path)?.[1];
-
 export interface CheckSettings {
   /** Where the site serves briefs, as `briefPrefix` in the config has it. */
   briefPrefix?: string | undefined;
@@ -138,9 +137,8 @@ export function runChecks(raw: unknown, scan: ScanResult, options: CheckSettings
   const file = raw as Record<string, unknown>;
   const validation = validateBundle(forValidation(file));
   const journeys = Array.isArray(file.journeys) ? (file.journeys as JourneyData[]) : [];
-  const named = (path: string) => {
-    const index = journeyIndex(path);
-    const id = index === undefined ? undefined : journeys[Number(index)]?.id;
+  const named = ([list, index]: DocumentPath) => {
+    const id = list === 'journeys' ? journeys[Number(index)]?.id : undefined;
     return typeof id === 'string' ? { journey: id } : {};
   };
   if (!validation.ok) {
@@ -149,7 +147,7 @@ export function runChecks(raw: unknown, scan: ScanResult, options: CheckSettings
         check: 'bundle-invalid',
         message: error.message,
         path: error.path,
-        ...named(error.path),
+        ...named(error.at),
       });
     }
     // Markers can't be read reliably from content that isn't valid.
@@ -160,7 +158,7 @@ export function runChecks(raw: unknown, scan: ScanResult, options: CheckSettings
       check: 'bundle-advice',
       message: warning.message,
       path: warning.path,
-      ...named(warning.path),
+      ...named(warning.at),
     });
   }
   const bundle = validation.bundle as SiteBundle & { draft?: boolean };
