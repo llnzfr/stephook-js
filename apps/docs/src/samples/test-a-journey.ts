@@ -1,8 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { expectJourney, openJourneyLink, runJourney } from '@stephook/sdk/testing';
+import {
+  expectJourney,
+  openJourneyLink,
+  runJourney,
+  serveLocalBundle,
+} from '@stephook/sdk/testing';
 
-// The file the pull command wrote. Nothing is fetched while the test runs.
-const journeys = './journeys.json';
+// The file `stephook pull` wrote. Nothing is fetched from StepHook while the tests run.
+const journeys = '.stephook/bundle.json';
+
+// The SDK on localhost finds the pulled file where `stephook dev` would serve it.
+test.beforeEach(({ page }) => serveLocalBundle(page, { file: journeys }));
 
 test('a visitor gets a quote', async ({ page }) => {
   await page.goto('/quote');

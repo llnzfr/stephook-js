@@ -23,6 +23,8 @@ use. From then on your team decides what agents can do there, in the StepHook da
 
 - [Your site at a glance](/product-teams/your-site/): what the site holds and what to do next.
 - [Your journeys](/product-teams/your-journeys/): what agents can do on your site right now.
+- [Learn from results](/product-teams/learn-from-results/): the loop from a published change to
+  what it did, with a worked example.
 - [Reading your results](/product-teams/results/): what a change you published did.
 - [When agents struggle](/product-teams/when-agents-struggle/): which journeys got worse, where,
   and what to try.

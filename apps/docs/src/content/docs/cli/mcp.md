@@ -57,9 +57,12 @@ use StepHook's staging, set `STEPHOOK_API_URL` in the entry's `env`, as for the 
 | `setup_guide` | Returns the steps of [the guided setup](/guides/set-up-with-your-agent/), the same text as the `setup` prompt.                                |                 |
 | `llms_txt`    | Returns a line per brief for your `llms.txt`, and how each `llms.txt` in your project differs.                                                | `brief --llms`  |
 
-There is no tool to publish, roll back, switch a journey off, delete anything, or make a token.
-Those stay with people in the dashboard. The server writes files only through `link` and
-`pull_drafts`, as the CLI does.
+There is no tool to publish, roll back, switch a journey off, delete anything, make a token, or
+write a brief. Those stay with people in the dashboard. The server writes files only through `link`
+and `pull_drafts`, as the CLI does.
+
+What the tools change in StepHook is small: `create_site` adds a site, `register` reports marker
+keys, and `save_draft` saves to the draft. The rest only read.
 
 ## The guided setup
 
