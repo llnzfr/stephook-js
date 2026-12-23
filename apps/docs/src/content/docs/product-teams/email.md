@@ -14,6 +14,7 @@ These always arrive, because you can't use StepHook without them:
 - the code that confirms your address when you sign up
 - a password reset
 - an invitation to join an organization
+- to every admin, that a site or the organization was deleted, and until when it can be undone
 
 ## Notices
 
