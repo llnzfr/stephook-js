@@ -16,6 +16,9 @@ change later. Your site keys start with the region's prefix, so every request na
 | Europe        | An AWS region in the EU            | Planned |
 | Canada        | An AWS region in Canada, on demand | Planned |
 
+Only the United States region is open today. For now, StepHook is for organizations in the United States,
+and in Canada outside Quebec.
+
 What stays in your region:
 
 - Your journeys, catalogs, briefs and settings, and their history.
