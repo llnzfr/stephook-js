@@ -79,6 +79,14 @@ Choose **Draft** or **Live** to see either version. Steps that differ from the o
 marked **New** or **Changed**, and a line above the diagram counts them. A journey that is not
 published yet has no live version, and one taken out of the draft has only its live version.
 
+Above the diagram, **Results** chooses the environment, the period, the version and the channel. Each
+step then shows how many runs reached it, and the step where most runs ended stands out.
+
+A step marked **Alert** has an open alert. Select the step to read the alert and to go to it on the
+Results page. See [Alerts](/product-teams/when-agents-struggle/#alerts). To see single runs, choose
+**See the runs that went wrong here** on a step where runs ended. The Results page opens with only
+those runs. See [Reading a failed run](/product-teams/results/#reading-a-failed-run).
+
 To switch a journey off, choose its ways in, or say which confirmations a run must pass, use the
 **Settings** tab. See [Journey settings](/product-teams/journey-settings/). To stop one within about a
 minute, without a publish, use its [kill switch](/product-teams/publish/#stop-an-action-or-everything).
