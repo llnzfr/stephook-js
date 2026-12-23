@@ -1,9 +1,9 @@
 import posthog from 'posthog-js/dist/module.slim.no-external';
 import { posthogPath } from './config';
 
-/** What the docs tell PostHog. The choice is `undefined` while the visitor hasn't made one. */
+/** What the docs tell PostHog. `stop` sends nothing more and removes what PostHog stored. */
 export interface Analytics {
-  choose(allowed: boolean): void;
+  stop(): void;
 }
 
 /** A link to a journey can carry its answers after the `#`, so no address keeps that part. */
@@ -15,16 +15,13 @@ const clean = (properties: Record<string, unknown> = {}) =>
   );
 
 /**
- * PostHog for the docs: page views and nothing else. Until `choose`, it sends and stores
- * nothing. After a no it counts the visit without cookies.
+ * PostHog for the docs: page views, and nothing it would collect by itself.
  */
 export function createAnalytics(key: string, environment: string): Analytics {
+  let stopped = false;
   posthog.init(key, {
     api_host: `${location.origin}${posthogPath}`,
     ui_host: 'https://us.posthog.com',
-    cookieless_mode: 'on_reject',
-    // In a cookie, so stephook.com and docs.stephook.com hold the same choice.
-    opt_out_capturing_persistence_type: 'cookie',
     capture_pageview: true,
     capture_pageleave: true,
     autocapture: false,
@@ -38,19 +35,19 @@ export function createAnalytics(key: string, environment: string): Analytics {
     disable_external_dependency_loading: true,
     advanced_disable_flags: true,
     before_send: (event) =>
-      event && {
-        ...event,
-        properties: { ...clean(event.properties), environment, surface: 'docs' },
-        ...(event.$set && { $set: clean(event.$set) }),
-        ...(event.$set_once && { $set_once: clean(event.$set_once) }),
-      },
+      event && !stopped
+        ? {
+            ...event,
+            properties: { ...clean(event.properties), environment, surface: 'docs' },
+            ...(event.$set && { $set: clean(event.$set) }),
+            ...(event.$set_once && { $set_once: clean(event.$set_once) }),
+          }
+        : null,
   });
   return {
-    choose(allowed) {
-      // Only a change: the same answer again would be counted as a new one.
-      if (posthog.get_explicit_consent_status() === (allowed ? 'granted' : 'denied')) return;
-      if (allowed) posthog.opt_in_capturing({ captureEventName: false });
-      else posthog.opt_out_capturing();
+    stop() {
+      stopped = true;
+      posthog.set_config({ disable_persistence: true });
     },
   };
 }

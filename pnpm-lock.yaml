@@ -266,9 +266,6 @@ importers:
       stephook:
         specifier: workspace:*
         version: link:../../packages/cli
-      vanilla-cookieconsent:
-        specifier: 3.3.1
-        version: 3.3.1
     devDependencies:
       '@astrojs/check':
         specifier: ^0.9.12
@@ -4214,9 +4211,6 @@ packages:
   validate-npm-package-name@5.0.1:
     resolution: {integrity: sha512-OljLrQ9SQdOUqTaQxqL5dEfZWrXExyyWsozYlAWFawPVNuD83igl7uJD2RTkNMbniIYgt8l81eCJGIdQF7avLQ==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
-
-  vanilla-cookieconsent@3.3.1:
-    resolution: {integrity: sha512-gfen9i8ulD6grHFKSTL/CWuZX1/Bcsc8DNRr0s68QTqGNFWtQSxqK9vrkmi/t3elpjE9D3Q0YG8wq5ZF6HJN7Q==}
 
   verkit@0.5.0:
     resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
@@ -8538,8 +8532,6 @@ snapshots:
   util-deprecate@1.0.2: {}
 
   validate-npm-package-name@5.0.1: {}
-
-  vanilla-cookieconsent@3.3.1: {}
 
   verkit@0.5.0: {}
 
