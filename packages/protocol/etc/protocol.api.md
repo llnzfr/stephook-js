@@ -335,6 +335,9 @@ export interface Experiment {
 }
 
 // @public
+export function exposeOf(journey: JourneyData, settings: Settings | undefined): NonNullable<JourneyData['expose']>;
+
+// @public
 export type FatalStepErrorKind = Exclude<StepErrorKind, 'rejected'>;
 
 // @public (undocumented)
@@ -554,6 +557,15 @@ export function intentWrites(intent: Intent): boolean;
 export function isJourneyId(value: string): boolean;
 
 // @public
+export function isLoopback(host: string): boolean;
+
+// @public
+export const isSecret: (schema: JsonSchema) => boolean;
+
+// @public
+export function isStopped(bundle: Pick<SiteBundle, 'killed' | 'settings'> | undefined, journeyId: string): boolean;
+
+// @public
 export type Journey = JourneyOf<SchemaInput>;
 
 // @public
@@ -651,6 +663,9 @@ export interface Killed {
 }
 
 // @public
+export function kindsOf(step: object): StepKind[];
+
+// @public
 export interface LinkIgnoredEvent extends EventEnvelope {
     // (undocumented)
     reason: LinkIgnoredReason;
@@ -680,6 +695,9 @@ export const linkShapes: readonly ["fragment", "hash-route"];
 
 // @public
 export type Locator = Marker | MarkerRef;
+
+// @public
+export function locatorOf<S>(step: StepOf<S>): MarkerRef | undefined;
 
 // @public
 export const MACHINE_FORMAT = "stephook.machine/v0";
@@ -718,6 +736,17 @@ export interface MarkerRef {
 // @public
 export interface Markers {}
 
+// @public
+export function markersOf(journey: JourneyData): MarkerUse[];
+
+// @public
+export interface MarkerUse {
+    // (undocumented)
+    key: string;
+    // (undocumented)
+    step?: string;
+}
+
 // @public (undocumented)
 export interface ObjectSchema {
     // (undocumented)
@@ -729,6 +758,9 @@ export interface ObjectSchema {
     // (undocumented)
     type: 'object';
 }
+
+// @public
+export const originOf: (host: string) => string;
 
 // @public
 export interface PageRef {

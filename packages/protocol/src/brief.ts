@@ -1,6 +1,7 @@
 import { collectArgs } from './args';
 import type { Brief, Catalog } from './bundle';
 import type { JourneyData, JsonSchema } from './journey';
+import { exposeOf, isLoopback, isSecret, isStopped } from './rules';
 import { stepId, walkSteps } from './walk';
 import type { LinkShape, Settings } from './settings';
 
@@ -77,9 +78,6 @@ export function findBriefCommands(text: string): string[] {
     new RegExp(`(?<![\\p{L}\\p{N}])${escaped(phrase)}(?![\\p{L}\\p{N}])`, 'iu').test(subject);
   return briefBannedPhrases.filter(holds);
 }
-
-/** An argument whose schema says it is a secret. Never listed, and never part of a link. */
-const isSecret = (schema: JsonSchema) => schema.format === 'password' || schema.writeOnly === true;
 
 const sameHost = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -166,24 +164,17 @@ function table(fields: Field[]): string[] {
 }
 
 /**
- * A host on the reader's own machine, such as `localhost:5173`. Its links use `http`, since a
- * development server rarely has a certificate; every other host's use `https`.
+ * The origin a host's links use: `http` on the reader's own machine, since a development server
+ * rarely has a certificate, and `https` everywhere else.
  */
-const isLoopbackHost = (host: string) => {
-  const name = host.toLowerCase().replace(/:\d+$/, '');
-  return (
-    name === 'localhost' ||
-    name.endsWith('.localhost') ||
-    /^127(\.\d{1,3}){3}$/.test(name) ||
-    name === '[::1]'
-  );
-};
+export const originOf = (host: string): string =>
+  `${isLoopback(host) ? 'http' : 'https'}://${host}`;
 
 /** The journey's link, with a `<name>` where each needed value goes. */
 function linkOf(journey: JourneyData, needed: string[], site: BriefSite): string {
   const names = [`sh.journey=${journey.id}`, ...needed.map((name) => `sh.${name}=<${name}>`)];
   const start = journey.start ?? '/';
-  const origin = `${isLoopbackHost(site.host) ? 'http' : 'https'}://${site.host}`;
+  const origin = originOf(site.host);
   return site.links === 'hash-route'
     ? `${origin}/#${start}?${names.join('&')}`
     : `${origin}${start}#${names.join('&')}`;
@@ -200,9 +191,10 @@ function catalogsOf(journey: JourneyData): Map<string, string> {
 
 /** Whether the journey is offered by link, by its own `expose` or by the site's settings. */
 function byLink(journey: JourneyData, settings: Settings | undefined): boolean {
-  const changed = settings?.journeys[journey.id];
-  if (changed?.enabled === false) return false;
-  return (changed?.expose ?? journey.expose ?? []).includes('url');
+  if (settings && isStopped({ killed: { site: false, journeys: [] }, settings }, journey.id)) {
+    return false;
+  }
+  return exposeOf(journey, settings).includes('url');
 }
 
 /**
@@ -356,7 +348,7 @@ export function renderBrief(
       const catalog = catalogOf(name);
       if (catalog === undefined) continue;
       lines.push(
-        `The ${name} id comes from the catalog at ${isLoopbackHost(site.host) ? 'http' : 'https'}://${site.host}${catalog.url}.`,
+        `The ${name} id comes from the catalog at ${originOf(site.host)}${catalog.url}.`,
         `Each item there has data-stephook-key="${catalog.key}", and its id is in data-stephook-value.`,
         '',
       );
