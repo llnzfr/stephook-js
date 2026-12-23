@@ -429,11 +429,14 @@ check every event they hear against it too.
 - **What was thrown** is on `sdk_error` and `connection` as `error`, for handlers on the page only.
   It can hold anything, so StepHook receives its name alone, as `thrown`.
 - **The beacon** (`src/beacon.ts`) exists only with a site key. It sends events as
-  `{ "events": [...] }` with `navigator.sendBeacon`, as `text/plain` so the browser asks nothing
+  `{ "events": [...] }` with a `keepalive` `fetch`, as `text/plain` so the browser asks nothing
   first, to the `ingest` address of the checked bundle: as a run ends, when 50 events or 32 KB
   wait, five seconds after the first that waits, when the page is left, and when it is hidden. Until a bundle names an address the newest 200 events wait.
   Nothing is retried, and nothing is sent to an address that is not `https`,
-  except on this machine.
+  except on this machine. It is not `navigator.sendBeacon`, because on a page with the referrer
+  policy `no-referrer` or `same-origin` Firefox and Safari send that with `Origin: null`, and StepHook
+  keeps events only from the site's own hosts. Firefox before 133 has no `keepalive`, so it still
+  gets `sendBeacon`.
 
 ## Site bundle
 
