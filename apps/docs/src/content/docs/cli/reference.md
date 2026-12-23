@@ -179,9 +179,9 @@ Shows what is set up on this machine, one line per thing, marked as fine, still 
 stephook doctor [--url <site>]
 ```
 
-| Flag    | Takes    | What it does                                                                                      |
-| ------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `--url` | `<site>` | Also read this site's robots.txt, and warn when it blocks your briefs from agents that follow it. |
+| Flag    | Takes    | What it does                                                                                                                        |
+| ------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `--url` | `<site>` | Also read this site's robots.txt and the page's Content-Security-Policy, and warn when they block your briefs or StepHook's events. |
 
 | Reads                                        | Writes  | Network                 |
 | -------------------------------------------- | ------- | ----------------------- |

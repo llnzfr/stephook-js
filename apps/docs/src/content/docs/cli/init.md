@@ -34,5 +34,6 @@ still need; a `✖` is broken and makes the command fail. It warns when a journe
 under the path your site serves briefs on, so a brief would hide it. It makes no network request
 and never prints a token, so its output is safe to paste into an issue.
 
-Pass your site's address to also check that its `robots.txt` lets agents read your briefs:
-`npx stephook doctor --url https://shop.example`. That reads only your site's `robots.txt`.
+Pass your site's address to also check that its `robots.txt` lets agents read your briefs and that
+its `Content-Security-Policy` lets StepHook connect: `npx stephook doctor --url https://shop.example`.
+That reads only your site's `robots.txt` and the headers of the page at that address.
