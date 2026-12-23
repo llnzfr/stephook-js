@@ -80,6 +80,18 @@ the same for everyone who reads it, and says nothing about the visitor.
 
 A batch from a host that isn't one of your site's allowed hosts is dropped and not stored.
 
+## Deleting your data
+
+An admin can delete [a site](/product-teams/site-settings/#delete-the-site) or
+[the organization](/product-teams/members/#delete-the-organization) in the dashboard. It goes offline
+within a minute, and can be brought back for seven days. Then StepHook erases it: drafts, published
+versions, results, events, tokens and, for an organization, the list of members.
+
+- **Backups** still hold it until they run out, at most 35 days later.
+- **The record that a site was deleted,** and by whom, stays with the organization.
+- **Runs already sent to your PostHog or Amplitude** are in your account there, and yours to delete.
+- **A person's StepHook account** is their own, and stays.
+
 ## Planned
 
-How long results are kept, and deleting an organization's data on request from the dashboard.
+How long results are kept.

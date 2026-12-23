@@ -75,5 +75,19 @@ the invite form. Write to `hello@stephook.com` to raise it.
 
 ## The organization's name
 
-A new organization is called "My organization". An admin can rename it at the bottom of the
+A new organization is called "My organization". An admin can rename it on the
 **Members** page. The name appears in the invitation email, so set it before you invite anyone.
+
+## Delete the organization
+
+An admin can delete the whole organization with **Delete this organization**, at the end of the
+**Members** page. Type its name to confirm.
+
+Every site in it goes offline within a minute, and every token stops working. Every admin gets an email
+that says who did it. For seven days an admin can choose **Undo** in the notice at the top of any page.
+Each site that was live stays off until you switch it back on under **Releases**.
+
+After seven days StepHook erases the organization: its sites, their results and events, and the list
+of members. Each person keeps their own StepHook account.
+
+To delete one site and keep the rest, see [Delete the site](/product-teams/site-settings/#delete-the-site).

@@ -1,6 +1,6 @@
 ---
 title: Site settings
-description: Name your site, copy its site key, choose the hosts it runs on, install the SDK, make tokens for your build, and send runs to PostHog or Amplitude.
+description: Name your site, copy its site key, choose the hosts it runs on, install the SDK, make tokens for your build, send runs to PostHog or Amplitude, and delete the site.
 sidebar:
   order: 11
 ---
@@ -72,6 +72,23 @@ again. Turning alerts off closes any open alert without an email. See
 
 An admin can have StepHook send each finished run to your PostHog or Amplitude project. See
 [Send runs to PostHog or Amplitude](/product-teams/send-runs/).
+
+## Delete the site
+
+An admin can delete a site with **Delete this site**, at the end of the page. Type the site's name to
+confirm.
+
+- **Within a minute** agents can't use its journeys, catalogs or briefs, its tokens stop working, and
+  StepHook takes no more events from it. Every admin gets an email that says who deleted it.
+- **For seven days** an admin can bring it back. It is on the **Sites** page, under **Deleted sites**:
+  choose **Undo**. If the site was live, switch it back on under **Releases** when you are ready.
+- **After seven days** StepHook erases its drafts, versions, results and events for good. See
+  [what StepHook stores](/security/data/#deleting-your-data).
+
+Your own pages don't change. Remove the SDK and the `data-stephook-key` markers from your code when
+it suits you.
+
+If a release is running, StepHook asks you to try again when it has finished.
 
 ## When someone else saves first
 
