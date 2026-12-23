@@ -18,9 +18,12 @@ use. From then on your team decides what agents can do there, in the StepHook da
 4. [Choose its settings](/product-teams/journey-settings/): whether it is on, and how agents reach it.
 5. [Write a brief](/product-teams/write-a-brief/) that tells an assistant which tasks can be done by
    link.
+6. [Publish](/product-teams/publish/), so that agents get it.
 
 ## Look after it
 
+- [Publish, roll back and stop](/product-teams/publish/): put changes live, go back, and switch an
+  action off within about a minute.
 - [Your site at a glance](/product-teams/your-site/): what the site holds and what to do next.
 - [Your journeys](/product-teams/your-journeys/): what agents can do on your site right now.
 - [Reading your results](/product-teams/results/): what a change you published did.
