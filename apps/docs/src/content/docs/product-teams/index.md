@@ -24,6 +24,8 @@ use. From then on your team decides what agents can do there, in the StepHook da
 
 - [Publish, roll back and stop](/product-teams/publish/): put changes live, go back, and switch an
   action off within about a minute.
+- [Try changes on staging first](/product-teams/environments/): publish to your test site, then
+  promote what worked to production.
 - [Your site at a glance](/product-teams/your-site/): what the site holds and what to do next.
 - [Your journeys](/product-teams/your-journeys/): what agents can do on your site right now.
 - [Learn from results](/product-teams/learn-from-results/): the loop from a published change to

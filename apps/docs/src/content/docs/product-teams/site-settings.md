@@ -32,9 +32,16 @@ page says why beside the field and keeps what you typed.
 
 You need at least one host before your first publish.
 
+## Staging
+
+If you have a test site, an admin can add a staging environment with its own site key and hosts, so
+that you can try a publish there first. See
+[Try changes on staging first](/product-teams/environments/).
+
 ## Install the SDK
 
-The page shows two ways to start the SDK, each with your site key filled in. Choose one:
+The page shows two ways to start the SDK, each with your site key filled in. If you have staging,
+choose which environment it is for. Then choose one way:
 
 - **With npm.** Install `@stephook/sdk`, then add the import and the one call shown.
 - **With a script tag.** Paste the tag into your pages. It names one release of the SDK and the
