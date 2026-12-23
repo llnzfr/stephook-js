@@ -3,6 +3,6 @@
  * script-tag quickstart in apps/docs: a test fails when the two differ. Raise both with a release.
  */
 export const sdkRelease = {
-  version: '0.5.1',
-  integrity: 'sha384-3PIQKm6SD6S1UdAeLMddMFev+gpyrTZMKm1O35qGphY2Ouu13fKBzq1juXSVST6J',
+  version: '0.6.0',
+  integrity: 'sha384-KE7x9AF5letLf421SfnIEnwfQIWWSCK7B4LrcQsBHVat9xh9PZrV5B+QIT0Q5RFa',
 } as const;
