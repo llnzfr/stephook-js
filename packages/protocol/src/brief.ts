@@ -1,6 +1,7 @@
 import { collectArgs } from './args';
 import type { Brief, Catalog } from './bundle';
 import type { JourneyData, JsonSchema } from './journey';
+import { pathText, type DocumentPath } from './path';
 import { exposeOf, isLoopback, isSecret, isStopped } from './rules';
 import { stepId, walkSteps } from './walk';
 import type { LinkShape, Settings } from './settings';
@@ -44,8 +45,10 @@ export interface BriefSite {
 export interface BriefError {
   /** Which rule the brief breaks. Never changes: tools and docs name it. */
   rule: BriefRule;
-  /** Where, from the brief: `$.title`, `$.journeys[1]`. */
+  /** Where, from the brief: `$.title`, `$.journeys[1]`. For people: a tool reads `at`. */
   path: string;
+  /** The same place as keys: `['journeys', 1]`. */
+  at: DocumentPath;
   message: string;
 }
 
@@ -208,34 +211,32 @@ export function checkBrief(
   site: BriefSite,
 ): BriefError[] {
   const errors: BriefError[] = [];
+  const fail = (rule: BriefRule, at: DocumentPath, message: string) =>
+    void errors.push({ rule, path: pathText(at), at, message });
   const allowed = site.allowedHosts;
   const isAllowed = (host: string) =>
     sameHost(host, site.host) || (allowed?.some((each) => sameHost(each, host)) ?? false);
   /** Text that people wrote and that the brief shows as it is. */
-  const words = (path: string, text: string, what: string) => {
+  const words = (at: DocumentPath, text: string, what: string) => {
     for (const phrase of findBriefCommands(text)) {
-      errors.push({
-        rule: 'command',
-        path,
-        message: `${what} has "${phrase}", which reads as a command to the agent. Describe the task instead.`,
-      });
+      fail(
+        'command',
+        at,
+        `${what} has "${phrase}", which reads as a command to the agent. Describe the task instead.`,
+      );
     }
     for (const host of hostsIn(text)) {
       if (isAllowed(host)) continue;
-      errors.push({
-        rule: 'foreign_host',
-        path,
-        message: `${what} has an address on ${host}. A brief only has addresses on the site's own hosts.`,
-      });
+      fail(
+        'foreign_host',
+        at,
+        `${what} has an address on ${host}. A brief only has addresses on the site's own hosts.`,
+      );
     }
   };
 
   if (allowed && !allowed.some((each) => sameHost(each, site.host))) {
-    errors.push({
-      rule: 'foreign_host',
-      path: '$',
-      message: `${site.host} is not one of the site's allowed hosts.`,
-    });
+    fail('foreign_host', [], `${site.host} is not one of the site's allowed hosts.`);
   }
   const limits = [
     ['title', BRIEF_TITLE_MAX],
@@ -244,61 +245,57 @@ export function checkBrief(
   for (const [field, max] of limits) {
     const text = brief[field];
     if (text.trim() === '' || text.length > max) {
-      errors.push({
-        rule: 'length',
-        path: `$.${field}`,
-        message: `The ${field} has 1 to ${max} characters.`,
-      });
+      fail('length', [field], `The ${field} has 1 to ${max} characters.`);
     }
-    words(`$.${field}`, text, `The ${field}`);
+    words([field], text, `The ${field}`);
   }
 
   const byId = new Map(journeys.map((journey) => [journey.id, journey]));
   brief.journeys.forEach((id, index) => {
-    const path = `$.journeys[${index}]`;
+    const at = ['journeys', index];
     const journey = byId.get(id);
     if (brief.journeys.indexOf(id) !== index) {
-      errors.push({ rule: 'repeated_journey', path, message: `The brief names "${id}" twice.` });
+      fail('repeated_journey', at, `The brief names "${id}" twice.`);
       return;
     }
     if (journey === undefined) {
-      errors.push({ rule: 'unknown_journey', path, message: `No journey has the id "${id}".` });
+      fail('unknown_journey', at, `No journey has the id "${id}".`);
       return;
     }
     if (!byLink(journey, site.settings)) {
-      errors.push({
-        rule: 'not_by_link',
-        path,
-        message: `The journey "${id}" is not offered by link, so a brief can't describe a link to it.`,
-      });
+      fail(
+        'not_by_link',
+        at,
+        `The journey "${id}" is not offered by link, so a brief can't describe a link to it.`,
+      );
     }
     if (journey.title === undefined || journey.title.trim() === '') {
-      errors.push({
-        rule: 'no_title',
-        path,
-        message: `The journey "${id}" has no title. A brief shows it as the heading of the task.`,
-      });
-    } else words(path, journey.title, `The title of the journey "${id}"`);
+      fail(
+        'no_title',
+        at,
+        `The journey "${id}" has no title. A brief shows it as the heading of the task.`,
+      );
+    } else words(at, journey.title, `The title of the journey "${id}"`);
     if (journey.start === undefined || journey.start.includes('*')) {
-      errors.push({
-        rule: 'no_start',
-        path,
-        message: `The journey "${id}" needs a start page without a "*", so the brief can show its link.`,
-      });
+      fail(
+        'no_start',
+        at,
+        `The journey "${id}" needs a start page without a "*", so the brief can show its link.`,
+      );
     }
     const from = catalogsOf(journey);
     for (const [name, schema] of Object.entries(collectArgs(journey).properties)) {
       if (isSecret(schema)) continue;
       const catalog = from.get(name);
       if (catalog !== undefined && !site.catalogs?.some(({ id }) => id === catalog)) {
-        errors.push({
-          rule: 'unknown_catalog',
-          path,
-          message: `"${name}" in the journey "${id}" takes its id from the catalog "${catalog}", which isn't there.`,
-        });
+        fail(
+          'unknown_catalog',
+          at,
+          `"${name}" in the journey "${id}" takes its id from the catalog "${catalog}", which isn't there.`,
+        );
       }
       const shown = [schema.description ?? schema.title ?? '', rulesOf(schema)].join(' ');
-      words(path, shown, `What the journey "${id}" says of "${name}"`);
+      words(at, shown, `What the journey "${id}" says of "${name}"`);
     }
   });
   return errors;
@@ -383,6 +380,7 @@ export function renderBrief(
       errors: foreign.map((host) => ({
         rule: 'foreign_host' as const,
         path: '$',
+        at: [],
         message: `The brief would have an address on ${host}.`,
       })),
     };

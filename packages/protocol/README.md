@@ -131,6 +131,13 @@ A page, a server and the CLI go by the same rules, so each is written here once.
 - `isLoopback(host)` and `originOf(host)`: whether a host is the reader's own machine, and the origin
   its links use.
 - `kindsOf(step)` and `locatorOf(step)`: a step's kind, and the key and value it names its element by.
+- `locateSteps(steps)`: every step in document order, those inside branches included. Each comes with
+  its place, as a list of keys such as `['steps', 1, 'branch', 0, 'steps', 2]`, and `inBranch`.
+  `walkSteps(steps)` gives the steps of a valid journey alone, and throws on one that isn't.
+- `pathText(at)`: a place as text, `$.steps[1].branch[0].steps[2]`.
+
+`locateSteps`, `stepId`, `locatorOf` and `markersOf` also read an unfinished draft, as an editor
+holds one: they pass over what is not a step yet, and never throw on it.
 
 ## Arguments
 
@@ -357,7 +364,7 @@ Passwords, card numbers and one-time codes are never part of a link.
 ```
 
 `checkBrief(brief, journeys, site)` returns what keeps a brief from being written. Each error has a
-`rule`, a `path` and a `message`.
+`rule`, a `path`, the same place as a list of keys in `at`, and a `message`.
 
 | `rule`             | What is wrong                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------- |
@@ -460,3 +467,12 @@ const result = validateJourney(json);
 if (!result.ok) for (const { path, message } of result.errors) console.error(path, message);
 else for (const { path, message } of result.warnings) console.warn(path, message);
 ```
+
+Each error and warning has four fields:
+
+- `path` and `message` are for people. The wording can change in any release.
+- `at` is the same place as `path`, as a list of keys. Read this one in a tool: an id such as
+  `1st-visit` stays whole in it, where the text has to quote it.
+- `code` says what is wrong, such as `missing_field` or `needs_confirm`. `validationCodes` lists them,
+  and a brief's problems have the `rule` of `checkBrief` as their code. A code never changes its
+  meaning, and new ones can come.
